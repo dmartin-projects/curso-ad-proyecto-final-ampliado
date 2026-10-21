@@ -14,6 +14,7 @@ class Ajustes(BaseSettings):
     kafka_grupo: str = "estadisticas"  # el consumer group: Kafka guarda por él hasta dónde ha leído
     topic_movimientos: str = "gastos.movimientos"
     topic_membresias: str = "gastos.membresias"
+    topic_dlq: str = "estadisticas.aparcados"  # ejercicio 3: mensajes que no se pueden aplicar
     # La clave PÚBLICA de Django (JWT_PUBLIC_KEY, una línea con \n): con ella se comprueban sus JWT sin preguntarle.
     # No sirve para firmar: aunque se filtre, nadie fabrica tokens con ella
     jwt_public_key: str

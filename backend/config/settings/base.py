@@ -7,6 +7,8 @@ import environ
 from celery.schedules import crontab
 from django.utils.translation import gettext_lazy as _
 
+from core.claves_jwt import publica_de
+
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 env = environ.Env()
 environ.Env.read_env(BASE_DIR / ".env")
@@ -46,6 +48,7 @@ PROPIAS = [
     "notificaciones",
     "informes",
     "backoffice",
+    "eventos",  # módulo 85: outbox → Kafka
 ]
 INSTALLED_APPS = DJANGO_APPS + TERCEROS + PROPIAS
 
@@ -171,6 +174,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "core.tasks.limpiar_resultados_de_tareas",
         "schedule": crontab(minute=30, hour=3),
     },
+    "limpiar-eventos-publicados": {  # módulo 85
+        "task": "eventos.tasks.limpiar_eventos_publicados",
+        "schedule": crontab(minute=45, hour=3),
+    },
 }
 
 # core/agrupar.py: debounce de tareas repetidas (módulo 76). Solo se desactiva en E2E.
@@ -209,13 +216,21 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
 }
+# Módulo 85: RS256. Django firma con la privada; el servicio de estadísticas comprueba con la pública, que no
+# sirve para fabricar tokens. Una línea con \n (manage.py generar_clave_jwt); vacía, check y spectacular arrancan
+JWT_PRIVATE_KEY = env.str("JWT_PRIVATE_KEY", multiline=True, default="")
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=10),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
     "UPDATE_LAST_LOGIN": True,
-    "SIGNING_KEY": env("JWT_SIGNING_KEY"),
+    "ALGORITHM": "RS256",
+    "SIGNING_KEY": JWT_PRIVATE_KEY,
+    "VERIFYING_KEY": publica_de(JWT_PRIVATE_KEY),
+    # el access vale para las dos APIs, y cada una exige la suya: un token de otra audiencia no sirve
+    "AUDIENCE": ["gastos-api", "gastos-estadisticas"],
+    "ISSUER": env("JWT_ISSUER", default="gastos"),
     "AUTH_HEADER_TYPES": ("Bearer",),
     # el token lleva un hash de la contraseña: al cambiarla, los access ya emitidos dejan de valer
     "CHECK_REVOKE_TOKEN": True,
@@ -283,3 +298,9 @@ TICKETS_TAMANO_MAXIMO = 10 * 1024 * 1024  # 10 MB
 IMPORTACION_TAMANO_MAXIMO = 5 * 1024 * 1024  # 5 MB
 IMPORTACION_TAMANO_LOTE = 500  # filas por tarea del chord
 IMPORTACION_DIAS_CONCILIACION = 3  # un gasto manual o de ticket y la fila del banco pueden diferir unos días
+
+# ── Eventos: outbox → Kafka (módulo 85) ──
+KAFKA_BOOTSTRAP_SERVERS = env("KAFKA_BOOTSTRAP_SERVERS", default="localhost:9092")
+# ¿Fallar si un evento se guarda fuera de transaction.atomic()? En dev y tests sí (dev.py, test.py);
+# en producción se registra el error y se sigue: perder el evento es malo, tirar la petición, peor.
+EVENTOS_EXIGIR_TRANSACCION = False

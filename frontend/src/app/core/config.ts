@@ -10,12 +10,16 @@ import { AppConfig } from './interfaces/config.models';
  */
 export const APP_CONFIG = new InjectionToken<AppConfig>('APP_CONFIG', {
   providedIn: 'root',
-  factory: () => ({ apiUrl: '/api/v1' }),
+  factory: () => ({ apiUrl: '/api/v1', estadisticasUrl: '/estadisticas/v1' }),
 });
 
-/** ¿La petición va a NUESTRA API? A ninguna otra URL va el token. En un contexto de inyección (los interceptores lo son). */
+/**
+ * ¿La petición va a una de NUESTRAS APIs (Django y el servicio de estadísticas)? A ninguna otra URL va el
+ * token. En un contexto de inyección (los interceptores lo son).
+ */
 export function esApiPropia(url: string): boolean {
-  return url.startsWith(inject(APP_CONFIG).apiUrl);
+  const { apiUrl, estadisticasUrl } = inject(APP_CONFIG);
+  return url.startsWith(apiUrl) || url.startsWith(estadisticasUrl);
 }
 
 /** Rutas de la app a las que se navega desde varios sitios (guards, login, cierre de sesión…). */

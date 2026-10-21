@@ -3,6 +3,8 @@
 DJANGO_SETTINGS_MODULE=config.settings.e2e uv run python manage.py runserver 8000
 """
 
+from core.claves_jwt import nueva_clave_privada, publica_de
+
 from .base import *  # noqa: F403
 
 DEBUG = True
@@ -29,3 +31,7 @@ IA_API_KEY = "e2e"
 
 # Los tests entran muchas veces por minuto: el límite real de "login" (5/min, módulo 35) los haría fallar
 REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {**REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"], "login": "1000/min"}
+
+# Módulo 85: una clave RSA nueva en cada arranque (cada worker de xdist, la suya); nada que configurar
+SIMPLE_JWT["SIGNING_KEY"] = nueva_clave_privada()
+SIMPLE_JWT["VERIFYING_KEY"] = publica_de(SIMPLE_JWT["SIGNING_KEY"])

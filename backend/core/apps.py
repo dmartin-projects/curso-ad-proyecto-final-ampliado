@@ -18,3 +18,8 @@ class CoreConfig(AppConfig):
         from .telemetria import configurar
 
         configurar("gastos")
+
+        # Módulo 85: los JWT de la SPA llevan `kid` (el TokenBackend de simplejwt, sustituido por el nuestro)
+        from .jwt_kid import TokenBackendConKid
+
+        TokenBackendConKid.instalar()

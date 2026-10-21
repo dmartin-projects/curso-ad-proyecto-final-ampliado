@@ -259,3 +259,18 @@ def test_recuperar_la_contrasena_cierra_las_sesiones(django_capture_on_commit_ca
     assert APIClient().post(A + "recuperar-password/confirmar/", datos).status_code == 204
     # quien recupera la contraseña suele creer que alguien más la tiene: la sesión de antes, fuera
     assert c.post(A + "refresh/").status_code == 401
+
+
+def test_el_access_va_firmado_con_rs256_para_las_dos_apis():
+    import jwt
+    from django.conf import settings
+
+    from conftest import UsuarioFactory
+    from core.claves_jwt import jwk_de
+
+    u = UsuarioFactory()
+    access = APIClient().post(A + "login/", {"email": u.email, "password": "clave-segura-123"}).json()["access"]
+    publica = settings.SIMPLE_JWT["VERIFYING_KEY"]
+    assert jwt.get_unverified_header(access) == {"alg": "RS256", "kid": jwk_de(publica)["kid"], "typ": "JWT"}
+    datos = jwt.decode(access, publica, algorithms=["RS256"], audience="gastos-estadisticas", issuer="gastos")
+    assert datos["aud"] == ["gastos-api", "gastos-estadisticas"] and datos["token_type"] == "access"

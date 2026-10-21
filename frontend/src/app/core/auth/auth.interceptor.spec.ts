@@ -64,6 +64,13 @@ describe('authInterceptor', () => {
     expect(error).toBeInstanceOf(ErrorApi);
   });
 
+  it('pone el JWT al servicio de estadísticas (módulo 85), que lo valida con la misma clave', () => {
+    http.get('/estadisticas/v1/hogares/1/dias-semana').subscribe();
+    const r = ctrl.expectOne('/estadisticas/v1/hogares/1/dias-semana');
+    expect(r.request.headers.get('Authorization')).toBe('Bearer viejo');
+    r.flush({});
+  });
+
   it('un fallo transitorio del refresh (503) no cierra la sesión: solo falla esa petición', () => {
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     let error: unknown;

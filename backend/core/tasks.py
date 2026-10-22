@@ -1,7 +1,7 @@
 from celery import shared_task
 from django.core.management import call_command
 
-from core.idempotencia import purgar_caducadas
+from core.infrastructure.api.idempotencia import purgar_caducadas
 
 
 @shared_task(ignore_result=True)

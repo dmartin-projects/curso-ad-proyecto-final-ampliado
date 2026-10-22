@@ -1859,7 +1859,8 @@ paths:
   /api/v1/hogares/{hogar_pk}/miembros/:
     get:
       operationId: hogares_miembros_list
-      description: '/hogares/{h}/miembros/: ver (todos), cambiar rol y expulsar (admin).'
+      description: '/hogares/{h}/miembros/: ver (todos), cambiar rol y expulsar (admin),
+        salir (cualquiera).'
       parameters:
       - in: path
         name: hogar_pk
@@ -1896,7 +1897,8 @@ paths:
   /api/v1/hogares/{hogar_pk}/miembros/{id}/:
     put:
       operationId: hogares_miembros_update
-      description: '/hogares/{h}/miembros/: ver (todos), cambiar rol y expulsar (admin).'
+      description: '/hogares/{h}/miembros/: ver (todos), cambiar rol y expulsar (admin),
+        salir (cualquiera).'
       parameters:
       - in: path
         name: hogar_pk
@@ -1932,7 +1934,8 @@ paths:
           description: ''
     patch:
       operationId: hogares_miembros_partial_update
-      description: '/hogares/{h}/miembros/: ver (todos), cambiar rol y expulsar (admin).'
+      description: '/hogares/{h}/miembros/: ver (todos), cambiar rol y expulsar (admin),
+        salir (cualquiera).'
       parameters:
       - in: path
         name: hogar_pk
@@ -1968,7 +1971,8 @@ paths:
           description: ''
     delete:
       operationId: hogares_miembros_destroy
-      description: '/hogares/{h}/miembros/: ver (todos), cambiar rol y expulsar (admin).'
+      description: '/hogares/{h}/miembros/: ver (todos), cambiar rol y expulsar (admin),
+        salir (cualquiera).'
       parameters:
       - in: path
         name: hogar_pk
@@ -1993,7 +1997,8 @@ paths:
   /api/v1/hogares/{hogar_pk}/miembros/invitar/:
     post:
       operationId: hogares_miembros_invitar_create
-      description: '/hogares/{h}/miembros/: ver (todos), cambiar rol y expulsar (admin).'
+      description: '/hogares/{h}/miembros/: ver (todos), cambiar rol y expulsar (admin),
+        salir (cualquiera).'
       parameters:
       - in: path
         name: hogar_pk
@@ -2022,6 +2027,26 @@ paths:
               schema:
                 $ref: '#/components/schemas/Invitacion'
           description: ''
+  /api/v1/hogares/{hogar_pk}/miembros/salir/:
+    post:
+      operationId: hogares_miembros_salir_create
+      description: '/hogares/{h}/miembros/: ver (todos), cambiar rol y expulsar (admin),
+        salir (cualquiera).'
+      parameters:
+      - in: path
+        name: hogar_pk
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - hogares
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/hogares/{hogar_pk}/movimientos/:
     get:
       operationId: hogares_movimientos_list

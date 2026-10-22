@@ -91,6 +91,20 @@ def test_hs256_con_la_clave_publica_rechazado(clave_publica):
     assert get(f"{URL}/tendencia", falso).status_code == 401
 
 
+def test_django_rota_la_clave_y_el_jwks_se_vuelve_a_pedir(token, jwks, par_de_claves):
+    """Módulo 90: Django firma con una clave nueva (otro kid). El servicio no la conoce, vuelve a pedir el JWKS y
+    acepta el token sin tocar su configuración. Un kid que tampoco está: 401, y sin otra petición a Django."""
+    miembro()
+    assert get(f"{URL}/tendencia", token(5)).status_code == 200
+    pedidas = len(jwks.pedidas)
+    privada, publica = par_de_claves()
+    jwks.publicar(publica, "clave-2")  # Django ya firma con la nueva y la publica
+    assert get(f"{URL}/tendencia", token(5, clave=privada, kid="clave-2")).status_code == 200
+    assert len(jwks.pedidas) == pedidas + 1  # el kid desconocido: se vuelve a pedir, una vez
+    assert get(f"{URL}/tendencia", token(5, clave=privada, kid="clave-3")).status_code == 401
+    assert len(jwks.pedidas) == pedidas + 1  # se acaba de pedir: no se pregunta otra vez todavía
+
+
 def test_no_miembro_es_404(token):
     miembro(usuario_id=5)
     assert get(f"{URL}/tendencia", token(6)).status_code == 404  # 404: ni siquiera se sabe si el hogar existe

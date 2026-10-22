@@ -72,7 +72,7 @@ Si se ha filtrado o toca rotarla. Sin cortes para los usuarios:
 
 Con la vieja en *fallbacks*, lo firmado antes (enlaces de recuperación de contraseña, valores firmados) sigue valiendo; sin ella, deja de valer (comprobado). **Si la clave se filtró**, sáltate el periodo de gracia: vacía *fallbacks* desde el principio.
 
-Los JWT de la SPA se firman con `JWT_PRIVATE_KEY` (RS256, módulo 85), no con `SECRET_KEY`: rotar esta no cierra las sesiones de la app. Para cerrarlas todas (filtración de `JWT_PRIVATE_KEY`), genera otra (`manage.py generar_clave_jwt`) y despliega: todos los usuarios tendrán que volver a entrar. Y pon la pública nueva en `JWT_PUBLIC_KEY` del servicio de estadísticas, en el mismo despliegue.
+Los JWT de la SPA se firman con `JWT_PRIVATE_KEY` (RS256, módulo 85), no con `SECRET_KEY`: rotar esta no cierra las sesiones de la app. Para cerrarlas todas (filtración de `JWT_PRIVATE_KEY`), genera otra (`manage.py generar_clave_jwt`) y despliega: todos los usuarios tendrán que volver a entrar. El servicio de estadísticas no necesita nada: ve un `kid` nuevo y vuelve a pedir el JWKS (módulo 90).
 
 ## Rotar una clave de age (módulo 86, ejercicio 3)
 

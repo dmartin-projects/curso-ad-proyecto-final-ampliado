@@ -1,4 +1,5 @@
 from core.infrastructure.security.claves_jwt import nueva_clave_privada, publica_de
+from oauth.infrastructure.crypto.claves import nueva_clave_pem
 
 from .base import *  # noqa: F403
 
@@ -17,6 +18,8 @@ MAILERS = {"default": {"BACKEND": "django.core.mail.backends.locmem.EmailBackend
 
 EVENTOS_EXIGIR_TRANSACCION = True  # módulo 85: un evento fuera de atomic() rompe el test
 EXIGIR_CASOS_DE_USO = True  # módulo 88: una escritura sin use case (sin sus eventos) rompe el test
+# Módulo 90: una clave de firma nueva en cada ejecución (cada worker de xdist, la suya); nada que configurar
+OAUTH2_PROVIDER["OIDC_RSA_PRIVATE_KEY"] = nueva_clave_pem()
 
 # Módulo 85: una clave RSA nueva en cada ejecución (cada worker de xdist, la suya); nada que configurar
 SIMPLE_JWT["SIGNING_KEY"] = nueva_clave_privada()

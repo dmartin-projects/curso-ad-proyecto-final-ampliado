@@ -6,6 +6,7 @@ KAFKA_BOOTSTRAP_SERVERS (la variable del propio servicio, por defecto localhost:
 
 import os
 import time
+from types import SimpleNamespace
 
 import jwt
 import psycopg
@@ -35,12 +36,42 @@ def _par_de_claves() -> tuple[str, str]:
 
 PRIVADA, PUBLICA = _par_de_claves()
 OTRA_PRIVADA, _ = _par_de_claves()  # la de alguien que no es Django
-os.environ["JWT_PUBLIC_KEY"] = PUBLICA
+os.environ["JWT_JWKS_URL"] = "http://django.test/api/v1/auth/jwks/"
 
 
 @pytest.fixture
 def clave_publica() -> str:
     return PUBLICA
+
+
+@pytest.fixture
+def par_de_claves():
+    return _par_de_claves
+
+
+@pytest.fixture(autouse=True)
+def jwks(monkeypatch):
+    """El JWKS de Django, sin Django: lo que respondería GET /api/v1/auth/jwks/. jwks.publicar() simula una rotación."""
+    from jwt.algorithms import RSAAlgorithm
+
+    from estadisticas.infrastructure import container
+    from estadisticas.infrastructure.security.claves_de_django import ClavesDeDjango
+
+    def jwk(publica: str, kid: str) -> dict:
+        clave = RSAAlgorithm.to_jwk(serialization.load_pem_public_key(publica.encode()), as_dict=True)
+        return {**clave, "kid": kid, "alg": "RS256", "use": "sig"}
+
+    estado = SimpleNamespace(keys=[jwk(PUBLICA, "clave-1")], pedidas=[])
+    estado.publicar = lambda publica, kid: estado.keys.append(jwk(publica, kid))
+
+    def fetch_data(self):
+        estado.pedidas.append(1)
+        return {"keys": list(estado.keys)}
+
+    monkeypatch.setattr(ClavesDeDjango, "fetch_data", fetch_data)
+    container.claves_jwt.cache_clear()  # una caché del JWKS nueva en cada test
+    yield estado
+    container.claves_jwt.cache_clear()
 
 
 @pytest.fixture(scope="session", autouse=True)

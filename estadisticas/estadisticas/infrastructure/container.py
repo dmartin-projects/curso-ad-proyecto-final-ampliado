@@ -13,6 +13,7 @@
 # Funciones y no un framework de DI: montar un use case cuesta microsegundos y se lee de un vistazo. En un test con
 # base de datos, una pieza se cambia con monkeypatch.setattr(container, "MovimientoCommandRepositorySQL", …).
 from collections.abc import Iterator
+from functools import lru_cache
 from typing import Annotated
 
 from fastapi import Depends
@@ -62,6 +63,7 @@ from estadisticas.infrastructure.database.repositories.progreso_query_service_sq
 from estadisticas.infrastructure.database.unidad_de_trabajo_sql import UnidadDeTrabajoSQL
 from estadisticas.infrastructure.messaging.aparcados_kafka import AparcadosKafka
 from estadisticas.infrastructure.messaging.grupo_kafka import GrupoKafka
+from estadisticas.infrastructure.security.claves_de_django import ClavesDeDjango
 from estadisticas.infrastructure.telemetry.trazas_otel import TrazasOTel
 
 
@@ -82,8 +84,10 @@ def reloj() -> IReloj:
 Reloj = Annotated[IReloj, Depends(reloj)]
 
 
-def clave_jwt() -> str:
-    return ajustes().jwt_public_key.replace("\\n", "\n")  # la pública: verifica, no firma
+@lru_cache
+def claves_jwt() -> ClavesDeDjango:
+    """Una por proceso: la caché del JWKS vive en ella (módulo 90)."""
+    return ClavesDeDjango(ajustes().jwt_jwks_url)
 
 
 def emisor_jwt() -> str:

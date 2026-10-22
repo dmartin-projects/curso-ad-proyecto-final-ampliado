@@ -4,7 +4,8 @@ from .base import *  # noqa: F403
 
 DEBUG = False
 # + localhost: el healthcheck de Docker llama a http://localhost:8000/health/live/ desde dentro del contenedor
-ALLOWED_HOSTS = [*env.list("DJANGO_ALLOWED_HOSTS"), "localhost"]
+# + web: el servicio de estadísticas pide el JWKS por la red interna de Docker (módulo 90)
+ALLOWED_HOSTS = [*env.list("DJANGO_ALLOWED_HOSTS"), "localhost", "web"]
 CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS")
 FRONTEND_URL = env("FRONTEND_URL")  # enlaces de los correos: sin valor por defecto, que no salgan a localhost
 
@@ -13,17 +14,27 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")  # lo pone Caddy (
 # USE_X_FORWARDED_HOST sigue en False (módulo 86): el Host que valida Django es el de la API, el que pone Vercel
 # al reenviar. Las URLs que el navegador ve (los enlaces de los correos) salen de FRONTEND_URL.
 SECURE_SSL_REDIRECT = True
-SECURE_REDIRECT_EXEMPT = [r"^health/"]  # las sondas de Docker hablan HTTP dentro de la red interna
+SECURE_REDIRECT_EXEMPT = [r"^health/", r"^api/v1/auth/jwks/$"]  # HTTP dentro de la red interna: sondas y JWKS
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
 SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=3600)  # súbelo a 1 año cuando todo funcione
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 # La lista "preload" de los navegadores es casi irreversible: solo cuando HTTPS lleve meses funcionando bien
 SECURE_HSTS_PRELOAD = env.bool("SECURE_HSTS_PRELOAD", default=False)
+SILENCED_SYSTEM_CHECKS = [
+    # Módulo 90: el CLI (una app nativa) recibe el code en http://127.0.0.1:<puerto> (RFC 8252 §7.3), así que "http"
+    # tiene que estar entre los esquemas permitidos. Que sea SOLO loopback lo exige el dominio al registrar el
+    # cliente (oauth/domain/services/redirect_uris.py). Decisión consciente, no un aviso olvidado.
+    "oauth2_provider.W008",
+]
 if not SECURE_HSTS_PRELOAD:
-    SILENCED_SYSTEM_CHECKS = ["security.W021"]  # decisión consciente, no un aviso olvidado
+    SILENCED_SYSTEM_CHECKS.append("security.W021")  # decisión consciente, no un aviso olvidado
 SECURE_REFERRER_POLICY = "same-origin"
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
 JWT_REFRESH_COOKIE["secure"] = True  # módulo 35
+
+# ── Authorization server (módulo 90): sin valores por defecto, que no se despliegue con los de desarrollo ──
+OAUTH_ISSUER = OAUTH2_PROVIDER["OIDC_ISS_ENDPOINT"] = env("OAUTH_ISSUER")  # https://gastos.tudominio.com/api/oauth
+OAUTH2_PROVIDER["OIDC_RSA_PRIVATE_KEY"] = env.str("OIDC_RSA_PRIVATE_KEY", multiline=True)
 
 # ── Base de datos: pool en la web (ASGI) ──
 # Con gunicorn + UvicornWorker cada petición síncrona corre en un hilo, y con CONN_MAX_AGE cada hilo se

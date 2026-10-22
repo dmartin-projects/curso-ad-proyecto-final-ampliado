@@ -15,9 +15,8 @@ class Ajustes(BaseSettings):
     topic_movimientos: str = "gastos.movimientos"
     topic_membresias: str = "gastos.membresias"
     topic_dlq: str = "estadisticas.aparcados"  # ejercicio 3: mensajes que no se pueden aplicar
-    # La clave PÚBLICA de Django (JWT_PUBLIC_KEY, una línea con \n): con ella se comprueban sus JWT sin preguntarle.
-    # No sirve para firmar: aunque se filtre, nadie fabrica tokens con ella
-    jwt_public_key: str
+    # Módulo 90: las claves públicas de Django, de su JWKS (con caché; un kid nuevo hace que se pidan otra vez)
+    jwt_jwks_url: str = "http://localhost:8000/api/v1/auth/jwks/"
     jwt_issuer: str = "gastos"  # el ISSUER de SIMPLE_JWT
 
 

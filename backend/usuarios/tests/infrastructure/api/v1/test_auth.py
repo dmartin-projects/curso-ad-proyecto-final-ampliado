@@ -274,3 +274,19 @@ def test_el_access_va_firmado_con_rs256_para_las_dos_apis():
     assert jwt.get_unverified_header(access) == {"alg": "RS256", "kid": jwk_de(publica)["kid"], "typ": "JWT"}
     datos = jwt.decode(access, publica, algorithms=["RS256"], audience="gastos-estadisticas", issuer="gastos")
     assert datos["aud"] == ["gastos-api", "gastos-estadisticas"] and datos["token_type"] == "access"
+
+
+def test_jwks_publica_la_clave_con_su_kid():
+    import jwt
+    from rest_framework_simplejwt.tokens import RefreshToken
+
+    from conftest import UsuarioFactory
+
+    respuesta = APIClient().get(A + "jwks/")  # sin autenticar: es para otros servicios
+    assert respuesta.status_code == 200
+    (clave,) = respuesta.json()["keys"]
+    assert clave["alg"] == "RS256" and "d" not in clave  # solo la pública: sin el exponente privado
+    access = str(RefreshToken.for_user(UsuarioFactory()).access_token)
+    assert jwt.get_unverified_header(access)["kid"] == clave["kid"]
+    datos = jwt.decode(access, jwt.PyJWK(clave).key, algorithms=["RS256"], audience="gastos-estadisticas")
+    assert datos["token_type"] == "access"

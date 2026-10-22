@@ -89,7 +89,7 @@ LOGGING["handlers"]["consola"]["formatter"] = "json"
 # proxies (Vercel → Caddy), pero Caddy deja UNA sola IP: la que manda Vercel si la petición trae su secreto, o
 # la de quien conecta si no. Si Caddy añadiera la suya, la última sería la de Vercel: un contador para todos.
 REST_FRAMEWORK["NUM_PROXIES"] = 1
-IP_NUM_PROXIES = 1  # y la del bloqueo de logins (django-axes, core/seguridad.py)
+IP_NUM_PROXIES = 1  # y la del bloqueo de logins (django-axes, core/infrastructure/security/bloqueo_de_logins.py)
 # El esquema y Swagger, solo para el personal (en desarrollo, abiertos)
 SPECTACULAR_SETTINGS["SERVE_PERMISSIONS"] = ["rest_framework.permissions.IsAdminUser"]
 
@@ -97,7 +97,7 @@ SPECTACULAR_SETTINGS["SERVE_PERMISSIONS"] = ["rest_framework.permissions.IsAdmin
 if dsn := env("SENTRY_DSN", default=""):
     import sentry_sdk
 
-    from core.telemetria import enlazar_sentry
+    from core.infrastructure.telemetry.telemetria import enlazar_sentry
 
     sentry_sdk.init(
         dsn=dsn,

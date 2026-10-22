@@ -7,7 +7,7 @@ import environ
 from celery.schedules import crontab
 from django.utils.translation import gettext_lazy as _
 
-from core.claves_jwt import publica_de
+from core.infrastructure.security.claves_jwt import publica_de
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 env = environ.Env()
@@ -55,7 +55,7 @@ INSTALLED_APPS = DJANGO_APPS + TERCEROS + PROPIAS
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
-    "core.logging.request_id_middleware",
+    "core.infrastructure.logging.request_id.request_id_middleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -98,9 +98,9 @@ AXES_COOLOFF_TIME = timedelta(minutes=15)  # se desbloquea solo; antes, con axes
 # Por email E IP: con solo el email, cualquiera bloquearía desde fuera la cuenta de otro
 AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
 AXES_RESET_ON_SUCCESS = True  # entrar bien pone el contador a cero
-AXES_USERNAME_CALLABLE = "core.seguridad.usuario_del_intento"
-AXES_CLIENT_IP_CALLABLE = "core.seguridad.ip_del_cliente"
-AXES_LOCKOUT_CALLABLE = "core.seguridad.respuesta_de_bloqueo"
+AXES_USERNAME_CALLABLE = "core.infrastructure.security.bloqueo_de_logins.usuario_del_intento"
+AXES_CLIENT_IP_CALLABLE = "core.infrastructure.security.bloqueo_de_logins.ip_del_cliente"
+AXES_LOCKOUT_CALLABLE = "core.infrastructure.security.bloqueo_de_logins.respuesta_de_bloqueo"
 IP_NUM_PROXIES = env.int("IP_NUM_PROXIES", default=0)  # 1 detrás de Caddy (prod.py)
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
@@ -189,7 +189,7 @@ CELERY_BEAT_SCHEDULE = {
     },
 }
 
-# core/agrupar.py: debounce de tareas repetidas (módulo 76). Solo se desactiva en E2E.
+# core/infrastructure/tasks/agrupar.py: debounce de tareas repetidas (módulo 76). Solo se desactiva en E2E.
 AGRUPAR_TAREAS = True
 
 TASKS = {"default": {"BACKEND": "django_tasks_db.DatabaseBackend", "QUEUES": ["default", "emails"]}}
@@ -267,7 +267,7 @@ SPECTACULAR_SETTINGS = {
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "filters": {"request_id": {"()": "core.logging.RequestIdFilter"}},
+    "filters": {"request_id": {"()": "core.infrastructure.logging.request_id.RequestIdFilter"}},
     "formatters": {
         "texto": {"format": "{asctime} {levelname} {name} [{request_id}] [{traza}] {message}", "style": "{"},
         "json": {
@@ -313,3 +313,7 @@ KAFKA_BOOTSTRAP_SERVERS = env("KAFKA_BOOTSTRAP_SERVERS", default="localhost:9092
 # ¿Fallar si un evento se guarda fuera de transaction.atomic()? En dev y tests sí (dev.py, test.py);
 # en producción se registra el error y se sigue: perder el evento es malo, tirar la petición, peor.
 EVENTOS_EXIGIR_TRANSACCION = False
+
+# ¿Fallar si se escribe con el ORM algo cuyos eventos solo publica un use case? En dev, tests y E2E sí; en producción
+# se registra el error y se sigue (core/infrastructure/signals/red_de_seguridad.py, módulo 88).
+EXIGIR_CASOS_DE_USO = False

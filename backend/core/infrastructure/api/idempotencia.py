@@ -23,7 +23,7 @@ from drf_spectacular.utils import OpenApiParameter
 from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.response import Response
 
-from core.models import ClaveIdempotencia
+from core.infrastructure.database.models.clave_idempotencia_model import ClaveIdempotencia
 
 CABECERA_IDEMPOTENCIA = OpenApiParameter(
     "Idempotency-Key",
@@ -115,7 +115,7 @@ def _reservar(usuario, clave: str, huella: str, intentos: int = 2) -> ClaveIdemp
 
 
 def purgar_caducadas() -> int:
-    """Las de hace más de VIGENCIA ya no sirven: la tarea diaria de core/tasks.py las borra."""
+    """Las de hace más de VIGENCIA ya no sirven: la tarea diaria de core/infrastructure/tasks/ las borra."""
     limite = timezone.now() - VIGENCIA
     borradas, _por_modelo = ClaveIdempotencia.objects.filter(creada__lt=limite).delete()
     return borradas

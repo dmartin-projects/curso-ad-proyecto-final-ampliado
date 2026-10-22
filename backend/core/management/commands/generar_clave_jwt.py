@@ -1,7 +1,7 @@
 # core/management/commands/generar_clave_jwt.py — la clave con la que Django firma los JWT de la SPA (módulo 85)
 from django.core.management import BaseCommand
 
-from core.claves_jwt import nueva_clave_privada, publica_de
+from core.infrastructure.security.claves_jwt import nueva_clave_privada, publica_de
 
 
 def una_linea(pem: str) -> str:

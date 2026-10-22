@@ -6,7 +6,11 @@ class CoreConfig(AppConfig):
     name = "core"
 
     def ready(self):
-        from .grupos import crear_grupos
+        from .infrastructure.database.grupos import crear_grupos
+        from .infrastructure.tasks import (  # noqa: F401 (Celery solo busca core.tasks)
+            limpiar_resultados_de_tareas_task,
+            purgar_claves_idempotencia_task,
+        )
 
         # Una data migration no sirve: en una BD nueva los permisos se crean DESPUÉS de las migraciones
         post_migrate.connect(crear_grupos, sender=self, dispatch_uid="core_crear_grupos")
@@ -15,11 +19,11 @@ class CoreConfig(AppConfig):
         # cargan Django (la web, los workers de Celery, Beat, db_worker, manage.py) y ANTES de que la web
         # cargue sus middlewares, que es cuando la instrumentación de Django tiene que estar puesta.
         # Sin OTEL_ENABLED=true no hace nada. Cada servicio se nombra con OTEL_SERVICE_NAME (compose).
-        from .telemetria import configurar
+        from .infrastructure.telemetry.telemetria import configurar
 
         configurar("gastos")
 
         # Módulo 85: los JWT de la SPA llevan `kid` (el TokenBackend de simplejwt, sustituido por el nuestro)
-        from .jwt_kid import TokenBackendConKid
+        from .infrastructure.security.token_backend_con_kid import TokenBackendConKid
 
         TokenBackendConKid.instalar()

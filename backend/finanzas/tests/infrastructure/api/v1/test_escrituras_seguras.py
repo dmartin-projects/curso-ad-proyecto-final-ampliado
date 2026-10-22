@@ -7,8 +7,8 @@ import pytest
 from django.utils import timezone
 
 from conftest import CategoriaFactory, CuentaFactory, MovimientoFactory, UsuarioFactory
-from core.models import ClaveIdempotencia
-from core.tasks import purgar_claves_idempotencia
+from core.infrastructure.database.models.clave_idempotencia_model import ClaveIdempotencia
+from core.infrastructure.tasks.purgar_claves_idempotencia_task import purgar_claves_idempotencia
 from finanzas.models import Movimiento
 
 pytestmark = pytest.mark.django_db

@@ -6,3 +6,4 @@ from dataclasses import dataclass
 class EstablecerContrasenaInputDTO:
     usuario_id: int
     nueva: str
+    sid: str = ""  # la sesión desde la que se pone: sigue abierta, con tokens nuevos (módulo 92)

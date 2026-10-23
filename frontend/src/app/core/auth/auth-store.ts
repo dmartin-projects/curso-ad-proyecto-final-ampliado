@@ -16,10 +16,11 @@ import {
   tap,
 } from 'rxjs';
 
-import { Usuario } from '../api/tipos';
+import { RespuestaInicio, Usuario } from '../api/tipos';
 import { APP_CONFIG, RUTA_LOGIN } from '../config';
 import { SIN_AUTH, SIN_AVISO_ERROR } from '../http/contexto';
 import { ErrorApi } from '../http/errores';
+import { DatosSegundoFactor, Inicio } from './interfaces/auth.models';
 import { conCerrojo } from './cerrojo';
 
 const SIN_TOKEN = () => new HttpContext().set(SIN_AUTH, true).set(SIN_AVISO_ERROR, true);
@@ -78,17 +79,70 @@ export class AuthStore {
     inject(DestroyRef).onDestroy(() => this.canal?.close());
   }
 
-  login(email: string, password: string) {
-    return this.http
-      .post<{ access: string }>(
+  /** Con MFA, la contraseña no da la sesión: el backend deja el login a medias (cookie HttpOnly) y dice con qué seguir. */
+  login(email: string, password: string): Observable<Inicio> {
+    return this.iniciar(
+      this.http.post<RespuestaInicio>(
         `${this.api}/auth/login/`,
         { email, password },
         { context: SIN_TOKEN() },
-      )
-      .pipe(
-        tap((r) => this._access.set(r.access)),
-        switchMap(() => this.cargarUsuario()),
-      );
+      ),
+    );
+  }
+
+  /** Módulo 92: con qué se puede completar un login a medias (o un error, si ese primer paso ha caducado). */
+  factoresPendientes() {
+    return this.http.get<{ factores: string[] }>(`${this.api}/auth/mfa/`, { context: SIN_TOKEN() });
+  }
+
+  /** Módulo 92: el reto que firma la passkey del segundo paso. */
+  retoSegundoFactor() {
+    return this.http.post<PublicKeyCredentialRequestOptionsJSON>(
+      `${this.api}/auth/mfa/reto/`,
+      null,
+      {
+        context: SIN_TOKEN(),
+      },
+    );
+  }
+
+  /** Módulo 92: el segundo paso del login (la cookie del primero la manda el navegador). */
+  completarSegundoFactor(datos: DatosSegundoFactor): Observable<Inicio> {
+    return this.iniciar(
+      this.http.post<RespuestaInicio>(`${this.api}/auth/mfa/`, datos, { context: SIN_TOKEN() }),
+    );
+  }
+
+  /** Módulo 92: el reto que firma una passkey para entrar sin contraseña. */
+  retoPasskey() {
+    return this.http.post<PublicKeyCredentialRequestOptionsJSON>(
+      `${this.api}/auth/passkey/reto/`,
+      null,
+      {
+        context: SIN_TOKEN(),
+      },
+    );
+  }
+
+  /** Módulo 92: entrar con una passkey, sin contraseña. */
+  entrarConPasskey(respuesta: AuthenticationResponseJSON): Observable<Inicio> {
+    return this.iniciar(
+      this.http.post<RespuestaInicio>(
+        `${this.api}/auth/passkey/`,
+        { respuesta },
+        { context: SIN_TOKEN() },
+      ),
+    );
+  }
+
+  private iniciar(peticion: Observable<RespuestaInicio>): Observable<Inicio> {
+    return peticion.pipe(
+      switchMap((r): Observable<Inicio> => {
+        if (!r.access) return of({ dentro: false, factores: r.segundo_factor ?? [] });
+        this._access.set(r.access);
+        return this.cargarUsuario().pipe(map(() => ({ dentro: true }) as const));
+      }),
+    );
   }
 
   /**

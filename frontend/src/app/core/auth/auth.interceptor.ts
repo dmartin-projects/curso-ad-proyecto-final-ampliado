@@ -5,6 +5,7 @@ import { catchError, switchMap, throwError } from 'rxjs';
 import { esApiPropia } from '../config';
 import { SIN_AUTH } from '../http/contexto';
 import { AuthStore, esSesionRechazada } from './auth-store';
+import { esReautenticacion } from './reautenticacion';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   if (!esApiPropia(req.url) || req.context.get(SIN_AUTH)) return next(req);
@@ -15,7 +16,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(conToken(req, auth.access())).pipe(
     catchError((error: unknown) => {
-      if (!(error instanceof HttpErrorResponse) || error.status !== 401)
+      // (módulo 92: el 401 del step-up no es un access caducado; si llega aquí es que la persona no ha confirmado)
+      if (!(error instanceof HttpErrorResponse) || error.status !== 401 || esReautenticacion(error))
         return throwError(() => error);
       // access caducado: refrescar (una sola vez para todas las peticiones) y reintentar
       return auth.refrescar().pipe(

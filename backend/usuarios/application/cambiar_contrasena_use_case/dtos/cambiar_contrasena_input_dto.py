@@ -7,3 +7,4 @@ class CambiarContrasenaInputDTO:
     usuario_id: int
     actual: str
     nueva: str
+    sid: str = ""  # la sesión desde la que se cambia: sigue abierta, con tokens nuevos (módulo 92)

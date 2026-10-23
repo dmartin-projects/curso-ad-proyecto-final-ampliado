@@ -1,26 +1,16 @@
-# usuarios/infrastructure/api/v1/views/refresh_view.py — adapter de entrada HTTP (simplejwt) (módulos 35 y 88)
+# usuarios/infrastructure/api/v1/views/refresh_view.py — adapter de entrada HTTP (simplejwt) (módulos 35, 88 y 92)
 from django.conf import settings
-from django.db import transaction
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
-from rest_framework_simplejwt.settings import api_settings
-from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from usuarios.application.renovar_sesion_use_case.dtos.renovar_sesion_input_dto import RenovarSesionInputDTO
+from usuarios.infrastructure import container
+from usuarios.infrastructure.api.sessions.peticion import contexto_de
 from usuarios.infrastructure.api.v1.views.cookie_refresh import poner_cookie_refresh
 from usuarios.infrastructure.api.v1.views.vista_publica_auth import VistaPublicaAuth
-
-
-def _bloquear(refresh: str) -> None:
-    """SELECT … FOR UPDATE del token en la tabla de emitidos; el serializer lo valida después."""
-    # Primero se verifica (firma y caducidad: un token inventado → TokenError → 401): ni una consulta con datos
-    # sin firmar (un jti con un byte nulo sería un 500 de PostgreSQL). La lista negra la vuelve a mirar el
-    # serializer, ya con la fila bloqueada. Con .get(): un token sin jti no tiene fila que bloquear
-    jti = RefreshToken(refresh).get(api_settings.JTI_CLAIM)
-    if jti:
-        list(OutstandingToken.objects.select_for_update().filter(jti=jti))
 
 
 class RefreshView(VistaPublicaAuth):
@@ -30,13 +20,18 @@ class RefreshView(VistaPublicaAuth):
             return Response({"detail": "Sin sesión."}, status=status.HTTP_401_UNAUTHORIZED)
         serializer = TokenRefreshSerializer(data={"refresh": refresh})
         try:
-            # Rotación atómica: dos requests con la misma cookie (dos pestañas, un robo) se ponen en fila
-            # con el bloqueo, y la segunda ya ve el token en la lista negra → 401. Sin él, las dos rotan
-            with transaction.atomic():
-                _bloquear(refresh)
-                serializer.is_valid(raise_exception=True)
+            presentado = RefreshToken(refresh)  # firma, caducidad y tipo
+            serializer.is_valid(raise_exception=True)
+            nuevo = RefreshToken(serializer.validated_data["refresh"])  # el rotado: el mismo sid, otro jti
         except TokenError as exc:
             raise InvalidToken(exc.args[0]) from exc
+        # Módulo 92: la sesión decide. Cerrada (desde otro dispositivo, al cambiar la contraseña) o con un refresh
+        # que ya no es el vigente (reutilizado: la cierra) → SesionCerradaException, 401
+        entrada = RenovarSesionInputDTO(
+            presentado.get("sid", ""), presentado["jti"], nuevo["jti"], contexto_de(request)
+        )
+        rotar = container.renovar_sesion().ejecutar(entrada)
         response = Response({"access": serializer.validated_data["access"]})
-        poner_cookie_refresh(response, serializer.validated_data["refresh"])  # rotación
+        if rotar:  # (si no, otra pestaña acaba de rotarlo: su cookie ya trae el nuevo)
+            poner_cookie_refresh(response, serializer.validated_data["refresh"])
         return response

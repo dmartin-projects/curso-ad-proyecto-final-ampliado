@@ -1,7 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 
-import { Acceso, AplicacionConectada } from '../../../core/api/tipos';
+import {
+  Acceso,
+  AltaTotp,
+  AplicacionConectada,
+  Seguridad,
+  SesionActiva,
+} from '../../../core/api/tipos';
 import { APP_CONFIG } from '../../../core/config';
 
 /** "Mi cuenta": lo que la persona ve y cambia de su propia cuenta. */
@@ -37,6 +43,58 @@ export class CuentaApi {
   vincular(proveedor: string) {
     return this.http.post<{ url: string }>(
       `${this.api}/auth/social/${encodeURIComponent(proveedor)}/vincular/`,
+      null,
+    );
+  }
+
+  // ── Seguridad: verificación en dos pasos y passkeys (módulo 92)
+  seguridad() {
+    return this.http.get<Seguridad>(`${this.api}/auth/seguridad/`);
+  }
+
+  empezarTotp() {
+    return this.http.post<AltaTotp>(`${this.api}/auth/seguridad/totp/`, null);
+  }
+
+  /** El primer código de la app confirma el alta; la respuesta trae los códigos de recuperación. */
+  confirmarTotp(datos: { codigo: string }) {
+    return this.http.post<{ codigos: string[] }>(
+      `${this.api}/auth/seguridad/totp/confirmar/`,
+      datos,
+    );
+  }
+
+  desactivarTotp() {
+    return this.http.delete(`${this.api}/auth/seguridad/totp/`);
+  }
+
+  retoPasskey() {
+    return this.http.post<PublicKeyCredentialCreationOptionsJSON>(
+      `${this.api}/auth/seguridad/passkeys/reto/`,
+      null,
+    );
+  }
+
+  registrarPasskey(respuesta: RegistrationResponseJSON) {
+    return this.http.post(`${this.api}/auth/seguridad/passkeys/`, { respuesta });
+  }
+
+  quitarPasskey(id: number) {
+    return this.http.delete(`${this.api}/auth/seguridad/passkeys/${id}/`);
+  }
+
+  // ── Sesiones abiertas (módulo 92)
+  sesiones() {
+    return this.http.get<SesionActiva[]>(`${this.api}/auth/sesiones/`);
+  }
+
+  cerrarSesion(sid: string) {
+    return this.http.delete<void>(`${this.api}/auth/sesiones/${sid}/`);
+  }
+
+  cerrarLasDemas() {
+    return this.http.post<{ cerradas: number }>(
+      `${this.api}/auth/sesiones/cerrar-las-demas/`,
       null,
     );
   }

@@ -4,9 +4,11 @@ from usuarios.application.cambiar_contrasena_use_case.dtos.cambiar_contrasena_in
 from usuarios.application.cambiar_contrasena_use_case.i_cambiar_contrasena_use_case import ICambiarContrasenaUseCase
 from usuarios.application.ports.i_politica_de_contrasenas import IPoliticaDeContrasenas
 from usuarios.application.ports.i_sesiones import ISesiones
+from usuarios.application.ports.i_tokens import ITokens
 from usuarios.application.shared.contrasenas import exigir_politica
 from usuarios.domain.exceptions.contrasena_actual_incorrecta_exception import ContrasenaActualIncorrectaException
 from usuarios.domain.repositories.i_cuenta_command_repository import ICuentaCommandRepository
+from usuarios.domain.vo.par_de_tokens import ParDeTokens
 
 
 class CambiarContrasenaUseCase(ICambiarContrasenaUseCase):
@@ -16,14 +18,23 @@ class CambiarContrasenaUseCase(ICambiarContrasenaUseCase):
         cuentas: ICuentaCommandRepository,
         politica: IPoliticaDeContrasenas,
         sesiones: ISesiones,
+        tokens: ITokens,
         uow: IUnidadDeTrabajo,
     ):
         self.cuentas, self.politica, self.sesiones, self.uow = cuentas, politica, sesiones, uow
+        self.tokens = tokens
 
-    def ejecutar(self, entrada: CambiarContrasenaInputDTO) -> None:
+    def ejecutar(self, entrada: CambiarContrasenaInputDTO) -> ParDeTokens | None:
         if not self.cuentas.comprobar_contrasena(entrada.usuario_id, entrada.actual):
             raise ContrasenaActualIncorrectaException()
         exigir_politica(self.politica, entrada.nueva, "nueva", usuario_id=entrada.usuario_id)
         with self.uow:
             self.cuentas.cambiar_contrasena(entrada.usuario_id, entrada.nueva)
-            self.sesiones.cerrar_todas(entrada.usuario_id)  # las demás sesiones vuelven a entrar
+            if not entrada.sid:
+                self.sesiones.cerrar_todas(entrada.usuario_id)
+                return None
+            self.sesiones.cerrar_las_demas(entrada.usuario_id, entrada.sid)  # las demás vuelven a entrar
+            # esta sigue: CHECK_REVOKE_TOKEN deja sin valor sus tokens de antes, así que recibe otros
+            tokens = self.tokens.emitir(entrada.usuario_id, entrada.sid)
+            self.sesiones.refresh_emitido(entrada.sid, tokens.jti)
+        return tokens

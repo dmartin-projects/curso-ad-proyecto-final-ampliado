@@ -64,6 +64,11 @@ export class CuentaApi {
     );
   }
 
+  /** Ejercicio 2: códigos de recuperación nuevos (los anteriores dejan de valer). */
+  regenerarCodigos() {
+    return this.http.post<{ codigos: string[] }>(`${this.api}/auth/seguridad/recuperacion/`, null);
+  }
+
   desactivarTotp() {
     return this.http.delete(`${this.api}/auth/seguridad/totp/`);
   }

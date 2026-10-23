@@ -148,6 +148,11 @@ export class AuthStore {
     void this.router.navigateByUrl(RUTA_LOGIN);
   }
 
+  /** Tras poner o cambiar la contraseña: el access de antes ya no vale, y el servidor ha dado otro. */
+  adoptarAccess(access: string): void {
+    this._access.set(access);
+  }
+
   private cargarUsuario() {
     return this.http.get<Usuario>(`${this.api}/auth/me/`).pipe(tap((u) => this.usuario.set(u)));
   }

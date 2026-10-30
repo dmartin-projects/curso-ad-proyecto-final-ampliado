@@ -507,6 +507,10 @@ ASISTENTE_MCP_URL = env("ASISTENTE_MCP_URL", default="http://localhost:8000/api/
 ASISTENTE_MCP_SERVIDORES = env.json("ASISTENTE_MCP_SERVIDORES", default=[])
 # Lo que pueden ocupar, JUNTAS, las tools de fuera en cada llamada al modelo (estimados: las ~20 del chat suman unos 3.500)
 ASISTENTE_MCP_TOKENS_REMOTAS = env.int("ASISTENTE_MCP_TOKENS_REMOTAS", default=1500)
+
+
+# Ejercicio 1 del 104: llamadas por minuto al servidor MCP, por persona y cliente
+ASISTENTE_MCP_LLAMADAS_POR_MINUTO = env.int("ASISTENTE_MCP_LLAMADAS_POR_MINUTO", default=60)
 # Ejercicio 2 del 100b: cuántos documentos puede tener un hogar (cada uno es CPU al indexarlo y espacio en el almacén)
 ASISTENTE_MAX_DOCUMENTOS = env.int("ASISTENTE_MAX_DOCUMENTOS", default=100)
 # Módulo 98: el proveedor, como lo nombran las convenciones GenAI de OpenTelemetry (gen_ai.provider.name)

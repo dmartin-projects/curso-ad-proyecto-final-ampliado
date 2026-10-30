@@ -15,6 +15,10 @@ class IValoracionQueryService(ABC):
         """Una respuesta COMPLETA del asistente en una conversación de esa persona en ese hogar; si no, None."""
 
     @abstractmethod
+    def de_la_persona(self, usuario_id: int, hogar_id: int) -> dict[int, tuple[str, str]]:
+        """Ejercicio 2 del 107: sus valoraciones en ese hogar, por respuesta: {mensaje_id: (valor, comentario)}."""
+
+    @abstractmethod
     def por_version(self, desde: datetime) -> tuple[ValoracionesDeVersion, ...]:
         """👍 y 👎 desde `desde`, por versión del prompt (la más reciente, primero)."""
 

@@ -26,6 +26,12 @@ class ValoracionQueryServiceORM(IValoracionQueryService):
         )
         return RespuestaValorable(fila["pk"], fila["prompt"]) if fila else None
 
+    def de_la_persona(self, usuario_id, hogar_id):  # ejercicio 2 del 107
+        filas = ValoracionModel.objects.filter(usuario_id=usuario_id, hogar_id=hogar_id)
+        return {
+            f["mensaje_id"]: (f["valor"], f["comentario"]) for f in filas.values("mensaje_id", "valor", "comentario")
+        }
+
     def por_version(self, desde):
         filas = (
             ValoracionModel.objects.filter(creada__gte=desde)

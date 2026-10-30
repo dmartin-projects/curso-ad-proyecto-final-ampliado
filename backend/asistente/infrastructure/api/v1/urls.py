@@ -10,6 +10,7 @@ from asistente.infrastructure.api.v1.views.cuota_view import CuotaView
 from asistente.infrastructure.api.v1.views.documento_viewset import DocumentoViewSet
 from asistente.infrastructure.api.v1.views.estado_view import EstadoView
 from asistente.infrastructure.api.v1.views.grafico_fijado_viewset import GraficoFijadoViewSet
+from asistente.infrastructure.api.v1.views.mis_datos_view import MisDatosView
 from asistente.infrastructure.api.v1.views.preguntar_view import PreguntarView
 from asistente.infrastructure.api.v1.views.propuesta_viewset import PropuestaViewSet
 from asistente.infrastructure.api.v1.views.recuerdo_viewset import RecuerdoViewSet
@@ -36,6 +37,9 @@ urlpatterns = [
         "hogares/<int:hogar_pk>/asistente/conversaciones/<int:conversacion_pk>/mensajes/<int:mensaje_pk>/valoracion/",
         ValoracionView.as_view(),
         name="asistente-valoracion",
+    ),
+    path(  # ejercicio 2 del 107
+        "hogares/<int:hogar_pk>/asistente/mis-datos/", MisDatosView.as_view(), name="asistente-mis-datos"
     ),
     path("hogares/<int:hogar_pk>/asistente/analisis/", AnalisisView.as_view(), name="asistente-analisis"),  # 105
     path(  # ejercicio 1 del 105

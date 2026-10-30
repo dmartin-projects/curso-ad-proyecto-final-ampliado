@@ -36,6 +36,13 @@ class ValoracionRepositorioFake(AlmacenEnMemoria, IValoracionCommandRepository, 
     def respuesta(self, usuario_id, hogar_id, conversacion_id, mensaje_id):
         return self.respuestas.get((usuario_id, hogar_id, conversacion_id, mensaje_id))
 
+    def de_la_persona(self, usuario_id, hogar_id):
+        return {
+            v.mensaje_id: (str(v.valor), v.comentario)
+            for v in self._datos.values()
+            if (v.usuario_id, v.hogar_id) == (usuario_id, hogar_id)
+        }
+
     def por_version(self, desde):
         versiones: dict[str, list[int]] = {}
         for v in self._datos.values():

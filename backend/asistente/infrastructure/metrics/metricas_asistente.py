@@ -42,6 +42,16 @@ def _valoraciones(_opciones):
         yield Observation(v.mal, {"valor": "mal", "gen_ai.prompt.version": v.prompt or "desconocida"})
 
 
+def _disponible(_opciones):
+    """Ejercicio 3 del 107: 1 si se puede preguntar; 0 si no, con el motivo (apagado o sin_modelos). Solo Redis y los
+    ajustes: barato de leer cada vez que se exporta."""
+    try:
+        estado = container.estado_del_asistente().estado()
+    except Exception:  # sin Redis no se sabe: un hueco
+        return
+    yield Observation(1 if estado.activo else 0, {"motivo": estado.motivo or "activo"})
+
+
 def registrar() -> None:
     metrics.get_meter("gastos.asistente").create_observable_gauge(
         "gastos.asistente.hogares_sin_cuota",
@@ -54,4 +64,10 @@ def registrar() -> None:
         callbacks=[_valoraciones],
         unit="{valoracion}",
         description="Valoraciones de las respuestas en los últimos 7 días, por valor y versión del prompt (módulo 103)",
+    )
+    metrics.get_meter("gastos.asistente").create_observable_gauge(
+        "gastos.asistente.disponible",
+        callbacks=[_disponible],
+        unit="1",
+        description="1 si el asistente contesta; 0 si está apagado o sin ningún modelo disponible (ejercicio 3 del 107)",
     )

@@ -1,10 +1,13 @@
 # asistente/application/tools/buscar_en_documentos_tool.py — "¿hasta cuándo tiene garantía la lavadora?" (módulo 100b)
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from asistente.application.agent.contexto_pregunta import ContextoPregunta
 from asistente.application.documentos.buscador_de_documentos import BuscadorDeDocumentos
 from asistente.application.tools.con_artefacto import ConArtefacto
 from asistente.application.tools.tool import Tool
+from asistente.domain.enums.tipo_de_documento import TipoDeDocumento
 from asistente.domain.vo.documentos_consultados import DocumentosConsultados, FuenteDeDocumento
 from asistente.domain.vo.lector import Lector
 
@@ -19,6 +22,10 @@ class BuscarEnDocumentosArgumentos(BaseModel):
     model_config = ConfigDict(extra="forbid")  # sin hogar_id ni usuario_id: quién busca sale de la sesión
     pregunta: str = Field(
         min_length=3, max_length=300, description="Lo que se busca en los documentos, con las palabras de la persona."
+    )
+    # Ejercicio 1: "¿qué dice la GARANTÍA de la lavadora?" no tiene que traer la factura de la lavadora
+    tipo: Literal["contrato", "factura", "garantia"] | None = Field(
+        None, description="Solo en documentos de este tipo, si la pregunta lo dice; si no, nada."
     )
 
 
@@ -40,7 +47,7 @@ class BuscarEnDocumentosTool(Tool):
 
     def ejecutar(self, contexto: ContextoPregunta, args: BuscarEnDocumentosArgumentos) -> ConArtefacto:
         lector = _lector(contexto)
-        r = self.buscador.buscar(lector, args.pregunta)
+        r = self.buscador.buscar(lector, args.pregunta, TipoDeDocumento(args.tipo) if args.tipo else None)
         fuentes = tuple(
             dict.fromkeys(
                 FuenteDeDocumento(p.cita, p.documento_id, p.nombre, p.pagina, _fragmento(p.texto)) for p in r.pasajes

@@ -24,5 +24,9 @@ class IDocumentoCommandRepository(ABC):
     def eliminar(self, documento: DocumentoDelHogar) -> None: ...
 
     @abstractmethod
+    def contar(self, hogar_id: int) -> int:
+        """Ejercicio 2: los del hogar, de todos (los privados también ocupan)."""
+
+    @abstractmethod
     def todos(self) -> list[tuple[int, int]]:
         """(hogar_id, documento_id) de todos: para reindexar."""

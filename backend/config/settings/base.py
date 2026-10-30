@@ -482,6 +482,8 @@ ASISTENTE_EMBEDDINGS = env(
     "ASISTENTE_EMBEDDINGS", default="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 )
 ASISTENTE_EMBEDDINGS_CACHE = env("ASISTENTE_EMBEDDINGS_CACHE", default=str(BASE_DIR / ".cache" / "embeddings"))
+# Ejercicio 2 del 100b: cuántos documentos puede tener un hogar (cada uno es CPU al indexarlo y espacio en el almacén)
+ASISTENTE_MAX_DOCUMENTOS = env.int("ASISTENTE_MAX_DOCUMENTOS", default=100)
 # Módulo 98: el proveedor, como lo nombran las convenciones GenAI de OpenTelemetry (gen_ai.provider.name)
 ASISTENTE_PROVEEDOR = env("ASISTENTE_PROVEEDOR", default="groq")
 # Las cuotas de cada plan: tokens al día por persona (entrada + salida) y dólares al mes por hogar. Una pregunta del chat

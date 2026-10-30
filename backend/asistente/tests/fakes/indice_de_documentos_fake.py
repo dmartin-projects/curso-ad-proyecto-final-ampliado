@@ -10,6 +10,8 @@ class IndiceDeDocumentosFake(IIndiceDeDocumentos):
 
     def __init__(self):
         self.trozos: dict = {}  # clave: dict con el trozo, su permiso, su vector y su modelo
+        # Ejercicio 1: el tipo de cada documento (el de PostgreSQL lo mira con un JOIN); lo conecta el test
+        self.tipo_de = lambda documento_id: None
 
     def huellas(self, documento_id):
         return {
@@ -41,30 +43,31 @@ class IndiceDeDocumentosFake(IIndiceDeDocumentos):
             if f["trozo"].documento_id == documento_id:
                 f["visibilidad"], f["propietario_id"] = visibilidad, propietario_id
 
-    def _visibles(self, lector):
+    def _visibles(self, lector, tipo=None):
         return [
             f
             for f in self.trozos.values()
             if f["hogar_id"] == lector.hogar_id
+            and (tipo is None or self.tipo_de(f["trozo"].documento_id) == tipo)
             and (f["visibilidad"] == VisibilidadDeDocumento.HOGAR or f["propietario_id"] == lector.usuario_id)
         ]
 
     def hay(self, lector):
         return bool(self._visibles(lector))
 
-    def buscar_por_texto(self, lector, consulta, limite):
+    def buscar_por_texto(self, lector, consulta, limite, tipo=None):
         palabras = set(sin_tildes(consulta).split())
         puntos = [
             (len(palabras & set(sin_tildes(f["trozo"].para_indexar).split())), f["trozo"])
-            for f in self._visibles(lector)
+            for f in self._visibles(lector, tipo)
         ]
         mejores = sorted([x for x in puntos if x[0]], key=lambda x: (-x[0], x[1].clave))[:limite]
         return [_pasaje(t, p) for p, t in mejores]
 
-    def buscar_por_vector(self, lector, vector, modelo, limite):
+    def buscar_por_vector(self, lector, vector, modelo, limite, tipo=None):
         puntos = [
             (sum(a * b for a, b in zip(f["vector"], vector, strict=True)), f["trozo"])
-            for f in self._visibles(lector)
+            for f in self._visibles(lector, tipo)
             if f["vector"] is not None and f["modelo"] == modelo
         ]
         return [_pasaje(t, p) for p, t in sorted(puntos, key=lambda x: (-x[0], x[1].clave))[:limite]]

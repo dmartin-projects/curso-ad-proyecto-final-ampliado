@@ -18,10 +18,11 @@ from asistente.infrastructure.database.models.trozo_de_documento_model import Tr
 from asistente.infrastructure.database.repositories.indice_de_ayuda_pg import VACIAS
 
 
-def _visibles(lector: Lector):
-    return TrozoModel.objects.filter(hogar_id=lector.hogar_id).filter(
+def _visibles(lector: Lector, tipo=None):
+    filas = TrozoModel.objects.filter(hogar_id=lector.hogar_id).filter(
         Q(visibilidad=VisibilidadDeDocumento.HOGAR) | Q(propietario_id=lector.usuario_id)
     )
+    return filas.filter(documento__tipo=str(tipo)) if tipo else filas  # ejercicio 1: además, el tipo
 
 
 class IndiceDeDocumentosPG(IIndiceDeDocumentos):
@@ -61,13 +62,13 @@ class IndiceDeDocumentosPG(IIndiceDeDocumentos):
     def hay(self, lector):
         return _visibles(lector).exists()
 
-    def buscar_por_texto(self, lector, consulta, limite):
+    def buscar_por_texto(self, lector, consulta, limite, tipo=None):
         palabras = [p for p in re.findall(r"\w+", sin_tildes(consulta)) if p not in VACIAS and len(p) > 1]
         if not palabras:
             return []
         query = SearchQuery(" | ".join(palabras), search_type="raw", config="spanish")
         filas = (
-            _visibles(lector)
+            _visibles(lector, tipo)
             .filter(busqueda=query)
             .select_related("documento")
             .annotate(puntos=SearchRank(F("busqueda"), query))
@@ -75,9 +76,9 @@ class IndiceDeDocumentosPG(IIndiceDeDocumentos):
         )
         return [_pasaje(f, f.puntos) for f in filas]
 
-    def buscar_por_vector(self, lector, vector, modelo, limite):
+    def buscar_por_vector(self, lector, vector, modelo, limite, tipo=None):
         filas = (
-            _visibles(lector)
+            _visibles(lector, tipo)
             .filter(modelo=modelo, embedding__isnull=False)
             .select_related("documento")
             .annotate(distancia=CosineDistance("embedding", vector))

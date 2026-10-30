@@ -2,6 +2,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 
+from asistente.domain.enums.tipo_de_documento import TipoDeDocumento
 from asistente.domain.enums.visibilidad_de_documento import VisibilidadDeDocumento
 from asistente.domain.read_models.pasaje_de_documento import PasajeDeDocumento
 from asistente.domain.vo.lector import Lector
@@ -46,9 +47,12 @@ class IIndiceDeDocumentos(ABC):
         """Si ese lector tiene algún trozo que ver (para no ofrecer la tool en balde)."""
 
     @abstractmethod
-    def buscar_por_texto(self, lector: Lector, consulta: str, limite: int) -> list[PasajeDeDocumento]: ...
+    def buscar_por_texto(
+        self, lector: Lector, consulta: str, limite: int, tipo: TipoDeDocumento | None = None
+    ) -> list[PasajeDeDocumento]:
+        """Con `tipo` (ejercicio 1), solo los trozos de los documentos de ese tipo."""
 
     @abstractmethod
     def buscar_por_vector(
-        self, lector: Lector, vector: list[float], modelo: str, limite: int
+        self, lector: Lector, vector: list[float], modelo: str, limite: int, tipo: TipoDeDocumento | None = None
     ) -> list[PasajeDeDocumento]: ...

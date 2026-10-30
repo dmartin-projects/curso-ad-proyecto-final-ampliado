@@ -27,9 +27,11 @@ class SubirDocumentoUseCase(ISubirDocumentoUseCase):
         programador: IProgramadorDeIndexado,
         reloj: IReloj,
         uow: IUnidadDeTrabajo,
+        max_documentos: int = 100,  # ejercicio 2
     ):
         self.documentos, self.almacen, self.programador = documentos, almacen, programador
         self.reloj, self.uow = reloj, uow
+        self.max_documentos = max_documentos
 
     def ejecutar(self, entrada: SubirDocumentoInputDTO) -> SubirDocumentoOutputDTO:
         entrada.actor.exigir(self.rol_minimo)
@@ -41,6 +43,11 @@ class SubirDocumentoUseCase(ISubirDocumentoUseCase):
             ya = self.documentos.con_huella(entrada.hogar_id, huella, entrada.actor.usuario_id)
             if ya is not None:  # el mismo archivo dos veces: un documento, no dos (ni dos indexados)
                 return SubirDocumentoOutputDTO(DocumentoOutputDTO.desde_bo(ya), repetido=True)
+            if self.documentos.contar(entrada.hogar_id) >= self.max_documentos:  # ejercicio 2: después del repetido
+                raise ValidacionException(
+                    f"El hogar ya tiene {self.max_documentos} documentos: borra alguno que no haga falta.",
+                    campo="archivo",
+                )
             documento = DocumentoDelHogar(
                 hogar_id=entrada.hogar_id,
                 subido_por_id=entrada.actor.usuario_id,

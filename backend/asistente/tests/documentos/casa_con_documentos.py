@@ -8,6 +8,7 @@ from asistente.application.listar_documentos_use_case.listar_documentos_use_case
 from asistente.application.obtener_documento_use_case.obtener_documento_use_case import ObtenerDocumentoUseCase
 from asistente.application.subir_documento_use_case.dtos.subir_documento_input_dto import SubirDocumentoInputDTO
 from asistente.application.subir_documento_use_case.subir_documento_use_case import SubirDocumentoUseCase
+from asistente.domain.enums.tipo_de_documento import TipoDeDocumento
 from asistente.domain.enums.visibilidad_de_documento import VisibilidadDeDocumento
 from asistente.tests.fakes.almacen_de_archivos_fake import AlmacenDeArchivosFake
 from asistente.tests.fakes.documento_repositorio_fake import DocumentoRepositorioFake
@@ -43,11 +44,20 @@ class CasaConDocumentos:
         self.listar = ListarDocumentosUseCase(consultas=self.documentos)
         self.obtener = ObtenerDocumentoUseCase(documentos=self.documentos, almacen=self.almacen)
         self.buscador = BuscadorDeDocumentos(indice=self.indice, embeddings=embeddings)
+        self.indice.tipo_de = lambda documento_id: self.documentos.documentos[documento_id].tipo  # ejercicio 1
 
-    def subir(self, quien: int, texto: str, nombre: str = "Contrato", privado: bool = False, hogar: int = HOGAR):
+    def subir(
+        self,
+        quien: int,
+        texto: str,
+        nombre: str = "Contrato",
+        privado: bool = False,
+        hogar: int = HOGAR,
+        tipo: TipoDeDocumento = TipoDeDocumento.OTRO,
+    ):
         visibilidad = VisibilidadDeDocumento.PRIVADO if privado else VisibilidadDeDocumento.HOGAR
         entrada = SubirDocumentoInputDTO(
-            hogar, ACTORES[quien], nombre, "application/pdf", texto.encode(), visibilidad=visibilidad
+            hogar, ACTORES[quien], nombre, "application/pdf", texto.encode(), tipo=tipo, visibilidad=visibilidad
         )
         return self.subir_.ejecutar(entrada)
 

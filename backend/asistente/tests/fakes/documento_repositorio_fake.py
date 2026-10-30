@@ -36,6 +36,9 @@ class DocumentoRepositorioFake(IDocumentoCommandRepository, IDocumentoQueryServi
     def eliminar(self, documento):
         self.documentos.pop(documento.id, None)
 
+    def contar(self, hogar_id):
+        return sum(d.hogar_id == hogar_id for d in self.documentos.values())
+
     def todos(self):
         return [(d.hogar_id, d.id) for d in self.documentos.values()]
 

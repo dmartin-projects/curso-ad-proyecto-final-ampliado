@@ -500,6 +500,7 @@ def subir_documento() -> ISubirDocumentoUseCase:
         programador=ProgramadorDeIndexadoCelery(),
         reloj=RelojDjango(),
         uow=UnidadDeTrabajoDjango(),
+        max_documentos=settings.ASISTENTE_MAX_DOCUMENTOS,  # ejercicio 2
     )
 
 
@@ -542,3 +543,7 @@ def obtener_documento() -> IObtenerDocumentoUseCase:
 
 def documentos_a_reindexar() -> list[tuple[int, int]]:
     return DocumentoCommandRepositoryORM().todos()
+
+
+def programador_de_indexado() -> ProgramadorDeIndexadoCelery:  # ejercicio 3
+    return ProgramadorDeIndexadoCelery()

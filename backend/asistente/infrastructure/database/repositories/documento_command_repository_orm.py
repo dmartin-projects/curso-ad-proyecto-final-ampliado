@@ -42,6 +42,9 @@ class DocumentoCommandRepositoryORM(IDocumentoCommandRepository):
     def eliminar(self, documento):
         DocumentoModel.objects.filter(pk=documento.id).delete()  # y sus trozos (CASCADE)
 
+    def contar(self, hogar_id):
+        return DocumentoModel.objects.filter(hogar_id=hogar_id).count()
+
     def todos(self):
         return list(DocumentoModel.objects.order_by("id").values_list("hogar_id", "id"))
 

@@ -293,3 +293,5 @@ uv run python manage.py reindexar_documentos              # incremental: solo lo
 uv run python manage.py reindexar_documentos --reconstruir  # todo de cero
 ```
 
+Ejercicios: buscar por tipo de documento ("la **garantía** de la lavadora", sin la factura), un tope de documentos por hogar (`ASISTENTE_MAX_DOCUMENTOS`, 100) y `reindexar_documentos --en-la-cola` (una tarea por documento para los *workers*).
+

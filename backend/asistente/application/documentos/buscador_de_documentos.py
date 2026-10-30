@@ -12,6 +12,7 @@ import logging
 from dataclasses import dataclass
 
 from asistente.application.ports.i_embeddings import IEmbeddings
+from asistente.domain.enums.tipo_de_documento import TipoDeDocumento
 from asistente.domain.exceptions.embeddings_no_disponibles_exception import EmbeddingsNoDisponiblesException
 from asistente.domain.read_models.pasaje_de_documento import PasajeDeDocumento
 from asistente.domain.repositories.i_indice_de_documentos import IIndiceDeDocumentos
@@ -37,13 +38,15 @@ class BuscadorDeDocumentos:
     def hay_documentos(self, lector: Lector) -> bool:
         return self.indice.hay(lector)
 
-    def buscar(self, lector: Lector, pregunta: str) -> BusquedaDeDocumentos:
-        listas = [self.indice.buscar_por_texto(lector, pregunta, self.candidatos)]
+    def buscar(self, lector: Lector, pregunta: str, tipo: TipoDeDocumento | None = None) -> BusquedaDeDocumentos:
+        listas = [self.indice.buscar_por_texto(lector, pregunta, self.candidatos, tipo)]
         modo = "texto"
         if self.embeddings is not None:
             try:
                 vector = self.embeddings.consulta(pregunta)
-                listas.append(self.indice.buscar_por_vector(lector, vector, self.embeddings.modelo, self.candidatos))
+                listas.append(
+                    self.indice.buscar_por_vector(lector, vector, self.embeddings.modelo, self.candidatos, tipo)
+                )
                 modo = "híbrida"
             except EmbeddingsNoDisponiblesException as e:
                 logger.warning("Búsqueda en los documentos solo por texto: %s", e)

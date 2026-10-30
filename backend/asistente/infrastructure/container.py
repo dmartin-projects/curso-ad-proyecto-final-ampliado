@@ -21,6 +21,8 @@ from asistente.application.borrar_documento_use_case.borrar_documento_use_case i
 from asistente.application.borrar_documento_use_case.i_borrar_documento_use_case import IBorrarDocumentoUseCase
 from asistente.application.cambiar_documento_use_case.cambiar_documento_use_case import CambiarDocumentoUseCase
 from asistente.application.cambiar_documento_use_case.i_cambiar_documento_use_case import ICambiarDocumentoUseCase
+from asistente.application.cancelar_analisis_use_case.cancelar_analisis_use_case import CancelarAnalisisUseCase
+from asistente.application.cancelar_analisis_use_case.i_cancelar_analisis_use_case import ICancelarAnalisisUseCase
 from asistente.application.chat.calculadora_de_graficos import CalculadoraDeGraficos
 from asistente.application.compactar_conversacion_use_case.compactar_conversacion_use_case import (
     CompactarConversacionUseCase,
@@ -166,6 +168,7 @@ from asistente.domain.exceptions.servicio_externo_no_disponible_exception import
 from asistente.domain.services.tokens import estimar_tokens_de_tool
 from asistente.domain.vo.precio import Precio
 from asistente.infrastructure.ayuda.fuente_de_ayuda_en_disco import FuenteDeAyudaEnDisco
+from asistente.infrastructure.cache.control_de_analisis_en_cache import ControlDeAnalisisEnCache
 from asistente.infrastructure.database.repositories.carpeta_command_repository_orm import CarpetaCommandRepositoryORM
 from asistente.infrastructure.database.repositories.consumo_query_service_orm import ConsumoQueryServiceORM
 from asistente.infrastructure.database.repositories.consumo_repository_orm import ConsumoRepositoryORM
@@ -716,7 +719,12 @@ def pedir_analisis() -> IPedirAnalisisUseCase:
         tarifas=TarifasDesdeAjustes(),
         consumos=ConsumoQueryServiceORM(),
         reloj=RelojDjango(),
+        control=ControlDeAnalisisEnCache(),  # ejercicio 3
     )
+
+
+def cancelar_analisis() -> ICancelarAnalisisUseCase:  # ejercicio 1
+    return CancelarAnalisisUseCase(control=ControlDeAnalisisEnCache())
 
 
 def analizar_mes() -> IAnalizarMesUseCase:
@@ -729,6 +737,8 @@ def analizar_mes() -> IAnalizarMesUseCase:
         tarifas=TarifasDesdeAjustes(),
         reloj=RelojDjango(),
         uow=UnidadDeTrabajoDjango(),
+        control=ControlDeAnalisisEnCache(),  # ejercicios 1 y 3
+        max_tokens=settings.ASISTENTE_ANALISIS_MAX_TOKENS,  # ejercicio 2
     )
 
 

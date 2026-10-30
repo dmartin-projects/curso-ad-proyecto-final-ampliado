@@ -20,12 +20,14 @@ from asistente.application.analizar_mes_use_case.i_analizar_mes_use_case import 
 from asistente.application.analizar_mes_use_case.observador_del_analisis import ObservadorDelAnalisis
 from asistente.application.chat.contador_de_uso import ContadorDeUso
 from asistente.application.ports.i_avisos_de_progreso import IAvisosDeProgreso
+from asistente.application.ports.i_control_de_analisis import IControlDeAnalisis
 from asistente.application.ports.i_membresias import IMembresias
 from asistente.application.ports.i_observador_agente import IObservadorAgente
 from asistente.application.ports.i_tarifas import ITarifas
 from asistente.domain.bo.conversacion import Conversacion
 from asistente.domain.enums.canal_de_consumo import CanalDeConsumo
 from asistente.domain.enums.motivo_parada import MotivoParada
+from asistente.domain.exceptions.analisis_detenido_exception import AnalisisDetenidoException
 from asistente.domain.exceptions.llm_exception import LLMException
 from asistente.domain.repositories.i_consumo_repository import IConsumoRepository
 from asistente.domain.repositories.i_conversacion_command_repository import IConversacionCommandRepository
@@ -37,6 +39,10 @@ from core.application.ports.i_unidad_de_trabajo import IUnidadDeTrabajo
 from core.domain.vo.mes import Mes
 
 logger = logging.getLogger(__name__)
+DETENIDO = {  # ejercicios 1 y 2
+    "cancelado": {"estado": "cancelado", "paso": "Análisis cancelado."},
+    "tope": {"estado": "fallido", "paso": "El análisis ha llegado a su tope de tokens sin terminar."},
+}
 
 
 class AnalizarMesUseCase(IAnalizarMesUseCase):
@@ -51,13 +57,30 @@ class AnalizarMesUseCase(IAnalizarMesUseCase):
         tarifas: ITarifas,
         reloj: IReloj,
         uow: IUnidadDeTrabajo,
+        control: IControlDeAnalisis | None = None,  # ejercicios 1 y 3: cancelar, y el cerrojo de PedirAnalisis
+        max_tokens: int | None = None,  # ejercicio 2: el tope de todo el análisis (orquestador y especialistas)
     ):
         self.crear_orquestador, self.conversaciones, self.membresias = crear_orquestador, conversaciones, membresias
         self.avisos, self.consumos, self.tarifas, self.reloj, self.uow = avisos, consumos, tarifas, reloj, uow
+        self.control, self.max_tokens = control, max_tokens
 
     def ejecutar(self, entrada: AnalizarMesInputDTO) -> int | None:
+        try:
+            return self._analizar(entrada)
+        finally:
+            if self.control is not None:  # ejercicio 3: termine como termine, se puede pedir otro
+                self.control.terminar(entrada.usuario_id, entrada.hogar_id)
+
+    def _analizar(self, entrada: AnalizarMesInputDTO) -> int | None:
         def avisar(datos: dict) -> None:
             self.avisos.avisar(entrada.usuario_id, entrada.hogar_id, entrada.tarea, datos)
+
+        def parar() -> str | None:
+            if self.control is not None and self.control.cancelado(entrada.usuario_id, entrada.tarea):
+                return "cancelado"
+            if self.max_tokens is not None and sum(u.total for u in contador.usos.values()) >= self.max_tokens:
+                return "tope"
+            return None
 
         contexto = ContextoPregunta.abrir(
             usuario_id=entrada.usuario_id, hogar_id=entrada.hogar_id, membresias=self.membresias, reloj=self.reloj
@@ -65,12 +88,16 @@ class AnalizarMesUseCase(IAnalizarMesUseCase):
         mes = Mes.desde_texto(entrada.mes)
         pregunta = f"Prepara el análisis de {mes_largo(mes)}."  # "…de septiembre de 2026 (2026-09)."
         avisar({"estado": "en_curso", "paso": "Repartiendo el trabajo"})
-        contador = ContadorDeUso(ObservadorDelAnalisis(avisar), con_ayuda=False)
+        contador = ContadorDeUso(ObservadorDelAnalisis(avisar, parar), con_ayuda=False)
         try:
             r = self.crear_orquestador(contador).responder((Mensaje.usuario(pregunta),), contexto)
         except LLMException:
             logger.warning("Análisis sin terminar: el LLM no está disponible", exc_info=True)
             avisar({"estado": "fallido", "paso": "El asistente no está disponible ahora mismo."})
+            return None
+        except AnalisisDetenidoException as e:
+            logger.info("Análisis %s detenido: %s", entrada.tarea, e.motivo)
+            avisar(DETENIDO[e.motivo])
             return None
         finally:
             consumos = contador.consumos(

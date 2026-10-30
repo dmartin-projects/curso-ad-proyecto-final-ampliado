@@ -511,6 +511,8 @@ ASISTENTE_MCP_TOKENS_REMOTAS = env.int("ASISTENTE_MCP_TOKENS_REMOTAS", default=1
 
 # Ejercicio 1 del 104: llamadas por minuto al servidor MCP, por persona y cliente
 ASISTENTE_MCP_LLAMADAS_POR_MINUTO = env.int("ASISTENTE_MCP_LLAMADAS_POR_MINUTO", default=60)
+# Ejercicio 2 del 105: los tokens de todo un análisis del mes (orquestador y especialistas); se para al pasarlo
+ASISTENTE_ANALISIS_MAX_TOKENS = env.int("ASISTENTE_ANALISIS_MAX_TOKENS", default=60_000)
 # Ejercicio 2 del 100b: cuántos documentos puede tener un hogar (cada uno es CPU al indexarlo y espacio en el almacén)
 ASISTENTE_MAX_DOCUMENTOS = env.int("ASISTENTE_MAX_DOCUMENTOS", default=100)
 # Módulo 98: el proveedor, como lo nombran las convenciones GenAI de OpenTelemetry (gen_ai.provider.name)

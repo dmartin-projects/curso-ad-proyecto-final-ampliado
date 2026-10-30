@@ -24,6 +24,7 @@ import { ErrorApi } from '../../../../core/http/errores';
 import { Confirmaciones } from '../../../../shared/components/confirmar/confirmaciones';
 import { MarkdownLigero } from '../../../../shared/pipes/markdown-ligero';
 import { guardarArchivo } from '../../../../shared/utils/descargar';
+import { AnalisisDelMes } from '../../components/analisis-del-mes/analisis-del-mes';
 import { CuotaDelAsistente } from '../../components/cuota/cuota';
 import { Documentos } from '../../components/documentos/documentos';
 import { Entrada } from '../../components/entrada/entrada';
@@ -43,6 +44,7 @@ import {
   Recuerdo,
   VisibilidadDeDocumento,
 } from '../../interfaces/asistente.models';
+import { AnalisisDelMesStore } from '../../services/analisis-del-mes';
 import { AsistenteApi } from '../../services/asistente-api';
 import { ChatStore } from '../../services/chat-store';
 import { clavesAsistente } from '../../services/consultas';
@@ -61,6 +63,7 @@ const SUGERENCIAS = [
     MatIconModule,
     MatProgressBarModule,
     MarkdownLigero,
+    AnalisisDelMes,
     CuotaDelAsistente,
     Documentos,
     Entrada,
@@ -70,7 +73,7 @@ const SUGERENCIAS = [
     PropuestaCard,
     Recuerdos,
   ],
-  providers: [ChatStore],
+  providers: [ChatStore, AnalisisDelMesStore],
   templateUrl: './chat.html',
 })
 export default class Chat {
@@ -79,6 +82,7 @@ export default class Chat {
   protected readonly hogar = inject(HogarStore);
   private readonly auth = inject(AuthStore);
   protected readonly usuarioId = computed(() => this.auth.usuario()?.id ?? null);
+  protected readonly analisis = inject(AnalisisDelMesStore);
   private readonly api = inject(AsistenteApi);
   private readonly avisos = inject(Avisos);
   private readonly confirmaciones = inject(Confirmaciones);
@@ -141,6 +145,14 @@ export default class Chat {
       void this.router.navigate([], { queryParams: { conversacion: id } });
     }
     this.chat.preguntar(pregunta);
+  }
+
+  /** Módulo 105: el informe del análisis es una conversación más; se abre, y la lista y la cuota se refrescan. */
+  protected async analizar() {
+    const conversacion = await this.analisis.analizar(this.hogarId());
+    if (conversacion === null) return;
+    await this.router.navigate([], { queryParams: { conversacion } });
+    await this.invalidar();
   }
 
   protected async nueva() {

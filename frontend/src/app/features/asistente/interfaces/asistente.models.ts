@@ -13,6 +13,7 @@ export type DocumentoDelHogar = S['Documento']; // módulo 100b
 export type VisibilidadDeDocumento = S['VisibilidadDeDocumentoEnum'];
 export type ValorDeValoracion = S['ValorDeValoracionEnum']; // módulo 103: 'bien' (👍) | 'mal' (👎)
 export type Valoracion = S['Valoracion'];
+export type AnalisisPedido = S['AnalisisPedido'];
 
 /** Un gráfico del chat: los datos y QUÉ los produce (la especificación, para fijarlo en el dashboard). */
 export interface GraficoDelChat extends GraficoDeDatos {
@@ -111,4 +112,12 @@ export type EventoChat =
 export interface Pregunta {
   texto: string;
   archivo?: File;
+}
+
+/** Módulo 105: un aviso del análisis del mes, por el WebSocket (evento "asistente.analisis"). */
+export interface AvisoDeAnalisis {
+  tarea: string;
+  estado: 'en_curso' | 'terminado' | 'fallido';
+  paso: string;
+  conversacion?: number;
 }

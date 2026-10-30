@@ -82,7 +82,8 @@ def test_el_chat_ademas_con_las_de_su_canal(settings):
         "olvidar",
         "buscar_ayuda",
         "buscar_en_documentos",
-    ]  # 99, 100 y 100b
+        "buscar_en_conversaciones",
+    ]  # 99, 100, 100b y 105
 
 
 def test_el_modelo_auxiliar_con_el_principal_de_reserva(settings):

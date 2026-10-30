@@ -9,6 +9,7 @@ class AsistenteConfig(AppConfig):
         # Los adapters de entrada que Django y Celery no descubren solos (módulos 98 y 99)
         from .infrastructure.metrics import metricas_asistente
         from .infrastructure.tasks import (
+            analizar_mes_task,  # noqa: F401 (módulo 105)
             compactar_conversacion_task,  # noqa: F401 (módulo 99)
             indexar_documento_task,  # noqa: F401 (módulo 100b)
         )

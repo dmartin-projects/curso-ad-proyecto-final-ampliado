@@ -1,4 +1,4 @@
-# asistente/infrastructure/api/v1/urls.py — las rutas del asistente: la app es dueña de sus endpoints (módulos 97 a 100b)
+# asistente/infrastructure/api/v1/urls.py — las rutas del asistente: la app es dueña de sus endpoints (módulos 97 a 99, 100b y 103)
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
@@ -10,6 +10,7 @@ from asistente.infrastructure.api.v1.views.grafico_fijado_viewset import Grafico
 from asistente.infrastructure.api.v1.views.preguntar_view import PreguntarView
 from asistente.infrastructure.api.v1.views.propuesta_viewset import PropuestaViewSet
 from asistente.infrastructure.api.v1.views.recuerdo_viewset import RecuerdoViewSet
+from asistente.infrastructure.api.v1.views.valoracion_view import ValoracionView
 
 router = DefaultRouter()
 A = r"hogares/(?P<hogar_pk>\d+)/asistente"
@@ -27,5 +28,10 @@ urlpatterns = [
         name="asistente-preguntar",
     ),
     path("hogares/<int:hogar_pk>/asistente/cuota/", CuotaView.as_view(), name="asistente-cuota"),  # módulo 98
+    path(  # módulo 103
+        "hogares/<int:hogar_pk>/asistente/conversaciones/<int:conversacion_pk>/mensajes/<int:mensaje_pk>/valoracion/",
+        ValoracionView.as_view(),
+        name="asistente-valoracion",
+    ),
     *router.urls,
 ]

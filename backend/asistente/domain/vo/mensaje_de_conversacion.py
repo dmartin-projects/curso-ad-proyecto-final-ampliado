@@ -1,4 +1,4 @@
-# asistente/domain/vo/mensaje_de_conversacion.py — un mensaje del historial, con lo que necesita la interfaz (módulo 97)
+# asistente/domain/vo/mensaje_de_conversacion.py — un mensaje del historial, con lo que necesita la interfaz (módulos 97 y 103)
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -21,3 +21,4 @@ class MensajeDeConversacion:
     datos: dict[str, Any] = field(default_factory=dict)  # gráficos, archivos, propuestas, seguimiento, uso…
     adjunto: str | None = None  # la ruta del archivo adjunto, en el almacenamiento
     nombre_adjunto: str = ""
+    prompt: str = ""  # módulo 103: en las respuestas, la versión del system prompt (para cruzarla con su valoración)

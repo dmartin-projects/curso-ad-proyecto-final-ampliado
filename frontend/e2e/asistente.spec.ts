@@ -44,6 +44,29 @@ test('una conversación: la respuesta llega, se titula sola y se sigue con una s
   sinErrores();
 });
 
+test('valorar una respuesta: el 👎 con su comentario se guarda y sigue ahí al volver (módulo 103)', async ({
+  page,
+}) => {
+  await abrirAsistente(page);
+  await preguntar(page, '¿Cuánto llevamos gastado este mes?');
+  const respuesta = page.getByRole('article', { name: 'Respuesta del asistente' }).first();
+  await expect(respuesta).toContainText(/gastasteis [\d.,]+ €/);
+  const conFallos = respuesta.getByRole('button', { name: 'Respuesta con fallos' });
+  await conFallos.click();
+  await expect(conFallos).toHaveAttribute('aria-pressed', 'true');
+  await respuesta.getByRole('textbox', { name: '¿Qué ha fallado? (opcional)' }).fill('No cuadra');
+  await respuesta.getByRole('button', { name: 'Enviar' }).click();
+  await expect(page.getByText('Gracias: lo revisaremos.')).toBeVisible();
+
+  await page.reload();
+  await expect(
+    page
+      .getByRole('article', { name: 'Respuesta del asistente' })
+      .first()
+      .getByRole('button', { name: 'Respuesta con fallos' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('un gráfico del chat, fijado en el dashboard y quitado', async ({ page }) => {
   await abrirAsistente(page);
   await preguntar(page, 'Dibuja cómo van los gastos');

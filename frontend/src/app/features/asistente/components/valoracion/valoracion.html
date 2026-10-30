@@ -1,0 +1,43 @@
+<div class="flex items-center gap-1" role="group" aria-label="Valorar la respuesta">
+  <button
+    mat-icon-button
+    type="button"
+    aria-label="Respuesta útil"
+    [attr.aria-pressed]="valor() === 'bien'"
+    (click)="pulsar('bien')"
+  >
+    <mat-icon>{{ valor() === 'bien' ? 'thumb_up' : 'thumb_up_off_alt' }}</mat-icon>
+  </button>
+  <button
+    mat-icon-button
+    type="button"
+    aria-label="Respuesta con fallos"
+    [attr.aria-pressed]="valor() === 'mal'"
+    (click)="pulsar('mal')"
+  >
+    <mat-icon>{{ valor() === 'mal' ? 'thumb_down' : 'thumb_down_off_alt' }}</mat-icon>
+  </button>
+</div>
+@if (comentando()) {
+  <form class="flex flex-col gap-1" aria-label="Qué ha fallado" (ngSubmit)="enviar()">
+    <mat-form-field subscriptSizing="dynamic">
+      <mat-label>¿Qué ha fallado? (opcional)</mat-label>
+      <textarea
+        matInput
+        name="comentario"
+        rows="2"
+        maxlength="500"
+        [ngModel]="comentario()"
+        (ngModelChange)="comentario.set($event)"
+      ></textarea>
+    </mat-form-field>
+    <p class="m-0 text-sm text-texto-suave">
+      Alguien del equipo podrá leer esta pregunta y su respuesta (no el resto de la conversación)
+      para mejorar el asistente.
+    </p>
+    <div class="flex gap-2">
+      <button mat-stroked-button type="submit">Enviar</button>
+      <button mat-button type="button" (click)="comentando.set(false)">Ahora no</button>
+    </div>
+  </form>
+}

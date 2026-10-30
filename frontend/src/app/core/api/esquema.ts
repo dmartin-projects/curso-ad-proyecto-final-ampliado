@@ -1020,6 +1020,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hogares/{hogar_pk}/asistente/conversaciones/{conversacion_pk}/mensajes/{mensaje_pk}/valoracion/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description La valoración de quien pide sobre una respuesta de SU conversación. PUT y DELETE: los dos son idempotentes (un
+         *     doble clic o un reintento de red dejan lo mismo), así que no hace falta una Idempotency-Key.
+         */
+        put: operations["hogares_asistente_conversaciones_mensajes_valoracion_update"];
+        post?: never;
+        /**
+         * @description La valoración de quien pide sobre una respuesta de SU conversación. PUT y DELETE: los dos son idempotentes (un
+         *     doble clic o un reintento de red dejan lo mismo), así que no hace falta una Idempotency-Key.
+         */
+        delete: operations["hogares_asistente_conversaciones_mensajes_valoracion_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hogares/{hogar_pk}/asistente/conversaciones/{id}/": {
         parameters: {
             query?: never;
@@ -2449,6 +2473,13 @@ export interface components {
             nombre_adjunto: string;
             /** Format: date-time */
             creado: string;
+            /**
+             * @description La de quien la mira, si la ha valorado
+             *
+             *     * `bien` - bien
+             *     * `mal` - mal
+             */
+            valoracion: (components["schemas"]["ValorDeValoracionEnum"] | components["schemas"]["NullEnum"]) | null;
         };
         MesDashboard: {
             /** Format: date */
@@ -2565,6 +2596,8 @@ export interface components {
             token: string;
             password: string;
         };
+        /** @enum {unknown} */
+        NullEnum: null;
         /**
          * @description * `manual` - Manual
          *     * `ticket` - Ticket
@@ -3149,6 +3182,28 @@ export interface components {
              * Format: date-time
              */
             readonly last_login: string | null;
+        };
+        /**
+         * @description * `bien` - bien
+         *     * `mal` - mal
+         * @enum {string}
+         */
+        ValorDeValoracionEnum: "bien" | "mal";
+        Valoracion: {
+            valor: components["schemas"]["ValorDeValoracionEnum"];
+            /**
+             * @description Qué ha fallado (opcional)
+             * @default
+             */
+            comentario: string;
+        };
+        ValoracionRequest: {
+            valor: components["schemas"]["ValorDeValoracionEnum"];
+            /**
+             * @description Qué ha fallado (opcional)
+             * @default
+             */
+            comentario: string;
         };
         /**
          * @description * `hogar` - hogar
@@ -4838,6 +4893,56 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ConversacionDetalle"];
                 };
+            };
+        };
+    };
+    hogares_asistente_conversaciones_mensajes_valoracion_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversacion_pk: number;
+                hogar_pk: number;
+                mensaje_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValoracionRequest"];
+                "multipart/form-data": components["schemas"]["ValoracionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Valoracion"];
+                };
+            };
+        };
+    };
+    hogares_asistente_conversaciones_mensajes_valoracion_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversacion_pk: number;
+                hogar_pk: number;
+                mensaje_pk: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

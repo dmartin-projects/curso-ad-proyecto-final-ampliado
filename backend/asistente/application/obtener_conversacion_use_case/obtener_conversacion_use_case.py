@@ -1,4 +1,4 @@
-# asistente/application/obtener_conversacion_use_case/obtener_conversacion_use_case.py (módulo 97)
+# asistente/application/obtener_conversacion_use_case/obtener_conversacion_use_case.py (módulos 97 y 103)
 from asistente.application.obtener_conversacion_use_case.dtos.obtener_conversacion_input_dto import (
     ObtenerConversacionInputDTO,
 )
@@ -33,4 +33,4 @@ class ObtenerConversacionUseCase(IObtenerConversacionUseCase):
         datos = dict(m.datos)
         if archivos := datos.get("archivos"):  # la URL se firma al leer: la guardada habría caducado
             datos["archivos"] = [{**a, "url": self.almacen.url(a["ruta"])} for a in archivos]
-        return MensajeOutputDTO(m.id, m.rol, m.texto, datos, m.incompleto, m.nombre_adjunto, m.creado)
+        return MensajeOutputDTO(m.id, m.rol, m.texto, datos, m.incompleto, m.nombre_adjunto, m.creado, m.valoracion)

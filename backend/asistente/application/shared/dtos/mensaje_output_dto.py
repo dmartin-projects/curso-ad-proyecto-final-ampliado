@@ -1,4 +1,4 @@
-# asistente/application/shared/dtos/mensaje_output_dto.py (módulo 97)
+# asistente/application/shared/dtos/mensaje_output_dto.py (módulos 97 y 103)
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -13,3 +13,4 @@ class MensajeOutputDTO:
     incompleto: bool
     nombre_adjunto: str
     creado: datetime
+    valoracion: str | None = None  # módulo 103

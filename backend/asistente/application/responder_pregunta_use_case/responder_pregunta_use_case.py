@@ -27,6 +27,7 @@ from typing import Any
 
 from asistente.application.agent.agente import Agente
 from asistente.application.agent.contexto_pregunta import ContextoPregunta
+from asistente.application.agent.instrucciones import VERSION
 from asistente.application.agent.memoria import memoria
 from asistente.application.agent.observador_mudo import ObservadorMudo
 from asistente.application.agent.resultado_agente import ResultadoAgente
@@ -188,7 +189,9 @@ class ResponderPreguntaUseCase(IResponderPreguntaUseCase):
         datos = self._datos(r, observador)
         with self.uow:
             mensajes = [MensajeDeConversacion(m) for m in r.nuevos[:-1]]  # tool calls y resultados: ocultos
-            mensajes.append(MensajeDeConversacion(r.nuevos[-1], visible=True, texto=r.texto, datos=datos))
+            mensajes.append(
+                MensajeDeConversacion(r.nuevos[-1], visible=True, texto=r.texto, datos=datos, prompt=VERSION)
+            )
             ids = self.conversaciones.anadir(conversacion.id, mensajes)
             titulada = titulo is not None and conversacion.titular(titulo)
             if r.terceros:  # módulo 102: desde ahora, toda la conversación

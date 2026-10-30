@@ -16,6 +16,8 @@ import {
   Pregunta,
   Propuesta,
   Recuerdo,
+  Valoracion,
+  ValorDeValoracion,
   VisibilidadDeDocumento,
 } from '../interfaces/asistente.models';
 import { LectorSSE } from './eventos-sse';
@@ -76,6 +78,28 @@ export class AsistenteApi {
 
   olvidar(hogarId: number, id: number) {
     return this.http.delete<void>(`${this.base(hogarId)}/recuerdos/${id}/`);
+  }
+
+  /** Módulo 103: 👍 o 👎 a una respuesta. PUT: repetirlo (un reintento, un doble clic) deja lo mismo. */
+  valorar(
+    hogarId: number,
+    conversacion: number,
+    mensaje: number,
+    valor: ValorDeValoracion,
+    comentario = '',
+  ) {
+    return this.http.put<Valoracion>(this.valoracion(hogarId, conversacion, mensaje), {
+      valor,
+      comentario,
+    });
+  }
+
+  quitarValoracion(hogarId: number, conversacion: number, mensaje: number) {
+    return this.http.delete<void>(this.valoracion(hogarId, conversacion, mensaje));
+  }
+
+  private valoracion(hogarId: number, conversacion: number, mensaje: number) {
+    return `${this.base(hogarId)}/conversaciones/${conversacion}/mensajes/${mensaje}/valoracion/`;
   }
 
   /** Módulo 100b: los documentos del hogar que quien pide puede ver (los privados de otros, no). */

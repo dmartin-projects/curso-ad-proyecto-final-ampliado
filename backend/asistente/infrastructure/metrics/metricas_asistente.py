@@ -1,4 +1,5 @@
-# asistente/infrastructure/metrics/metricas_asistente.py — los hogares sin cuota, como métrica (98, ejercicio 2)
+# asistente/infrastructure/metrics/metricas_asistente.py — los hogares sin cuota (98, ejercicio 2) y las valoraciones
+# de la última semana por versión del prompt (103)
 #
 # Como los tickets atascados (módulo 84): un gauge observable que se LEE al exportar, con el mismo valor en todos los
 # procesos (en Grafana, max()).
@@ -9,6 +10,9 @@ from opentelemetry.metrics import Observation
 
 from asistente.application.contar_hogares_sin_cuota_use_case.dtos.contar_hogares_sin_cuota_input_dto import (
     ContarHogaresSinCuotaInputDTO,
+)
+from asistente.application.informe_de_valoraciones_use_case.dtos.informe_de_valoraciones_input_dto import (
+    InformeDeValoracionesInputDTO,
 )
 from asistente.infrastructure import container
 
@@ -23,10 +27,31 @@ def _observar(_opciones):
             connection.close()
 
 
+def _valoraciones(_opciones):
+    """Módulo 103: 👍 y 👎 de los últimos 7 días, por versión del prompt (pocas: las publicadas). Sin hogares ni
+    personas en las etiquetas. En Grafana, la proporción de 👎 de cada versión: si una versión nueva la sube, se ve."""
+    try:
+        informe = container.informe_de_valoraciones().ejecutar(InformeDeValoracionesInputDTO(dias=7, pendientes=0))
+    except Exception:
+        return
+    finally:
+        if not connection.in_atomic_block:
+            connection.close()
+    for v in informe.por_version:
+        yield Observation(v.bien, {"valor": "bien", "gen_ai.prompt.version": v.prompt or "desconocida"})
+        yield Observation(v.mal, {"valor": "mal", "gen_ai.prompt.version": v.prompt or "desconocida"})
+
+
 def registrar() -> None:
     metrics.get_meter("gastos.asistente").create_observable_gauge(
         "gastos.asistente.hogares_sin_cuota",
         callbacks=[_observar],
         unit="{hogar}",
         description="Hogares que ya han gastado la cuota del mes de su plan",
+    )
+    metrics.get_meter("gastos.asistente").create_observable_gauge(
+        "gastos.asistente.valoraciones",
+        callbacks=[_valoraciones],
+        unit="{valoracion}",
+        description="Valoraciones de las respuestas en los últimos 7 días, por valor y versión del prompt (módulo 103)",
     )

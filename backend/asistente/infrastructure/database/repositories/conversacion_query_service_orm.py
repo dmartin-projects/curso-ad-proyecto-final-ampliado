@@ -1,4 +1,4 @@
-# asistente/infrastructure/database/repositories/conversacion_query_service_orm.py (módulo 97)
+# asistente/infrastructure/database/repositories/conversacion_query_service_orm.py (módulos 97 y 103)
 from django.db.models import Count, Q
 
 from asistente.domain.read_models.carpeta_listada import CarpetaListada
@@ -10,6 +10,7 @@ from asistente.infrastructure.database.models.carpeta_model import Carpeta as Ca
 from asistente.infrastructure.database.models.conversacion_model import Conversacion as ConversacionModel
 from asistente.infrastructure.database.models.mensaje_model import Mensaje as MensajeModel
 from asistente.infrastructure.database.models.propuesta_model import Propuesta as PropuestaModel
+from asistente.infrastructure.database.models.valoracion_model import Valoracion as ValoracionModel
 
 CAMPOS = ("id", "titulo", "carpeta_id", "actualizado")
 
@@ -41,6 +42,12 @@ class ConversacionQueryServiceORM(IConversacionQueryService):
         # el estado de las propuestas, el de AHORA (pudo confirmarse después de responder): un diccionario, una consulta
         estados = dict(PropuestaModel.objects.filter(conversacion_id=conversacion_id).values_list("id", "estado"))
         mensajes = MensajeModel.objects.filter(conversacion_id=conversacion_id, visible=True).order_by("id")
+        # módulo 103: las valoraciones de quien la mira, también en una consulta
+        valoraciones = dict(
+            ValoracionModel.objects.filter(mensaje__conversacion_id=conversacion_id, usuario_id=usuario_id).values_list(
+                "mensaje_id", "valor"
+            )
+        )
         return ConversacionDetalle(
             _listada(fila),
             tuple(
@@ -52,6 +59,7 @@ class ConversacionQueryServiceORM(IConversacionQueryService):
                     m.incompleto,
                     m.nombre_adjunto,
                     m.creado,
+                    valoraciones.get(m.pk),
                 )
                 for m in mensajes
             ),

@@ -403,6 +403,8 @@ SPECTACULAR_SETTINGS = {
         # Módulo 97: dos campos "rol" con valores distintos (el de una membresía y el de un mensaje del chat)
         "RolEnum": "hogares.models.Membresia.Rol",
         "RolMensajeEnum": "asistente.infrastructure.api.v1.serializers.mensaje_serializer.ROLES",
+        # Módulo 103: el mismo 👍/👎 en la valoración y en el mensaje que la lleva: un único tipo
+        "ValorDeValoracionEnum": "asistente.infrastructure.api.v1.serializers.valoracion_serializer.VALORES",
         # Módulo 100b: el "tipo" de un documento (contrato, factura…) no es el de un movimiento ni el de un archivo
         "TipoDeDocumentoEnum": "asistente.infrastructure.api.v1.serializers.documento_serializer.TIPOS",
         "VisibilidadDeDocumentoEnum": "asistente.infrastructure.api.v1.serializers.documento_serializer.VISIBILIDADES",

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Observable, Subject } from 'rxjs';
+import { Observable, of, Subject } from 'rxjs';
 
 import { proveedoresDeTest } from '../../../testing/proveedores';
 import { EventoChat } from '../interfaces/asistente.models';
@@ -11,7 +11,36 @@ describe('ChatStore (módulo 97)', () => {
   function montar() {
     const eventos = new Subject<EventoChat>();
     let cancelado = false;
+    const valoradas: unknown[][] = [];
     const api = {
+      valorar: (...args: unknown[]) => (
+        valoradas.push(args),
+        of({ valor: args[3], comentario: args[4] })
+      ),
+      quitarValoracion: (...args: unknown[]) => (valoradas.push(args), of(undefined)),
+      leer: () =>
+        of({
+          conversacion: { id: 7, titulo: 'Septiembre' },
+          mensajes: [
+            {
+              id: 8,
+              rol: 'usuario',
+              texto: '¿Cuánto?',
+              datos: {},
+              incompleto: false,
+              nombre_adjunto: '',
+            },
+            {
+              id: 9,
+              rol: 'modelo',
+              texto: '900 €',
+              datos: {},
+              incompleto: false,
+              nombre_adjunto: '',
+              valoracion: 'bien',
+            },
+          ],
+        }),
       preguntar: () =>
         new Observable<EventoChat>((suscriptor) => {
           const s = eventos.subscribe(suscriptor);
@@ -26,7 +55,7 @@ describe('ChatStore (módulo 97)', () => {
     });
     const chat = TestBed.inject(ChatStore);
     chat.vaciar(3);
-    return { chat, eventos, cancelado: () => cancelado };
+    return { chat, eventos, cancelado: () => cancelado, valoradas };
   }
 
   it('el texto llega a trozos, una tool lo reinicia y el fin deja la respuesta con sus artefactos', () => {
@@ -92,6 +121,20 @@ describe('ChatStore (módulo 97)', () => {
     expect([chat.error(), chat.enCurso()]).toEqual([
       'El asistente no está disponible ahora mismo.',
       false,
+    ]);
+  });
+
+  it('valorar una respuesta y quitarlo (módulo 103)', async () => {
+    const { chat, valoradas } = montar();
+    await chat.abrir(3, 7);
+    expect(chat.mensajes().map((m) => m.valoracion)).toEqual([undefined, 'bien']); // la de la API, al abrirla
+    await chat.valorar(9, 'mal', 'Eran 776,59 €');
+    expect(chat.mensajes().at(-1)?.valoracion).toBe('mal');
+    await chat.valorar(9, null);
+    expect(chat.mensajes().at(-1)?.valoracion).toBeNull();
+    expect(valoradas).toEqual([
+      [3, 7, 9, 'mal', 'Eran 776,59 €'],
+      [3, 7, 9],
     ]);
   });
 });

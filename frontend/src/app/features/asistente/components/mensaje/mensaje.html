@@ -121,6 +121,9 @@
       Lo recordaré: «{{ r.texto }}»
     </p>
   }
+  @if (m.rol === 'modelo' && m.id && !m.incompleto) {
+    <app-valoracion class="w-full" [valor]="m.valoracion" (cambiar)="valorar.emit($event)" />
+  }
   @if (ultimo() && m.datos.seguimiento?.length) {
     <mat-chip-set aria-label="Preguntas de seguimiento">
       @for (s of m.datos.seguimiento; track s) {

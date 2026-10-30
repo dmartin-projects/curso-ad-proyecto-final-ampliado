@@ -3,6 +3,7 @@
 # El único sitio que decide QUÉ adapters se usan y con qué ajustes: el LLM (con su reserva), las tools con sus ports y
 # el contexto de una pregunta. El resto recibe las piezas ya montadas; los tests pasan fakes y no llegan nunca aquí.
 import functools
+from collections.abc import Callable
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
@@ -63,6 +64,12 @@ from asistente.application.indexar_documento_use_case.i_indexar_documento_use_ca
 from asistente.application.indexar_documento_use_case.indexar_documento_use_case import IndexarDocumentoUseCase
 from asistente.application.informe_de_costes_use_case.i_informe_de_costes_use_case import IInformeDeCostesUseCase
 from asistente.application.informe_de_costes_use_case.informe_de_costes_use_case import InformeDeCostesUseCase
+from asistente.application.informe_de_valoraciones_use_case.i_informe_de_valoraciones_use_case import (
+    IInformeDeValoracionesUseCase,
+)
+from asistente.application.informe_de_valoraciones_use_case.informe_de_valoraciones_use_case import (
+    InformeDeValoracionesUseCase,
+)
 from asistente.application.listar_carpetas_use_case.i_listar_carpetas_use_case import IListarCarpetasUseCase
 from asistente.application.listar_carpetas_use_case.listar_carpetas_use_case import ListarCarpetasUseCase
 from asistente.application.listar_conversaciones_use_case.i_listar_conversaciones_use_case import (
@@ -104,10 +111,14 @@ from asistente.application.ports.i_llm import ILLM
 from asistente.application.ports.i_observador_agente import IObservadorAgente
 from asistente.application.quitar_grafico_use_case.i_quitar_grafico_use_case import IQuitarGraficoUseCase
 from asistente.application.quitar_grafico_use_case.quitar_grafico_use_case import QuitarGraficoUseCase
+from asistente.application.quitar_valoracion_use_case.i_quitar_valoracion_use_case import IQuitarValoracionUseCase
+from asistente.application.quitar_valoracion_use_case.quitar_valoracion_use_case import QuitarValoracionUseCase
 from asistente.application.responder_pregunta_use_case.i_responder_pregunta_use_case import (
     IResponderPreguntaUseCase,
 )
 from asistente.application.responder_pregunta_use_case.responder_pregunta_use_case import ResponderPreguntaUseCase
+from asistente.application.revisar_valoracion_use_case.i_revisar_valoracion_use_case import IRevisarValoracionUseCase
+from asistente.application.revisar_valoracion_use_case.revisar_valoracion_use_case import RevisarValoracionUseCase
 from asistente.application.security.vigilante import Vigilante
 from asistente.application.subir_documento_use_case.i_subir_documento_use_case import ISubirDocumentoUseCase
 from asistente.application.subir_documento_use_case.subir_documento_use_case import SubirDocumentoUseCase
@@ -135,6 +146,8 @@ from asistente.application.tools.tendencia_tool import TendenciaTool
 from asistente.application.tools.tipo_de_cambio_tool import TipoDeCambioTool
 from asistente.application.tools.tool import Tool
 from asistente.application.tools.top_comercios_tool import TopComerciosTool
+from asistente.application.valorar_respuesta_use_case.i_valorar_respuesta_use_case import IValorarRespuestaUseCase
+from asistente.application.valorar_respuesta_use_case.valorar_respuesta_use_case import ValorarRespuestaUseCase
 from asistente.application.ver_contexto_use_case.i_ver_contexto_use_case import IVerContextoUseCase
 from asistente.application.ver_contexto_use_case.ver_contexto_use_case import VerContextoUseCase
 from asistente.domain.vo.precio import Precio
@@ -164,6 +177,10 @@ from asistente.infrastructure.database.repositories.propuesta_command_repository
 )
 from asistente.infrastructure.database.repositories.recuerdo_command_repository_orm import RecuerdoCommandRepositoryORM
 from asistente.infrastructure.database.repositories.recuerdo_query_service_orm import RecuerdoQueryServiceORM
+from asistente.infrastructure.database.repositories.valoracion_command_repository_orm import (
+    ValoracionCommandRepositoryORM,
+)
+from asistente.infrastructure.database.repositories.valoracion_query_service_orm import ValoracionQueryServiceORM
 from asistente.infrastructure.documentos.extractor_de_texto import ExtractorDeTexto
 from asistente.infrastructure.embeddings.embeddings_fastembed import EmbeddingsFastembed
 from asistente.infrastructure.externos.eurostat_indice_de_precios import IndiceDePreciosEurostat
@@ -542,6 +559,40 @@ def detector_con_politica() -> DetectorConPolitica:
     """Ejercicio 3 del 102: gpt-oss-safeguard-20b con nuestra política (manage.py probar_detector --con-politica)."""
     cliente = cliente_del_proceso(settings.ASISTENTE_BASE_URL, settings.ASISTENTE_API_KEY, settings.ASISTENTE_TIMEOUT)
     return DetectorConPolitica(cliente=cliente)
+
+
+# ── Módulo 103: las evals ──
+def agente_para_evals(modelo: str | None = None) -> Callable[[], Agente]:
+    """Un agente nuevo por caso, con las tools del chat y UN modelo: sin reserva (en una eval, el modelo que contesta
+    tiene que ser el que se evalúa) y sin clasificador (se evalúa al modelo, no a las barreras: eso es el red team)."""
+    llm_evaluado = llm(modelo or settings.ASISTENTE_MODELO)
+    return lambda: Agente(llm=llm_evaluado, tools=tools(chat=True), telemetria=TelemetriaOTel())
+
+
+# ── Módulo 103: las valoraciones (la señal de producción) ──
+def valorar_respuesta() -> IValorarRespuestaUseCase:
+    return ValorarRespuestaUseCase(
+        valoraciones=ValoracionCommandRepositoryORM(),
+        consultas=ValoracionQueryServiceORM(),
+        reloj=RelojDjango(),
+        uow=UnidadDeTrabajoDjango(),
+    )
+
+
+def quitar_valoracion() -> IQuitarValoracionUseCase:
+    return QuitarValoracionUseCase(
+        valoraciones=ValoracionCommandRepositoryORM(),
+        consultas=ValoracionQueryServiceORM(),
+        uow=UnidadDeTrabajoDjango(),
+    )
+
+
+def informe_de_valoraciones() -> IInformeDeValoracionesUseCase:
+    return InformeDeValoracionesUseCase(consultas=ValoracionQueryServiceORM(), reloj=RelojDjango())
+
+
+def revisar_valoracion() -> IRevisarValoracionUseCase:
+    return RevisarValoracionUseCase(valoraciones=ValoracionCommandRepositoryORM(), uow=UnidadDeTrabajoDjango())
 
 
 # ── Módulo 100b: los documentos del hogar (RAG con permisos) ──

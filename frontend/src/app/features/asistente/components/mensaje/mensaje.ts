@@ -4,9 +4,15 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
 
 import { MarkdownLigero } from '../../../../shared/pipes/markdown-ligero';
-import { GraficoDelChat, MensajeChat, PropuestaDelChat } from '../../interfaces/asistente.models';
+import {
+  CambioDeValoracion,
+  GraficoDelChat,
+  MensajeChat,
+  PropuestaDelChat,
+} from '../../interfaces/asistente.models';
 import { GraficoDelChatCard } from '../grafico-del-chat/grafico-del-chat';
 import { PropuestaCard } from '../propuesta/propuesta';
+import { ValoracionDeRespuesta } from '../valoracion/valoracion';
 
 /** Un mensaje del chat: el texto (Markdown ligero, escapado) y lo que lo acompaña. */
 @Component({
@@ -18,6 +24,7 @@ import { PropuestaCard } from '../propuesta/propuesta';
     MarkdownLigero,
     GraficoDelChatCard,
     PropuestaCard,
+    ValoracionDeRespuesta,
   ],
   templateUrl: './mensaje.html',
   host: { class: 'block' },
@@ -40,6 +47,7 @@ export class Mensaje {
   protected readonly documentos = computed(() =>
     (this.mensaje().datos.fuentes ?? []).filter((f) => f.documento !== undefined),
   );
+  readonly valorar = output<CambioDeValoracion>(); // módulo 103
 
   /** «tickets#Subir un ticket» → «Subir un ticket» (ejercicio 2 del 100). */
   protected seccion(fuente: string): string {

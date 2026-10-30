@@ -1,4 +1,4 @@
-# asistente/infrastructure/database/models/mensaje_model.py (módulo 97)
+# asistente/infrastructure/database/models/mensaje_model.py (módulos 97 y 103)
 from django.db import models
 
 from asistente.infrastructure.database.models.conversacion_model import Conversacion
@@ -22,6 +22,7 @@ class Mensaje(models.Model):
     datos = models.JSONField(default=dict, blank=True)
     adjunto = models.CharField(max_length=255, blank=True)  # la ruta en el almacenamiento (nunca el nombre del cliente)
     nombre_adjunto = models.CharField(max_length=255, blank=True)
+    prompt = models.CharField(max_length=20, blank=True)  # módulo 103: la versión del prompt que escribió la respuesta
     creado = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -33,6 +33,7 @@ import { Mensaje } from '../../components/mensaje/mensaje';
 import { PropuestaCard } from '../../components/propuesta/propuesta';
 import { Recuerdos } from '../../components/recuerdos/recuerdos';
 import {
+  CambioDeValoracion,
   Carpeta,
   Conversacion,
   DocumentoDelHogar,
@@ -152,6 +153,16 @@ export default class Chat {
       if (accion === 'confirmar') this.avisos.exito('Hecho: ya está apuntado.');
     } catch (e) {
       this.avisos.error(e instanceof ErrorApi ? e.titulo : 'No se ha podido.');
+    }
+  }
+
+  /** Módulo 103: 👍 / 👎. Con comentario, se agradece: es lo que más ayuda a encontrar el fallo. */
+  protected async valorar(mensajeId: number, cambio: CambioDeValoracion) {
+    try {
+      await this.chat.valorar(mensajeId, cambio.valor, cambio.comentario);
+      if (cambio.comentario) this.avisos.exito('Gracias: lo revisaremos.');
+    } catch (e) {
+      this.avisos.error(e instanceof ErrorApi ? e.titulo : 'No se ha podido valorar.');
     }
   }
 

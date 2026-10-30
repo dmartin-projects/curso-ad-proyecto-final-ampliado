@@ -11,6 +11,8 @@ export type Cuota = S['Cuota'];
 export type Recuerdo = S['Recuerdo'];
 export type DocumentoDelHogar = S['Documento']; // módulo 100b
 export type VisibilidadDeDocumento = S['VisibilidadDeDocumentoEnum'];
+export type ValorDeValoracion = S['ValorDeValoracionEnum']; // módulo 103: 'bien' (👍) | 'mal' (👎)
+export type Valoracion = S['Valoracion'];
 
 /** Un gráfico del chat: los datos y QUÉ los produce (la especificación, para fijarlo en el dashboard). */
 export interface GraficoDelChat extends GraficoDeDatos {
@@ -77,6 +79,13 @@ export interface MensajeChat {
   datos: DatosDelMensaje;
   incompleto?: boolean;
   nombreAdjunto?: string;
+  valoracion?: ValorDeValoracion | null; // módulo 103: la de quien la mira
+}
+
+/** Módulo 103: lo que sale del componente de valorar. `valor` null: quitar la valoración. */
+export interface CambioDeValoracion {
+  valor: ValorDeValoracion | null;
+  comentario: string;
 }
 
 /**

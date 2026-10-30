@@ -66,6 +66,7 @@
           (fijar)="fijar($event)"
           (seguir)="enviar({ texto: $event })"
           (abrirDocumento)="abrirDocumento($event)"
+          (valorar)="valorar(m.id!, $event)"
         />
       } @empty {
         @if (!chat.enCurso()) {

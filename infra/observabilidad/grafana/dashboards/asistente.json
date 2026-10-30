@@ -547,6 +547,51 @@
           "mode": "multi"
         }
       }
+    },
+    {
+      "id": 13,
+      "title": "Por versión del prompt: respuestas valoradas como mal (últimos 7 días)",
+      "description": "Módulo 103: la señal de producción. 👎 / (👍 + 👎) de cada versión del system prompt. Un gauge que exportan todos los procesos con el mismo valor: max() antes de sumar.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "max by (gen_ai_prompt_version) (gastos_asistente_valoraciones{valor=\"mal\"}) / sum by (gen_ai_prompt_version) (max by (gen_ai_prompt_version, valor) (gastos_asistente_valoraciones))",
+          "legendFormat": "{{gen_ai_prompt_version}}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
     }
   ],
   "editable": true,

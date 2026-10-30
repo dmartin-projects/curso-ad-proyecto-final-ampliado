@@ -12,6 +12,7 @@ import {
   MensajeChat,
   Pregunta,
   PropuestaDelChat,
+  ValorDeValoracion,
 } from '../interfaces/asistente.models';
 import { AsistenteApi } from './asistente-api';
 import { clavesAsistente } from './consultas';
@@ -54,6 +55,7 @@ function desdeLaApi(d: ConversacionDetalle): MensajeChat[] {
     datos: m.datos as DatosDelMensaje,
     incompleto: m.incompleto,
     nombreAdjunto: m.nombre_adjunto || undefined,
+    valoracion: m.valoracion,
   }));
 }
 
@@ -217,6 +219,16 @@ export const ChatStore = signalStore(
               ),
             },
           })),
+        }));
+      },
+      /** Módulo 103: `null` la quita. Se pinta cuando la API la ha guardado: si falla, no queda a medias. */
+      async valorar(mensajeId: number, valor: ValorDeValoracion | null, comentario = '') {
+        const [hogarId, conversacion] = [store.hogarId()!, store.conversacionId()!];
+        if (valor)
+          await firstValueFrom(api.valorar(hogarId, conversacion, mensajeId, valor, comentario));
+        else await firstValueFrom(api.quitarValoracion(hogarId, conversacion, mensajeId));
+        patchState(store, (s) => ({
+          mensajes: s.mensajes.map((m) => (m.id === mensajeId ? { ...m, valoracion: valor } : m)),
         }));
       },
       fijar(grafico: GraficoDelChat) {

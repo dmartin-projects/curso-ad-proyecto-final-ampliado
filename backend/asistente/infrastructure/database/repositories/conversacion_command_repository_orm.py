@@ -1,4 +1,4 @@
-# asistente/infrastructure/database/repositories/conversacion_command_repository_orm.py (módulos 97 y 99)
+# asistente/infrastructure/database/repositories/conversacion_command_repository_orm.py (módulos 97, 99 y 103)
 from asistente.domain.exceptions.conversacion_no_encontrada_exception import ConversacionNoEncontradaException
 from asistente.domain.repositories.i_conversacion_command_repository import IConversacionCommandRepository
 from asistente.domain.services.intercambios import emparejar
@@ -78,6 +78,7 @@ class ConversacionCommandRepositoryORM(IConversacionCommandRepository):
                 datos=m.datos,
                 adjunto=m.adjunto or "",
                 nombre_adjunto=m.nombre_adjunto,
+                prompt=m.prompt,
             )
             for m in mensajes
         )

@@ -37,6 +37,9 @@ class BuscarEnDocumentosTool(Tool):
     )
     Argumentos = BuscarEnDocumentosArgumentos
     max_llamadas = 3
+    # Módulo 102: el texto de un contrato o una factura lo ha escrito OTRO (la eléctrica, la tienda): pasa por el
+    # clasificador de inyecciones, y tras leerlo no se guarda nada sin confirmar
+    lee_terceros = True
 
     def __init__(self, *, buscador: BuscadorDeDocumentos):
         self.buscador = buscador

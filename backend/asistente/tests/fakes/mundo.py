@@ -6,7 +6,9 @@ from asistente.application.agent.contexto_pregunta import ContextoPregunta
 from asistente.application.agent.limites import Limites
 from asistente.application.ayuda.buscador_de_ayuda import BuscadorDeAyuda
 from asistente.application.chat.calculadora_de_graficos import CalculadoraDeGraficos
+from asistente.application.documentos.buscador_de_documentos import BuscadorDeDocumentos
 from asistente.application.tools.buscar_ayuda_tool import BuscarAyudaTool
+from asistente.application.tools.buscar_en_documentos_tool import BuscarEnDocumentosTool
 from asistente.application.tools.buscar_movimientos_tool import BuscarMovimientosTool
 from asistente.application.tools.comparar_con_ipc_tool import CompararConIpcTool
 from asistente.application.tools.comparar_meses_tool import CompararMesesTool
@@ -33,6 +35,7 @@ from asistente.tests.fakes.consultas_de_finanzas_fake import ConsultasDeFinanzas
 from asistente.tests.fakes.exportador_de_movimientos_fake import ExportadorDeMovimientosFake
 from asistente.tests.fakes.festivos_fake import FestivosFake
 from asistente.tests.fakes.indice_de_ayuda_fake import IndiceDeAyudaFake
+from asistente.tests.fakes.indice_de_documentos_fake import IndiceDeDocumentosFake
 from asistente.tests.fakes.indice_de_precios_fake import IndiceDePreciosFake
 from asistente.tests.fakes.llm_fake import LLMFake
 from asistente.tests.fakes.membresias_fake import MembresiasFake
@@ -85,13 +88,14 @@ class Mundo:
         self.cronometro = Cronometro()
         self.recuerdos = RecuerdoRepositorioFake()
         self.indice_de_ayuda, self.llm_de_ayuda = IndiceDeAyudaFake(), None
+        self.indice_de_documentos = IndiceDeDocumentosFake()  # módulo 100b
 
     def tools(self):
         """Las dos del módulo 94."""
         return [ResumenMesTool(finanzas=self.finanzas), GastoPorCategoriaTool(finanzas=self.finanzas)]
 
     def catalogo(self, chat: bool = False):
-        """Todas (módulos 95, 97 y 99), sobre los fakes: lo mismo que monta container.tools(chat) con los adapters."""
+        """Todas (módulos 95, 97, 99, 100 y 100b), sobre los fakes: lo mismo que monta container.tools(chat) con los adapters."""
         f = self.finanzas
         consulta = [
             *self.tools(),
@@ -120,6 +124,9 @@ class Mundo:
             OlvidarTool(recuerdos=self.recuerdos, consultas=self.recuerdos),  # su ejercicio 1
             BuscarAyudaTool(  # módulo 100: el índice vacío y sin modelo, salvo que el test los prepare
                 buscador=BuscadorDeAyuda(indice=self.indice_de_ayuda, embeddings=None, llm=self.llm_de_ayuda)
+            ),
+            BuscarEnDocumentosTool(  # módulo 100b
+                buscador=BuscadorDeDocumentos(indice=self.indice_de_documentos, embeddings=None)
             ),
         ]
 

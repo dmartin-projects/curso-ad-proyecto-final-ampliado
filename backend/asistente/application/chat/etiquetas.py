@@ -24,4 +24,5 @@ ETIQUETAS = {
     "recordar": "Tomando nota",  # módulo 99
     "olvidar": "Borrando la nota",  # su ejercicio 1
     "buscar_ayuda": "Buscando en la ayuda",  # módulo 100
+    "buscar_en_documentos": "Buscando en vuestros documentos",  # módulo 100b
 }

@@ -1,10 +1,11 @@
-# asistente/infrastructure/api/v1/urls.py — las rutas del asistente: la app es dueña de sus endpoints (módulos 97 a 99)
+# asistente/infrastructure/api/v1/urls.py — las rutas del asistente: la app es dueña de sus endpoints (módulos 97 a 100b)
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
 from asistente.infrastructure.api.v1.views.carpeta_viewset import CarpetaViewSet
 from asistente.infrastructure.api.v1.views.conversacion_viewset import ConversacionViewSet
 from asistente.infrastructure.api.v1.views.cuota_view import CuotaView
+from asistente.infrastructure.api.v1.views.documento_viewset import DocumentoViewSet
 from asistente.infrastructure.api.v1.views.grafico_fijado_viewset import GraficoFijadoViewSet
 from asistente.infrastructure.api.v1.views.preguntar_view import PreguntarView
 from asistente.infrastructure.api.v1.views.propuesta_viewset import PropuestaViewSet
@@ -17,6 +18,7 @@ router.register(f"{A}/carpetas", CarpetaViewSet, basename="asistente-carpeta")
 router.register(f"{A}/propuestas", PropuestaViewSet, basename="asistente-propuesta")
 router.register(f"{A}/graficos-fijados", GraficoFijadoViewSet, basename="asistente-grafico-fijado")
 router.register(f"{A}/recuerdos", RecuerdoViewSet, basename="asistente-recuerdo")  # módulo 99
+router.register(f"{A}/documentos", DocumentoViewSet, basename="asistente-documento")  # módulo 100b
 
 urlpatterns = [
     path(

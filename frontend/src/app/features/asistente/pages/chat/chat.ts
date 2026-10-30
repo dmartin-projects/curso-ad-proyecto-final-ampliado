@@ -17,6 +17,7 @@ import { Router } from '@angular/router';
 import { injectQuery, QueryClient } from '@tanstack/angular-query-experimental';
 import { lastValueFrom } from 'rxjs';
 
+import { AuthStore } from '../../../../core/auth/auth-store';
 import { HogarStore } from '../../../../core/hogar/hogar-store';
 import { Avisos } from '../../../../core/http/avisos';
 import { ErrorApi } from '../../../../core/http/errores';
@@ -24,6 +25,7 @@ import { Confirmaciones } from '../../../../shared/components/confirmar/confirma
 import { MarkdownLigero } from '../../../../shared/pipes/markdown-ligero';
 import { guardarArchivo } from '../../../../shared/utils/descargar';
 import { CuotaDelAsistente } from '../../components/cuota/cuota';
+import { Documentos } from '../../components/documentos/documentos';
 import { Entrada } from '../../components/entrada/entrada';
 import { GraficoDelChatCard } from '../../components/grafico-del-chat/grafico-del-chat';
 import { ListaConversaciones } from '../../components/lista-conversaciones/lista-conversaciones';
@@ -33,10 +35,12 @@ import { Recuerdos } from '../../components/recuerdos/recuerdos';
 import {
   Carpeta,
   Conversacion,
+  DocumentoDelHogar,
   GraficoDelChat,
   Pregunta,
   PropuestaDelChat,
   Recuerdo,
+  VisibilidadDeDocumento,
 } from '../../interfaces/asistente.models';
 import { AsistenteApi } from '../../services/asistente-api';
 import { ChatStore } from '../../services/chat-store';
@@ -57,6 +61,7 @@ const SUGERENCIAS = [
     MatProgressBarModule,
     MarkdownLigero,
     CuotaDelAsistente,
+    Documentos,
     Entrada,
     GraficoDelChatCard,
     ListaConversaciones,
@@ -71,6 +76,8 @@ export default class Chat {
   readonly conversacion = input<string>(); // ?conversacion=12
   protected readonly chat = inject(ChatStore);
   protected readonly hogar = inject(HogarStore);
+  private readonly auth = inject(AuthStore);
+  protected readonly usuarioId = computed(() => this.auth.usuario()?.id ?? null);
   private readonly api = inject(AsistenteApi);
   private readonly avisos = inject(Avisos);
   private readonly confirmaciones = inject(Confirmaciones);
@@ -95,6 +102,13 @@ export default class Chat {
   protected readonly recuerdos = injectQuery(() => ({
     queryKey: clavesAsistente.recuerdos(this.hogarId()),
     queryFn: () => lastValueFrom(this.api.recuerdos(this.hogarId())),
+  }));
+  // Módulo 100b: mientras alguno se está leyendo (el worker), se pregunta cada 3 s
+  protected readonly documentos = injectQuery(() => ({
+    queryKey: clavesAsistente.documentos(this.hogarId()),
+    queryFn: () => lastValueFrom(this.api.documentos(this.hogarId())),
+    refetchInterval: (q: { state: { data?: DocumentoDelHogar[] } }) =>
+      q.state.data?.some((d) => d.estado === 'pendiente') ? 3000 : false,
   }));
   protected readonly carpetas = injectQuery(() => ({
     queryKey: clavesAsistente.carpetas(this.hogarId()),
@@ -185,6 +199,56 @@ export default class Chat {
     await lastValueFrom(this.api.olvidar(this.hogarId(), r.id));
     await this.invalidar();
     this.avisos.exito('Olvidado.');
+  }
+
+  protected async subirDocumento({
+    archivo,
+    visibilidad,
+  }: {
+    archivo: File;
+    visibilidad: VisibilidadDeDocumento;
+  }) {
+    try {
+      const d = await lastValueFrom(this.api.subirDocumento(this.hogarId(), archivo, visibilidad));
+      this.avisos.exito(
+        d.estado === 'pendiente'
+          ? 'Subido: en un momento se podrá preguntar por él.'
+          : 'Ya estaba.',
+      );
+      await this.invalidar();
+    } catch (e) {
+      if (e instanceof ErrorApi) this.avisos.error(e.errores['archivo']?.[0] ?? e.titulo);
+    }
+  }
+
+  protected async cambiarVisibilidad(d: DocumentoDelHogar) {
+    const visibilidad = d.visibilidad === 'privado' ? 'hogar' : 'privado';
+    await lastValueFrom(this.api.cambiarDocumento(this.hogarId(), d.id, { visibilidad }));
+    await this.invalidar();
+  }
+
+  protected async borrarDocumento(d: DocumentoDelHogar) {
+    const ok = await this.confirmaciones.preguntar(
+      'Borrar el documento',
+      `«${d.nombre}» se borrará y el asistente dejará de encontrarlo.`,
+      'Borrar',
+    );
+    if (!ok) return;
+    await lastValueFrom(this.api.borrarDocumento(this.hogarId(), d.id));
+    await this.invalidar();
+  }
+
+  protected async abrirDocumento(id: number) {
+    try {
+      window.open(
+        await lastValueFrom(this.api.urlDocumento(this.hogarId(), id)),
+        '_blank',
+        'noopener',
+      );
+    } catch (e) {
+      // borrado, o hecho privado por quien lo subió, desde que se citó
+      if (e instanceof ErrorApi) this.avisos.error('Ese documento ya no está.');
+    }
   }
 
   protected async borrarCarpeta(c: Carpeta) {

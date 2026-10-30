@@ -16,6 +16,7 @@ from hogares.infrastructure import container as hogares
 # Los nombres que viajan en los mensajes de Celery (y que usan CELERY_TASK_ROUTES y CELERY_BEAT_SCHEDULE).
 CELERY = {
     "asistente.tasks.compactar_conversacion",  # módulo 99
+    "asistente.tasks.indexar_documento",  # módulo 100b
     "core.tasks.limpiar_resultados_de_tareas",
     "core.tasks.purgar_claves_idempotencia",  # módulo 39
     "eventos.tasks.limpiar_eventos_publicados",

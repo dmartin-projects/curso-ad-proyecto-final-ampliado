@@ -1093,6 +1093,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hogares/{hogar_pk}/asistente/documentos/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Contratos, facturas y garantías del hogar, para preguntarle al asistente. Los privados solo los ve (en la lista,
+         *     en el detalle y en las búsquedas del asistente) quien los subió: para los demás, 404, como si no existieran.
+         *     Subir responde 202: el texto se extrae (con OCR si hace falta) y se indexa en el worker.
+         */
+        get: operations["hogares_asistente_documentos_list"];
+        put?: never;
+        /**
+         * @description Contratos, facturas y garantías del hogar, para preguntarle al asistente. Los privados solo los ve (en la lista,
+         *     en el detalle y en las búsquedas del asistente) quien los subió: para los demás, 404, como si no existieran.
+         *     Subir responde 202: el texto se extrae (con OCR si hace falta) y se indexa en el worker.
+         */
+        post: operations["hogares_asistente_documentos_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hogares/{hogar_pk}/asistente/documentos/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Contratos, facturas y garantías del hogar, para preguntarle al asistente. Los privados solo los ve (en la lista,
+         *     en el detalle y en las búsquedas del asistente) quien los subió: para los demás, 404, como si no existieran.
+         *     Subir responde 202: el texto se extrae (con OCR si hace falta) y se indexa en el worker.
+         */
+        get: operations["hogares_asistente_documentos_retrieve"];
+        put?: never;
+        post?: never;
+        /**
+         * @description Contratos, facturas y garantías del hogar, para preguntarle al asistente. Los privados solo los ve (en la lista,
+         *     en el detalle y en las búsquedas del asistente) quien los subió: para los demás, 404, como si no existieran.
+         *     Subir responde 202: el texto se extrae (con OCR si hace falta) y se indexa en el worker.
+         */
+        delete: operations["hogares_asistente_documentos_destroy"];
+        options?: never;
+        head?: never;
+        /**
+         * @description Contratos, facturas y garantías del hogar, para preguntarle al asistente. Los privados solo los ve (en la lista,
+         *     en el detalle y en las búsquedas del asistente) quien los subió: para los demás, 404, como si no existieran.
+         *     Subir responde 202: el texto se extrae (con OCR si hace falta) y se indexa en el worker.
+         */
+        patch: operations["hogares_asistente_documentos_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/hogares/{hogar_pk}/asistente/documentos/{id}/archivo/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description URL temporal del archivo: adonde lleva una cita [D12·p3] del chat. */
+        get: operations["hogares_asistente_documentos_archivo_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hogares/{hogar_pk}/asistente/graficos-fijados/": {
         parameters: {
             query?: never;
@@ -2090,6 +2164,21 @@ export interface components {
             /** Format: decimal */
             acumulado: string;
         };
+        Documento: {
+            readonly id: number;
+            readonly nombre: string;
+            readonly tipo: components["schemas"]["TipoDeDocumentoEnum"];
+            readonly formato: string;
+            readonly visibilidad: components["schemas"]["VisibilidadDeDocumentoEnum"];
+            readonly estado: string;
+            readonly motivo: string;
+            readonly paginas: number;
+            readonly tamano: number;
+            readonly subido_por_id: number | null;
+            readonly subido_por: string;
+            /** Format: date-time */
+            readonly creado: string;
+        };
         EmailRequest: {
             /** Format: email */
             email: string;
@@ -2705,6 +2794,11 @@ export interface components {
             /** Format: date-time */
             ultimo_uso: string | null;
         };
+        PatchedCambiarDocumentoRequest: {
+            nombre?: string;
+            tipo?: components["schemas"]["TipoDeDocumentoEnum"];
+            visibilidad?: components["schemas"]["VisibilidadDeDocumentoEnum"];
+        };
         PatchedCarpetaRequest: {
             nombre?: string;
         };
@@ -2914,6 +3008,15 @@ export interface components {
             factores: string[];
             actual: boolean;
         };
+        SubirDocumentoRequest: {
+            /** Format: binary */
+            archivo: string;
+            nombre?: string;
+            /** @default otro */
+            tipo: components["schemas"]["TipoDeDocumentoEnum"];
+            /** @default hogar */
+            visibilidad: components["schemas"]["VisibilidadDeDocumentoEnum"];
+        };
         /** @description Limita los campos relacionados al hogar de la URL: no se puede apuntar a datos de otro hogar (módulo 33). */
         SubirImportacionRequest: {
             /** Format: binary */
@@ -2998,6 +3101,14 @@ export interface components {
             /** @description Dónde abrir el WebSocket (módulo 86). null: en el mismo host que la página */
             url: string | null;
         };
+        /**
+         * @description * `contrato` - contrato
+         *     * `factura` - factura
+         *     * `garantia` - garantia
+         *     * `otro` - otro
+         * @enum {string}
+         */
+        TipoDeDocumentoEnum: "contrato" | "factura" | "garantia" | "otro";
         TokenObtainRequest: {
             email: string;
             password: string;
@@ -3005,6 +3116,9 @@ export interface components {
         UrlArchivo: {
             /** Format: uri */
             url: string;
+        };
+        UrlDocumento: {
+            readonly url: string;
         };
         Usuario: {
             readonly id: number;
@@ -3036,6 +3150,12 @@ export interface components {
              */
             readonly last_login: string | null;
         };
+        /**
+         * @description * `hogar` - hogar
+         *     * `privado` - privado
+         * @enum {string}
+         */
+        VisibilidadDeDocumentoEnum: "hogar" | "privado";
         VolverRequest: {
             volver?: string;
         };
@@ -4856,6 +4976,155 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Cuota"];
+                };
+            };
+        };
+    };
+    hogares_asistente_documentos_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hogar_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Documento"][];
+                };
+            };
+        };
+    };
+    hogares_asistente_documentos_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hogar_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["SubirDocumentoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SubirDocumentoRequest"];
+                "application/json": components["schemas"]["SubirDocumentoRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Documento"];
+                };
+            };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Documento"];
+                };
+            };
+        };
+    };
+    hogares_asistente_documentos_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hogar_pk: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Documento"];
+                };
+            };
+        };
+    };
+    hogares_asistente_documentos_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hogar_pk: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    hogares_asistente_documentos_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hogar_pk: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": components["schemas"]["PatchedCambiarDocumentoRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedCambiarDocumentoRequest"];
+                "application/json": components["schemas"]["PatchedCambiarDocumentoRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Documento"];
+                };
+            };
+        };
+    };
+    hogares_asistente_documentos_archivo_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hogar_pk: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UrlDocumento"];
                 };
             };
         };

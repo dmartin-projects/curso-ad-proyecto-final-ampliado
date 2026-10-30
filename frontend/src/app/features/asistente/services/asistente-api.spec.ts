@@ -76,3 +76,31 @@ describe('AsistenteApi, ejercicios del 97', () => {
     expect([req.request.method, req.request.body]).toEqual(['PATCH', { nombre: 'Lisboa' }]);
   });
 });
+
+describe('AsistenteApi, los documentos (módulo 100b)', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: proveedoresDeTest() }));
+
+  it('subir es multipart con el archivo y quién lo ve', () => {
+    const pdf = new File(['%PDF-1.7'], 'garantia.pdf', { type: 'application/pdf' });
+    TestBed.inject(AsistenteApi).subirDocumento(3, pdf, 'privado').subscribe();
+    const req = TestBed.inject(HttpTestingController).expectOne(
+      '/api/v1/hogares/3/asistente/documentos/',
+    );
+    const cuerpo = req.request.body as FormData;
+    expect([(cuerpo.get('archivo') as File).name, cuerpo.get('visibilidad')]).toEqual([
+      'garantia.pdf',
+      'privado',
+    ]);
+  });
+
+  it('una cita lleva al archivo por la API (con el JWT), que da la URL temporal', () => {
+    let url = '';
+    TestBed.inject(AsistenteApi)
+      .urlDocumento(3, 12)
+      .subscribe((u) => (url = u));
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/v1/hogares/3/asistente/documentos/12/archivo/')
+      .flush({ url: 'https://almacen.example/documentos/3/abc?firma=x' });
+    expect(url).toBe('https://almacen.example/documentos/3/abc?firma=x');
+  });
+});

@@ -57,6 +57,7 @@ from asistente.domain.repositories.i_conversacion_command_repository import ICon
 from asistente.domain.repositories.i_plan_del_hogar_repository import IPlanDelHogarRepository
 from asistente.domain.repositories.i_propuesta_command_repository import IPropuestaCommandRepository
 from asistente.domain.repositories.i_recuerdo_query_service import IRecuerdoQueryService
+from asistente.domain.services.citas import citas_inventadas
 from asistente.domain.vo.mensaje import Mensaje
 from asistente.domain.vo.mensaje_de_conversacion import MensajeDeConversacion
 from asistente.domain.vo.propuesta_preparada import PropuestaPreparada
@@ -223,7 +224,13 @@ class ResponderPreguntaUseCase(IResponderPreguntaUseCase):
     @staticmethod
     def _datos(r: ResultadoAgente, observador: ObservadorDelChat) -> dict[str, Any]:
         """Lo que la interfaz pinta junto a la respuesta (y lo que vuelve a pintar al abrir la conversación)."""
+        # Módulo 100b: una cita [D12·p3] que no salió de buscar_en_documentos es inventada. Se apunta (sin el texto)
+        # y la interfaz no la enlaza: una cita que no lleva a ningún sitio es peor que ninguna
+        inventadas = citas_inventadas(r.texto, {f["fuente"] for f in observador.fuentes if "documento" in f})
+        if inventadas:
+            logger.warning("Respuesta con %s citas de documentos que no salieron de la búsqueda", len(inventadas))
         return {
+            **({"citas_inventadas": inventadas} if inventadas else {}),
             "graficos": observador.graficos,
             "archivos": observador.archivos,
             "propuestas": observador.propuestas,

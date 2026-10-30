@@ -10,11 +10,13 @@ import {
   Conversacion,
   ConversacionDetalle,
   Cuota,
+  DocumentoDelHogar,
   EventoChat,
   GraficoDelChat,
   Pregunta,
   Propuesta,
   Recuerdo,
+  VisibilidadDeDocumento,
 } from '../interfaces/asistente.models';
 import { LectorSSE } from './eventos-sse';
 
@@ -74,6 +76,38 @@ export class AsistenteApi {
 
   olvidar(hogarId: number, id: number) {
     return this.http.delete<void>(`${this.base(hogarId)}/recuerdos/${id}/`);
+  }
+
+  /** Módulo 100b: los documentos del hogar que quien pide puede ver (los privados de otros, no). */
+  documentos(hogarId: number) {
+    return this.http.get<DocumentoDelHogar[]>(`${this.base(hogarId)}/documentos/`);
+  }
+
+  /** 202 (se indexa en el worker) o 200 si ese archivo ya estaba: el mismo documento. */
+  subirDocumento(hogarId: number, archivo: File, visibilidad: VisibilidadDeDocumento) {
+    const datos = new FormData();
+    datos.append('archivo', archivo);
+    datos.append('visibilidad', visibilidad);
+    return this.http.post<DocumentoDelHogar>(`${this.base(hogarId)}/documentos/`, datos);
+  }
+
+  cambiarDocumento(
+    hogarId: number,
+    id: number,
+    cambios: { nombre?: string; visibilidad?: VisibilidadDeDocumento },
+  ) {
+    return this.http.patch<DocumentoDelHogar>(`${this.base(hogarId)}/documentos/${id}/`, cambios);
+  }
+
+  borrarDocumento(hogarId: number, id: number) {
+    return this.http.delete<void>(`${this.base(hogarId)}/documentos/${id}/`);
+  }
+
+  /** La URL temporal del archivo: adonde lleva una cita [D12·p3] (un <a href> no lleva el JWT). */
+  urlDocumento(hogarId: number, id: number) {
+    return this.http
+      .get<{ url: string }>(`${this.base(hogarId)}/documentos/${id}/archivo/`)
+      .pipe(map((r) => r.url));
   }
 
   carpetas(hogarId: number) {

@@ -100,6 +100,10 @@ class Agente:
     def _responder(self, historial, contexto, estructurada, al_texto, memoria) -> ResultadoAgente:
         inicio = self.cronometro()
         sistema = instrucciones(contexto)  # el mismo en todas las vueltas: el prefijo que el proveedor cachea
+        # Módulo 100b: las que pueden servir en ESTE contexto (buscar_en_documentos, solo si hay documentos que ver):
+        # una tool que solo puede contestar "nada" cuesta tokens en cada vuelta y tienta al modelo a probarla
+        ofrecidas = {n for n, t in self.tools.items() if t.disponible(contexto)}
+        declaraciones = tuple(d for d in self.declaraciones if d.nombre in ofrecidas)
         # Módulo 99: la memoria (recuerdos y resumen), fija al principio; el historial, en lo que quede del presupuesto
         presupuesto = max(0, self.limites.max_tokens_historial - sum(estimar_tokens(m.texto) for m in memoria))
         mensajes = [*memoria, *ventana(historial, presupuesto)]
@@ -141,7 +145,7 @@ class Agente:
             peticion = PeticionLLM(
                 sistema=sistema,
                 mensajes=tuple(mensajes),
-                tools=self.declaraciones,
+                tools=declaraciones,
                 usar_tools=not ultima,  # la última: ve las tools (el historial habla de ellas), no puede pedirlas
             )
             r = self.llm.generar_en_streaming(peticion, al_texto) if al_texto else self.llm.generar(peticion)
@@ -172,7 +176,7 @@ class Agente:
                 self.observador.llamada(llamada)
                 antes = self.cronometro()
                 with self.telemetria.tool(llamada) as medir:
-                    resultado, artefacto = self._ejecutar(llamada, contexto, usos_por_tool, ya_llamadas)
+                    resultado, artefacto = self._ejecutar(llamada, contexto, usos_por_tool, ya_llamadas, ofrecidas)
                     medir(resultado)
                 self.observador.resultado(resultado, int((self.cronometro() - antes) * 1000))
                 if artefacto is not None:  # módulo 97: para la interfaz, no para el modelo
@@ -196,15 +200,17 @@ class Agente:
         return terminar(r.texto, MotivoParada.FIN, forma)
 
     def _ejecutar(
-        self, llamada: LlamadaTool, contexto, usos: Counter, ya_llamadas: set
+        self, llamada: LlamadaTool, contexto, usos: Counter, ya_llamadas: set, ofrecidas: set[str]
     ) -> tuple[ResultadoTool, Artefacto | None]:
         def error(texto: str) -> tuple[ResultadoTool, None]:
             contenido = json.dumps({"error": texto}, ensure_ascii=False)
             return ResultadoTool(llamada.id, llamada.nombre, contenido, es_error=True), None
 
-        tool = self.tools.get(llamada.nombre)
+        tool = self.tools.get(llamada.nombre) if llamada.nombre in ofrecidas else None
         if tool is None:  # pasa: los modelos inventan nombres parecidos. Se le dice cuáles hay
-            return error(f"La tool '{llamada.nombre}' no existe. Las que hay: {', '.join(self.tools)}.")
+            return error(
+                f"La tool '{llamada.nombre}' no existe. Las que hay: {', '.join(sorted(ofrecidas, key=list(self.tools).index))}."
+            )
         # La misma tool con los mismos argumentos da el mismo resultado: ya lo tiene en el historial
         firma = (llamada.nombre, _normalizado(llamada.argumentos))
         if firma in ya_llamadas:

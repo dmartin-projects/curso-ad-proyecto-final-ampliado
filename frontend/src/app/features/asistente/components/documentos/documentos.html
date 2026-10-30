@@ -1,0 +1,67 @@
+<mat-expansion-panel class="!shadow-none">
+  <mat-expansion-panel-header>
+    <mat-panel-title>Documentos del hogar ({{ documentos().length }})</mat-panel-title>
+  </mat-expansion-panel-header>
+  <ul class="m-0 flex list-none flex-col gap-1 p-0" aria-label="Documentos">
+    @for (d of documentos(); track d.id) {
+      <li class="flex items-start gap-1 text-sm">
+        <mat-icon class="!h-4 !w-4 !text-base" aria-hidden="true">
+          {{ d.visibilidad === 'privado' ? 'lock' : 'description' }}
+        </mat-icon>
+        <span class="flex flex-1 flex-col">
+          <button class="text-left underline" type="button" (click)="abrir.emit(d)">
+            {{ d.nombre }}
+          </button>
+          @if (estado(d)) {
+            <span class="text-texto-suave" [class.text-error]="d.estado === 'ilegible'">
+              {{ estado(d) }}{{ d.motivo ? ': ' + d.motivo : '' }}
+            </span>
+          }
+        </span>
+        @if (esMio(d)) {
+          <button
+            mat-icon-button
+            [attr.aria-label]="
+              (d.visibilidad === 'privado' ? 'Compartir con el hogar «' : 'Hacer privado «') +
+              d.nombre +
+              '»'
+            "
+            (click)="cambiarVisibilidad.emit(d)"
+          >
+            <mat-icon>{{ d.visibilidad === 'privado' ? 'group' : 'lock' }}</mat-icon>
+          </button>
+          <button
+            mat-icon-button
+            [attr.aria-label]="'Borrar «' + d.nombre + '»'"
+            (click)="borrar.emit(d)"
+          >
+            <mat-icon>delete</mat-icon>
+          </button>
+        }
+      </li>
+    } @empty {
+      <li class="text-sm text-texto-suave">
+        Sube un contrato, una factura o una garantía y pregúntale: «¿hasta cuándo tiene garantía la
+        lavadora?».
+      </li>
+    }
+  </ul>
+  @if (puedeSubir()) {
+    <div class="mt-2 flex flex-col gap-1">
+      <mat-checkbox [checked]="privado()" (change)="privado.set($event.checked)">
+        Solo para mí
+      </mat-checkbox>
+      <input
+        #archivo
+        class="hidden"
+        type="file"
+        accept=".pdf,.docx,.html,.htm,.txt,application/pdf"
+        aria-label="Archivo del documento"
+        (change)="elegido(archivo)"
+      />
+      <button mat-stroked-button type="button" (click)="archivo.click()">
+        <mat-icon>upload_file</mat-icon> Subir un documento
+      </button>
+    </div>
+  }
+</mat-expansion-panel>

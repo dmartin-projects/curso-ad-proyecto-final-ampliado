@@ -13,6 +13,10 @@ from asistente.application.agent.limites import Limites
 from asistente.application.asignar_plan_use_case.asignar_plan_use_case import AsignarPlanUseCase
 from asistente.application.asignar_plan_use_case.i_asignar_plan_use_case import IAsignarPlanUseCase
 from asistente.application.ayuda.buscador_de_ayuda import BuscadorDeAyuda
+from asistente.application.borrar_documento_use_case.borrar_documento_use_case import BorrarDocumentoUseCase
+from asistente.application.borrar_documento_use_case.i_borrar_documento_use_case import IBorrarDocumentoUseCase
+from asistente.application.cambiar_documento_use_case.cambiar_documento_use_case import CambiarDocumentoUseCase
+from asistente.application.cambiar_documento_use_case.i_cambiar_documento_use_case import ICambiarDocumentoUseCase
 from asistente.application.chat.calculadora_de_graficos import CalculadoraDeGraficos
 from asistente.application.compactar_conversacion_use_case.compactar_conversacion_use_case import (
     CompactarConversacionUseCase,
@@ -42,6 +46,7 @@ from asistente.application.descartar_propuesta_use_case.descartar_propuesta_use_
 from asistente.application.descartar_propuesta_use_case.i_descartar_propuesta_use_case import (
     IDescartarPropuestaUseCase,
 )
+from asistente.application.documentos.buscador_de_documentos import BuscadorDeDocumentos
 from asistente.application.eliminar_carpeta_use_case.eliminar_carpeta_use_case import EliminarCarpetaUseCase
 from asistente.application.eliminar_carpeta_use_case.i_eliminar_carpeta_use_case import IEliminarCarpetaUseCase
 from asistente.application.eliminar_conversacion_use_case.eliminar_conversacion_use_case import (
@@ -54,6 +59,8 @@ from asistente.application.fijar_grafico_use_case.fijar_grafico_use_case import 
 from asistente.application.fijar_grafico_use_case.i_fijar_grafico_use_case import IFijarGraficoUseCase
 from asistente.application.indexar_ayuda_use_case.i_indexar_ayuda_use_case import IIndexarAyudaUseCase
 from asistente.application.indexar_ayuda_use_case.indexar_ayuda_use_case import IndexarAyudaUseCase
+from asistente.application.indexar_documento_use_case.i_indexar_documento_use_case import IIndexarDocumentoUseCase
+from asistente.application.indexar_documento_use_case.indexar_documento_use_case import IndexarDocumentoUseCase
 from asistente.application.informe_de_costes_use_case.i_informe_de_costes_use_case import IInformeDeCostesUseCase
 from asistente.application.informe_de_costes_use_case.informe_de_costes_use_case import InformeDeCostesUseCase
 from asistente.application.listar_carpetas_use_case.i_listar_carpetas_use_case import IListarCarpetasUseCase
@@ -64,6 +71,8 @@ from asistente.application.listar_conversaciones_use_case.i_listar_conversacione
 from asistente.application.listar_conversaciones_use_case.listar_conversaciones_use_case import (
     ListarConversacionesUseCase,
 )
+from asistente.application.listar_documentos_use_case.i_listar_documentos_use_case import IListarDocumentosUseCase
+from asistente.application.listar_documentos_use_case.listar_documentos_use_case import ListarDocumentosUseCase
 from asistente.application.listar_graficos_fijados_use_case.i_listar_graficos_fijados_use_case import (
     IListarGraficosFijadosUseCase,
 )
@@ -86,6 +95,8 @@ from asistente.application.obtener_conversacion_use_case.i_obtener_conversacion_
 from asistente.application.obtener_conversacion_use_case.obtener_conversacion_use_case import (
     ObtenerConversacionUseCase,
 )
+from asistente.application.obtener_documento_use_case.i_obtener_documento_use_case import IObtenerDocumentoUseCase
+from asistente.application.obtener_documento_use_case.obtener_documento_use_case import ObtenerDocumentoUseCase
 from asistente.application.olvidar_recuerdo_use_case.i_olvidar_recuerdo_use_case import IOlvidarRecuerdoUseCase
 from asistente.application.olvidar_recuerdo_use_case.olvidar_recuerdo_use_case import OlvidarRecuerdoUseCase
 from asistente.application.ports.i_embeddings import IEmbeddings
@@ -97,7 +108,10 @@ from asistente.application.responder_pregunta_use_case.i_responder_pregunta_use_
     IResponderPreguntaUseCase,
 )
 from asistente.application.responder_pregunta_use_case.responder_pregunta_use_case import ResponderPreguntaUseCase
+from asistente.application.subir_documento_use_case.i_subir_documento_use_case import ISubirDocumentoUseCase
+from asistente.application.subir_documento_use_case.subir_documento_use_case import SubirDocumentoUseCase
 from asistente.application.tools.buscar_ayuda_tool import BuscarAyudaTool
+from asistente.application.tools.buscar_en_documentos_tool import BuscarEnDocumentosTool
 from asistente.application.tools.buscar_movimientos_tool import BuscarMovimientosTool
 from asistente.application.tools.comparar_con_ipc_tool import CompararConIpcTool
 from asistente.application.tools.comparar_meses_tool import CompararMesesTool
@@ -130,6 +144,10 @@ from asistente.infrastructure.database.repositories.conversacion_command_reposit
     ConversacionCommandRepositoryORM,
 )
 from asistente.infrastructure.database.repositories.conversacion_query_service_orm import ConversacionQueryServiceORM
+from asistente.infrastructure.database.repositories.documento_command_repository_orm import (
+    DocumentoCommandRepositoryORM,
+)
+from asistente.infrastructure.database.repositories.documento_query_service_orm import DocumentoQueryServiceORM
 from asistente.infrastructure.database.repositories.grafico_fijado_command_repository_orm import (
     GraficoFijadoCommandRepositoryORM,
 )
@@ -137,12 +155,14 @@ from asistente.infrastructure.database.repositories.grafico_fijado_query_service
     GraficoFijadoQueryServiceORM,
 )
 from asistente.infrastructure.database.repositories.indice_de_ayuda_pg import IndiceDeAyudaPG
+from asistente.infrastructure.database.repositories.indice_de_documentos_pg import IndiceDeDocumentosPG
 from asistente.infrastructure.database.repositories.plan_del_hogar_repository_orm import PlanDelHogarRepositoryORM
 from asistente.infrastructure.database.repositories.propuesta_command_repository_orm import (
     PropuestaCommandRepositoryORM,
 )
 from asistente.infrastructure.database.repositories.recuerdo_command_repository_orm import RecuerdoCommandRepositoryORM
 from asistente.infrastructure.database.repositories.recuerdo_query_service_orm import RecuerdoQueryServiceORM
+from asistente.infrastructure.documentos.extractor_de_texto import ExtractorDeTexto
 from asistente.infrastructure.embeddings.embeddings_fastembed import EmbeddingsFastembed
 from asistente.infrastructure.externos.eurostat_indice_de_precios import IndiceDePreciosEurostat
 from asistente.infrastructure.externos.frankfurter_tipo_de_cambio import TipoDeCambioFrankfurter
@@ -155,6 +175,7 @@ from asistente.infrastructure.llm.cliente_openai import cliente_del_proceso
 from asistente.infrastructure.llm.llm_con_reserva import LLMConReserva
 from asistente.infrastructure.llm.openai_compatible_llm import OpenAICompatibleLLM
 from asistente.infrastructure.messaging.programador_de_compactacion_celery import ProgramadorDeCompactacionCelery
+from asistente.infrastructure.messaging.programador_de_indexado_celery import ProgramadorDeIndexadoCelery
 from asistente.infrastructure.storage.almacen_django import AlmacenDjango
 from asistente.infrastructure.tarifas.tarifas_desde_ajustes import TarifasDesdeAjustes
 from asistente.infrastructure.telemetria.llm_medido import LLMMedido
@@ -225,6 +246,7 @@ def tools(chat: bool = False) -> list[Tool]:
         RecordarTool(recuerdos=RecuerdoCommandRepositoryORM(), reloj=RelojDjango()),  # módulo 99
         OlvidarTool(recuerdos=RecuerdoCommandRepositoryORM(), consultas=RecuerdoQueryServiceORM()),  # su ejercicio 1
         BuscarAyudaTool(buscador=buscador_de_ayuda()),  # módulo 100
+        BuscarEnDocumentosTool(buscador=buscador_de_documentos()),  # módulo 100b
     ]
 
 
@@ -464,3 +486,59 @@ def indexar_ayuda() -> IIndexarAyudaUseCase:
         embeddings=embeddings(descargar=True),  # el comando del despliegue: puede (y debe) traer el modelo
         uow=UnidadDeTrabajoDjango(),
     )
+
+
+# ── Módulo 100b: los documentos del hogar (RAG con permisos) ──
+def buscador_de_documentos() -> BuscadorDeDocumentos:
+    return BuscadorDeDocumentos(indice=IndiceDeDocumentosPG(), embeddings=embeddings())
+
+
+def subir_documento() -> ISubirDocumentoUseCase:
+    return SubirDocumentoUseCase(
+        documentos=DocumentoCommandRepositoryORM(),
+        almacen=AlmacenDjango(),
+        programador=ProgramadorDeIndexadoCelery(),
+        reloj=RelojDjango(),
+        uow=UnidadDeTrabajoDjango(),
+    )
+
+
+def indexar_documento() -> IIndexarDocumentoUseCase:
+    return IndexarDocumentoUseCase(
+        documentos=DocumentoCommandRepositoryORM(),
+        almacen=AlmacenDjango(),
+        extractor=ExtractorDeTexto(),
+        indice=IndiceDeDocumentosPG(),
+        embeddings=embeddings(descargar=True),  # en el worker: puede traer el modelo la primera vez
+        uow=UnidadDeTrabajoDjango(),
+    )
+
+
+def cambiar_documento() -> ICambiarDocumentoUseCase:
+    return CambiarDocumentoUseCase(
+        documentos=DocumentoCommandRepositoryORM(),
+        indice=IndiceDeDocumentosPG(),
+        programador=ProgramadorDeIndexadoCelery(),
+        uow=UnidadDeTrabajoDjango(),
+    )
+
+
+def borrar_documento() -> IBorrarDocumentoUseCase:
+    return BorrarDocumentoUseCase(
+        documentos=DocumentoCommandRepositoryORM(),
+        indice=IndiceDeDocumentosPG(),
+        almacen=AlmacenDjango(),
+        uow=UnidadDeTrabajoDjango(),
+    )
+
+
+def listar_documentos() -> IListarDocumentosUseCase:
+    return ListarDocumentosUseCase(consultas=DocumentoQueryServiceORM())
+
+
+def obtener_documento() -> IObtenerDocumentoUseCase:
+    return ObtenerDocumentoUseCase(documentos=DocumentoCommandRepositoryORM(), almacen=AlmacenDjango())
+
+
+def documentos_a_reindexar() -> list[tuple[int, int]]:
+    return DocumentoCommandRepositoryORM().todos()

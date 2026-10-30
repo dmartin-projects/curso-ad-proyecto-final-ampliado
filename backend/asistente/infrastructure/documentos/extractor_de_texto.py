@@ -1,0 +1,149 @@
+# asistente/infrastructure/documentos/extractor_de_texto.py — IExtractorDeTexto: PDF, Word, HTML y texto (módulo 100b)
+"""Página a página, con las TABLAS como filas `| a | b |` (el troceado no las parte por la mitad):
+
+- PDF con texto: pdfplumber (las tablas, por sus líneas; el resto del texto, sin repetir lo que ya está en ellas).
+- PDF escaneado (una página sin apenas texto): la página como imagen, al OCR de tickets (Tesseract, módulo 74).
+- PDF roto o cifrado: DocumentoIlegibleException con un motivo que la persona entienda (no la traza de pdfminer).
+- Word (.docx): párrafos y tablas en su orden; todo en una "página" (un .docx no tiene páginas hasta que se pinta).
+- HTML: sin <script>, <style> ni lo que no se ve; las tablas, como filas.
+
+Corre en el worker (cola "ocr"), nunca en la petición: un contrato escaneado de 30 páginas tarda minutos."""
+
+import io
+import logging
+import re
+import zipfile
+from collections.abc import Callable
+
+import pdfplumber
+import pypdfium2 as pdfium
+from bs4 import BeautifulSoup
+from docx import Document
+from docx.table import Table
+from docx.text.paragraph import Paragraph
+
+from asistente.application.ports.i_extractor_de_texto import IExtractorDeTexto
+from asistente.domain.enums.formato_de_documento import FormatoDeDocumento
+from asistente.domain.exceptions.documento_ilegible_exception import DocumentoIlegibleException
+from asistente.domain.vo.pagina_de_texto import PaginaDeTexto
+
+logger = logging.getLogger(__name__)
+MIN_CARACTERES = 40  # menos en una página: escaneada (o en blanco), se pasa por OCR
+MAX_PAGINAS = 200
+
+
+def _fila(celdas) -> str:
+    return "| " + " | ".join(" ".join((c or "").split()) for c in celdas) + " |"
+
+
+def _tabla(filas) -> str:
+    filas = [f for f in filas if any((c or "").strip() for c in f)]
+    return "\n".join(_fila(f) for f in filas)
+
+
+def _ocr_con_tickets(png: bytes) -> str:
+    from tickets.infrastructure import container as tickets  # ACL, como el lector de adjuntos (módulo 97)
+
+    return tickets.lector_de_tickets().leer(png, "image/png").texto
+
+
+class ExtractorDeTexto(IExtractorDeTexto):
+    def __init__(self, ocr: Callable[[bytes], str] = _ocr_con_tickets):
+        self.ocr = ocr
+
+    def extraer(self, contenido, formato):
+        if formato == FormatoDeDocumento.PDF:
+            return self._pdf(contenido)
+        if formato == FormatoDeDocumento.WORD:
+            return [PaginaDeTexto(1, _docx(contenido))]
+        if formato == FormatoDeDocumento.HTML:
+            return [PaginaDeTexto(1, _html(contenido))]
+        return [PaginaDeTexto(1, contenido.decode("utf-8", errors="replace"))]
+
+    def _pdf(self, contenido: bytes) -> list[PaginaDeTexto]:
+        try:
+            pdf = pdfplumber.open(io.BytesIO(contenido))
+        except Exception as e:  # pdfminer lanza de todo con un PDF roto (PDFSyntaxError, PSEOF, KeyError…)
+            logger.info("PDF ilegible: %s", type(e).__name__)
+            raise DocumentoIlegibleException("El PDF está dañado o protegido con contraseña.") from e
+        paginas = []
+        with pdf:
+            if len(pdf.pages) > MAX_PAGINAS:
+                raise DocumentoIlegibleException(f"Tiene más de {MAX_PAGINAS} páginas.")
+            for numero, pagina in enumerate(pdf.pages, start=1):
+                try:
+                    texto = _pagina_pdf(pagina)
+                except Exception:  # una página rota no tira el resto
+                    logger.info("Página %s del PDF ilegible", numero, exc_info=True)
+                    texto = ""
+                if len(texto.strip()) >= MIN_CARACTERES:
+                    paginas.append(PaginaDeTexto(numero, texto))
+                else:
+                    paginas.append(PaginaDeTexto(numero, self.ocr(_png_de_pagina(contenido, numero - 1)), con_ocr=True))
+        return paginas
+
+
+def _pagina_pdf(pagina) -> str:
+    tablas = pagina.find_tables()
+    if not tablas:
+        return pagina.extract_text() or ""
+    # el texto FUERA de las tablas (si no, cada celda saldría dos veces: suelta y en su fila)
+    fuera = pagina
+    for t in tablas:
+        fuera = fuera.outside_bbox(t.bbox)
+    bloques = [(t.bbox[1], _tabla(t.extract())) for t in tablas]
+    lineas = fuera.extract_text_lines() if hasattr(fuera, "extract_text_lines") else []
+    bloques += [(linea["top"], linea["text"]) for linea in lineas]
+    bloques.sort(key=lambda b: b[0])  # en el orden en que se leen, de arriba abajo
+    texto, anterior_tabla = [], None
+    for _, b in bloques:
+        es_tabla = b.startswith("| ")
+        if texto and (es_tabla or anterior_tabla):
+            texto.append("")  # línea en blanco alrededor de cada tabla: es un bloque
+        texto.append(b)
+        anterior_tabla = es_tabla
+    return "\n".join(texto)
+
+
+def _png_de_pagina(contenido: bytes, indice: int) -> bytes:
+    pdf = pdfium.PdfDocument(contenido)
+    try:
+        imagen = pdf[indice].render(scale=300 / 72).to_pil()  # 300 ppp: lo que pide Tesseract para texto normal
+        salida = io.BytesIO()
+        imagen.save(salida, format="PNG")
+        return salida.getvalue()
+    finally:
+        pdf.close()
+
+
+def _docx(contenido: bytes) -> str:
+    try:
+        documento = Document(io.BytesIO(contenido))
+    except (zipfile.BadZipFile, KeyError, ValueError) as e:
+        raise DocumentoIlegibleException("El archivo de Word está dañado.") from e
+    bloques = []
+    for elemento in documento.element.body.iterchildren():  # en su orden: párrafo, tabla, párrafo…
+        if elemento.tag.endswith("}p"):
+            texto = Paragraph(elemento, documento).text.strip()
+            if texto:
+                bloques.append(texto)
+        elif elemento.tag.endswith("}tbl"):
+            filas = [[c.text for c in fila.cells] for fila in Table(elemento, documento).rows]
+            if tabla := _tabla(filas):
+                bloques.append(tabla)
+    return "\n\n".join(bloques)
+
+
+def _html(contenido: bytes) -> str:
+    sopa = BeautifulSoup(contenido, "html.parser")
+    for oculto in sopa(["script", "style", "noscript", "template", "head", "svg", "iframe"]):
+        oculto.decompose()
+    for oculto in sopa.select('[hidden], [aria-hidden="true"], [style*="display:none"], [style*="display: none"]'):
+        oculto.decompose()  # lo que no se ve tampoco se indexa: es donde se esconde una inyección (módulo 102)
+    for tabla in sopa.find_all("table"):
+        filas = [[c.get_text(" ", strip=True) for c in tr.find_all(["td", "th"])] for tr in tabla.find_all("tr")]
+        tabla.replace_with(sopa.new_string("\n\n" + _tabla(filas) + "\n\n"))
+    for bloque in sopa.find_all(["p", "div", "li", "h1", "h2", "h3", "h4", "br", "section", "article"]):
+        bloque.insert_after(sopa.new_string("\n\n"))
+    texto = sopa.get_text()
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(" ".join(linea.split()) for linea in texto.splitlines())).strip()

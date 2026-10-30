@@ -74,4 +74,33 @@ describe('Mensaje (módulo 97)', () => {
       'menu_book Según la ayuda: Informes mensuales en PDF › Pedir uno a mano;Informes mensuales en PDF › Quién puede',
     );
   });
+
+  it('las citas de documentos, con su página y un botón al documento (módulo 100b)', () => {
+    const f = montar({
+      rol: 'modelo',
+      texto: 'Tres años [D1·p2].',
+      datos: {
+        fuentes: [
+          {
+            fuente: 'D1·p2',
+            titulo: 'Garantía lavadora',
+            documento: 1,
+            pagina: 2,
+            fragmento: 'Garantía: tres años desde la fecha de compra.',
+          },
+        ],
+        citas_inventadas: ['D9·p4'],
+      },
+    });
+    const abiertos: number[] = [];
+    f.componentInstance.abrirDocumento.subscribe((id) => abiertos.push(id));
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('[aria-label="Fuentes"]')).toBeNull(); // no son de la ayuda
+    const cita = el.querySelector('[aria-label="Documentos citados"] button') as HTMLButtonElement;
+    expect(cita.textContent?.trim()).toBe('[D1·p2] Garantía lavadora, pág. 2');
+    expect(cita.title).toBe('Garantía: tres años desde la fecha de compra.'); // lo que dice, al pasar por encima
+    cita.click();
+    expect(abiertos).toEqual([1]);
+    expect(el.querySelector('[role="note"]')?.textContent).toContain('Sin fuente: D9·p4');
+  });
 });

@@ -1997,6 +1997,207 @@ paths:
               schema:
                 $ref: '#/components/schemas/Cuota'
           description: ''
+  /api/v1/hogares/{hogar_pk}/asistente/documentos/:
+    get:
+      operationId: hogares_asistente_documentos_list
+      description: |-
+        Contratos, facturas y garantías del hogar, para preguntarle al asistente. Los privados solo los ve (en la lista,
+        en el detalle y en las búsquedas del asistente) quien los subió: para los demás, 404, como si no existieran.
+        Subir responde 202: el texto se extrae (con OCR si hace falta) y se indexa en el worker.
+      parameters:
+      - in: path
+        name: hogar_pk
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - hogares
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Documento'
+          description: ''
+    post:
+      operationId: hogares_asistente_documentos_create
+      description: |-
+        Contratos, facturas y garantías del hogar, para preguntarle al asistente. Los privados solo los ve (en la lista,
+        en el detalle y en las búsquedas del asistente) quien los subió: para los demás, 404, como si no existieran.
+        Subir responde 202: el texto se extrae (con OCR si hace falta) y se indexa en el worker.
+      parameters:
+      - in: path
+        name: hogar_pk
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - hogares
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SubirDocumentoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SubirDocumentoRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubirDocumentoRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Documento'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Documento'
+          description: ''
+  /api/v1/hogares/{hogar_pk}/asistente/documentos/{id}/:
+    get:
+      operationId: hogares_asistente_documentos_retrieve
+      description: |-
+        Contratos, facturas y garantías del hogar, para preguntarle al asistente. Los privados solo los ve (en la lista,
+        en el detalle y en las búsquedas del asistente) quien los subió: para los demás, 404, como si no existieran.
+        Subir responde 202: el texto se extrae (con OCR si hace falta) y se indexa en el worker.
+      parameters:
+      - in: path
+        name: hogar_pk
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - hogares
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Documento'
+          description: ''
+    patch:
+      operationId: hogares_asistente_documentos_partial_update
+      description: |-
+        Contratos, facturas y garantías del hogar, para preguntarle al asistente. Los privados solo los ve (en la lista,
+        en el detalle y en las búsquedas del asistente) quien los subió: para los demás, 404, como si no existieran.
+        Subir responde 202: el texto se extrae (con OCR si hace falta) y se indexa en el worker.
+      parameters:
+      - in: path
+        name: hogar_pk
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - hogares
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCambiarDocumentoRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCambiarDocumentoRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCambiarDocumentoRequest'
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Documento'
+          description: ''
+    delete:
+      operationId: hogares_asistente_documentos_destroy
+      description: |-
+        Contratos, facturas y garantías del hogar, para preguntarle al asistente. Los privados solo los ve (en la lista,
+        en el detalle y en las búsquedas del asistente) quien los subió: para los demás, 404, como si no existieran.
+        Subir responde 202: el texto se extrae (con OCR si hace falta) y se indexa en el worker.
+      parameters:
+      - in: path
+        name: hogar_pk
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - hogares
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/hogares/{hogar_pk}/asistente/documentos/{id}/archivo/:
+    get:
+      operationId: hogares_asistente_documentos_archivo_retrieve
+      description: 'URL temporal del archivo: adonde lleva una cita [D12·p3] del chat.'
+      parameters:
+      - in: path
+        name: hogar_pk
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      tags:
+      - hogares
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UrlDocumento'
+          description: ''
   /api/v1/hogares/{hogar_pk}/asistente/graficos-fijados/:
     get:
       operationId: hogares_asistente_graficos_fijados_list
@@ -4899,6 +5100,62 @@ components:
       - acumulado
       - fecha
       - gasto
+    Documento:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        nombre:
+          type: string
+          readOnly: true
+        tipo:
+          allOf:
+          - $ref: '#/components/schemas/TipoDeDocumentoEnum'
+          readOnly: true
+        formato:
+          type: string
+          readOnly: true
+        visibilidad:
+          allOf:
+          - $ref: '#/components/schemas/VisibilidadDeDocumentoEnum'
+          readOnly: true
+        estado:
+          type: string
+          readOnly: true
+        motivo:
+          type: string
+          readOnly: true
+        paginas:
+          type: integer
+          readOnly: true
+        tamano:
+          type: integer
+          readOnly: true
+        subido_por_id:
+          type: integer
+          readOnly: true
+          nullable: true
+        subido_por:
+          type: string
+          readOnly: true
+        creado:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - creado
+      - estado
+      - formato
+      - id
+      - motivo
+      - nombre
+      - paginas
+      - subido_por
+      - subido_por_id
+      - tamano
+      - tipo
+      - visibilidad
     EmailRequest:
       type: object
       properties:
@@ -6290,6 +6547,17 @@ components:
       - nombre
       - sincronizada
       - ultimo_uso
+    PatchedCambiarDocumentoRequest:
+      type: object
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 200
+        tipo:
+          $ref: '#/components/schemas/TipoDeDocumentoEnum'
+        visibilidad:
+          $ref: '#/components/schemas/VisibilidadDeDocumentoEnum'
     PatchedCarpetaRequest:
       type: object
       properties:
@@ -6774,6 +7042,26 @@ components:
       - ip
       - sid
       - ultimo_uso
+    SubirDocumentoRequest:
+      type: object
+      properties:
+        archivo:
+          type: string
+          format: binary
+        nombre:
+          type: string
+          minLength: 1
+          maxLength: 200
+        tipo:
+          allOf:
+          - $ref: '#/components/schemas/TipoDeDocumentoEnum'
+          default: otro
+        visibilidad:
+          allOf:
+          - $ref: '#/components/schemas/VisibilidadDeDocumentoEnum'
+          default: hogar
+      required:
+      - archivo
     SubirImportacionRequest:
       type: object
       description: 'Limita los campos relacionados al hogar de la URL: no se puede
@@ -6983,6 +7271,18 @@ components:
       - caduca_en
       - ticket
       - url
+    TipoDeDocumentoEnum:
+      enum:
+      - contrato
+      - factura
+      - garantia
+      - otro
+      type: string
+      description: |-
+        * `contrato` - contrato
+        * `factura` - factura
+        * `garantia` - garantia
+        * `otro` - otro
     TokenObtainRequest:
       type: object
       properties:
@@ -7003,6 +7303,14 @@ components:
         url:
           type: string
           format: uri
+      required:
+      - url
+    UrlDocumento:
+      type: object
+      properties:
+        url:
+          type: string
+          readOnly: true
       required:
       - url
     Usuario:
@@ -7081,6 +7389,14 @@ components:
       - is_staff
       - last_login
       - nombre
+    VisibilidadDeDocumentoEnum:
+      enum:
+      - hogar
+      - privado
+      type: string
+      description: |-
+        * `hogar` - hogar
+        * `privado` - privado
     VolverRequest:
       type: object
       properties:

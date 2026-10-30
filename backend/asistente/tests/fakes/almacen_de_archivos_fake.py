@@ -14,5 +14,8 @@ class AlmacenDeArchivosFake(IAlmacenDeArchivos):
     def url(self, ruta):
         return f"https://almacen.example/{ruta}?firma=fake"
 
+    def leer(self, ruta):
+        return self.archivos[ruta]
+
     def borrar(self, ruta):
         self.archivos.pop(ruta, None)

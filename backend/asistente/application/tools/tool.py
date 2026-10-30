@@ -1,4 +1,4 @@
-# asistente/application/tools/tool.py — qué es una tool para el asistente (módulos 94 y 97)
+# asistente/application/tools/tool.py — qué es una tool para el asistente (módulos 94, 97 y 100b)
 from abc import ABC, abstractmethod
 from typing import Any, ClassVar
 
@@ -26,6 +26,10 @@ class Tool(ABC):
     descripcion: ClassVar[str]
     Argumentos: ClassVar[type[SinArgumentos]] = SinArgumentos
     max_llamadas: ClassVar[int] = 4  # por pregunta: más es casi siempre un modelo dando vueltas
+
+    def disponible(self, contexto: ContextoPregunta) -> bool:
+        """Si se le OFRECE al modelo en esta pregunta (módulo 100b). Casi todas, siempre."""
+        return True
 
     def declaracion(self) -> DeclaracionTool:
         return DeclaracionTool(self.nombre, self.descripcion, esquema_json(self.Argumentos))

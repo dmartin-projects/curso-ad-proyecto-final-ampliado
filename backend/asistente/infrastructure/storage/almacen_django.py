@@ -17,5 +17,9 @@ class AlmacenDjango(IAlmacenDeArchivos):
     def url(self, ruta):
         return default_storage.url(ruta)
 
+    def leer(self, ruta):  # módulo 100b: el documento, para indexarlo en la tarea
+        with default_storage.open(ruta, "rb") as f:
+            return f.read()
+
     def borrar(self, ruta):
         default_storage.delete(ruta)  # en S3 y en disco, sin error si ya no está

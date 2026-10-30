@@ -10,6 +10,10 @@ class IAlmacenDeArchivos(ABC):
         """Con un nombre nuevo (nunca el que manda el cliente) dentro de `carpeta`; devuelve la ruta."""
 
     @abstractmethod
+    def leer(self, ruta: str) -> bytes:
+        """Módulo 100b: el contenido (el worker que lee e indexa un documento del hogar)."""
+
+    @abstractmethod
     def url(self, ruta: str) -> str:
         """Una URL para descargarlo (en producción, firmada y con caducidad)."""
 

@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatIconModule } from '@angular/material/icon';
@@ -31,6 +31,15 @@ export class Mensaje {
   readonly descartar = output<PropuestaDelChat>();
   readonly fijar = output<GraficoDelChat>();
   readonly seguir = output<string>();
+  readonly abrirDocumento = output<number>(); // módulo 100b: una cita [D12·p3], a su documento
+
+  // Ejercicio 2 del 100 y módulo 100b: las de la ayuda, por secciones; las de los documentos, con su página
+  protected readonly ayuda = computed(() =>
+    (this.mensaje().datos.fuentes ?? []).filter((f) => f.documento === undefined),
+  );
+  protected readonly documentos = computed(() =>
+    (this.mensaje().datos.fuentes ?? []).filter((f) => f.documento !== undefined),
+  );
 
   /** «tickets#Subir un ticket» → «Subir un ticket» (ejercicio 2 del 100). */
   protected seccion(fuente: string): string {

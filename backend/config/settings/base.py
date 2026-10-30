@@ -171,7 +171,10 @@ CELERY_WORKER_HIJACK_ROOT_LOGGER = False  # el worker usa nuestro LOGGING (con r
 CELERY_TASK_TIME_LIMIT = 300
 CELERY_TASK_SOFT_TIME_LIMIT = 270
 CELERY_TASK_DEFAULT_QUEUE = "default"
-CELERY_TASK_ROUTES = {"tickets.tasks.*": {"queue": "ocr"}}  # el resto (importaciones…) va a "default"
+CELERY_TASK_ROUTES = {
+    "tickets.tasks.*": {"queue": "ocr"},
+    "asistente.tasks.indexar_documento": {"queue": "ocr"},  # módulo 100b: extraer el texto (y OCR) de un documento
+}  # el resto (importaciones…) va a "default"
 # Tareas periódicas (módulo 78). Con el DatabaseScheduler de django-celery-beat se copian a la BD al
 # arrancar Beat y se pueden pausar desde el backoffice (módulo 79). Horas en CELERY_TIMEZONE (Europe/Madrid).
 CELERY_BEAT_SCHEDULE = {
@@ -395,6 +398,9 @@ SPECTACULAR_SETTINGS = {
         # Módulo 97: dos campos "rol" con valores distintos (el de una membresía y el de un mensaje del chat)
         "RolEnum": "hogares.models.Membresia.Rol",
         "RolMensajeEnum": "asistente.infrastructure.api.v1.serializers.mensaje_serializer.ROLES",
+        # Módulo 100b: el "tipo" de un documento (contrato, factura…) no es el de un movimiento ni el de un archivo
+        "TipoDeDocumentoEnum": "asistente.infrastructure.api.v1.serializers.documento_serializer.TIPOS",
+        "VisibilidadDeDocumentoEnum": "asistente.infrastructure.api.v1.serializers.documento_serializer.VISIBILIDADES",
     },
 }
 

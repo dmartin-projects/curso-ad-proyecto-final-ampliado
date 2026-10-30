@@ -9,6 +9,8 @@ export type Carpeta = S['Carpeta'];
 export type Propuesta = S['Propuesta'];
 export type Cuota = S['Cuota'];
 export type Recuerdo = S['Recuerdo'];
+export type DocumentoDelHogar = S['Documento']; // módulo 100b
+export type VisibilidadDeDocumento = S['VisibilidadDeDocumentoEnum'];
 
 /** Un gráfico del chat: los datos y QUÉ los produce (la especificación, para fijarlo en el dashboard). */
 export interface GraficoDelChat extends GraficoDeDatos {
@@ -28,10 +30,16 @@ export interface RecuerdoDelChat {
   texto: string;
 }
 
-/** Ejercicio 2 del 100: una sección de la ayuda que el asistente ha usado para contestar. */
+/**
+ * Ejercicio 2 del 100: una sección de la ayuda que el asistente ha usado para contestar. Módulo 100b: o un trozo de un
+ * documento del hogar, con su documento y su página (`fuente` es entonces la cita, «D12·p3»).
+ */
 export interface FuenteDeAyuda {
-  fuente: string; // documento#sección
+  fuente: string; // documento#sección, o la cita D12·p3
   titulo: string; // el del documento
+  documento?: number; // solo las de documentos del hogar (módulo 100b)
+  pagina?: number;
+  fragmento?: string; // lo que dice ese trozo: de dónde sale el dato
 }
 
 export interface PropuestaDelChat {
@@ -48,6 +56,7 @@ export interface DatosDelMensaje {
   propuestas?: PropuestaDelChat[];
   recuerdos?: RecuerdoDelChat[];
   fuentes?: FuenteDeAyuda[];
+  citas_inventadas?: string[]; // módulo 100b: citas [D9·p4] que no salieron de la búsqueda
   seguimiento?: string[];
 }
 

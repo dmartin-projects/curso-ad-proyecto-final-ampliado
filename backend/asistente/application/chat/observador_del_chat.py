@@ -10,6 +10,7 @@ from asistente.application.ports.i_observador_agente import IObservadorAgente
 from asistente.domain.exceptions.pregunta_cancelada_exception import PreguntaCanceladaException
 from asistente.domain.vo.archivo_exportado import ArchivoExportado
 from asistente.domain.vo.ayuda_consultada import AyudaConsultada
+from asistente.domain.vo.documentos_consultados import DocumentosConsultados
 from asistente.domain.vo.grafico import Grafico
 from asistente.domain.vo.propuesta_preparada import PropuestaPreparada
 from asistente.domain.vo.recuerdo_guardado import RecuerdoGuardado
@@ -69,6 +70,22 @@ class ObservadorDelChat(IObservadorAgente):
         elif isinstance(artefacto, AyudaConsultada):  # ejercicio 2 del 100: las secciones de la ayuda, citadas
             nuevas = [
                 {"fuente": f, "titulo": t} for f, t in artefacto.fuentes if f not in {x["fuente"] for x in self.fuentes}
+            ]
+            if nuevas:
+                self.fuentes.extend(nuevas)
+                self.emisor.emitir("fuentes", {"fuentes": nuevas})
+        elif isinstance(artefacto, DocumentosConsultados):  # módulo 100b: cada [D12·p3], con su documento y su página
+            ya = {x["fuente"] for x in self.fuentes}
+            nuevas = [
+                {
+                    "fuente": f.cita,
+                    "titulo": f.nombre,
+                    "documento": f.documento_id,
+                    "pagina": f.pagina,
+                    "fragmento": f.fragmento,
+                }
+                for f in artefacto.fuentes
+                if f.cita not in ya
             ]
             if nuevas:
                 self.fuentes.extend(nuevas)

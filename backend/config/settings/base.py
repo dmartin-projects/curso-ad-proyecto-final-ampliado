@@ -499,6 +499,14 @@ ASISTENTE_SQL_COSTE_MAXIMO = 100_000  # ejercicio 2 del 101: el coste estimado (
 # proveedor (Groq). Vacío: sin clasificador (las demás defensas siguen). El umbral: la puntuación desde la que se retira
 ASISTENTE_DETECTOR_INYECCION = env("ASISTENTE_DETECTOR_INYECCION", default="meta-llama/llama-prompt-guard-2-86m")
 ASISTENTE_UMBRAL_INYECCION = env.float("ASISTENTE_UMBRAL_INYECCION", default=0.5)
+# Módulo 104: MCP. La URI canónica del servidor MCP de Gastos (la que los clientes piden con `resource` al autorizar y
+# la que tiene que llevar el token), bajo /api como el resto: en producción, {FRONTEND_URL}/api/mcp
+ASISTENTE_MCP_URL = env("ASISTENTE_MCP_URL", default="http://localhost:8000/api/mcp")
+# Los servidores MCP de OTROS de los que el agente usa tools: [{"nombre", "url", "token", "aprobadas": {tool: huella}}]
+# (manage.py huellas_mcp para aprobar). El token de cada uno, el que ESE servidor emite: nunca el de la persona
+ASISTENTE_MCP_SERVIDORES = env.json("ASISTENTE_MCP_SERVIDORES", default=[])
+# Lo que pueden ocupar, JUNTAS, las tools de fuera en cada llamada al modelo (estimados: las ~20 del chat suman unos 3.500)
+ASISTENTE_MCP_TOKENS_REMOTAS = env.int("ASISTENTE_MCP_TOKENS_REMOTAS", default=1500)
 # Ejercicio 2 del 100b: cuántos documentos puede tener un hogar (cada uno es CPU al indexarlo y espacio en el almacén)
 ASISTENTE_MAX_DOCUMENTOS = env.int("ASISTENTE_MAX_DOCUMENTOS", default=100)
 # Módulo 98: el proveedor, como lo nombran las convenciones GenAI de OpenTelemetry (gen_ai.provider.name)

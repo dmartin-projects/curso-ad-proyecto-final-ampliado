@@ -3,6 +3,7 @@
 # El único sitio que decide QUÉ adapters se usan y con qué ajustes: el LLM (con su reserva), las tools con sus ports y
 # el contexto de una pregunta. El resto recibe las piezas ya montadas; los tests pasan fakes y no llegan nunca aquí.
 import functools
+import logging
 from collections.abc import Callable
 
 from django.conf import settings
@@ -145,11 +146,14 @@ from asistente.application.tools.resumen_mes_tool import ResumenMesTool
 from asistente.application.tools.tendencia_tool import TendenciaTool
 from asistente.application.tools.tipo_de_cambio_tool import TipoDeCambioTool
 from asistente.application.tools.tool import Tool
+from asistente.application.tools.tool_remota import ToolRemota
 from asistente.application.tools.top_comercios_tool import TopComerciosTool
 from asistente.application.valorar_respuesta_use_case.i_valorar_respuesta_use_case import IValorarRespuestaUseCase
 from asistente.application.valorar_respuesta_use_case.valorar_respuesta_use_case import ValorarRespuestaUseCase
 from asistente.application.ver_contexto_use_case.i_ver_contexto_use_case import IVerContextoUseCase
 from asistente.application.ver_contexto_use_case.ver_contexto_use_case import VerContextoUseCase
+from asistente.domain.exceptions.servicio_externo_no_disponible_exception import ServicioExternoNoDisponibleException
+from asistente.domain.services.tokens import estimar_tokens_de_tool
 from asistente.domain.vo.precio import Precio
 from asistente.infrastructure.ayuda.fuente_de_ayuda_en_disco import FuenteDeAyudaEnDisco
 from asistente.infrastructure.database.repositories.carpeta_command_repository_orm import CarpetaCommandRepositoryORM
@@ -195,6 +199,8 @@ from asistente.infrastructure.llm.detector_con_politica import DetectorConPoliti
 from asistente.infrastructure.llm.detector_prompt_guard import DetectorPromptGuard
 from asistente.infrastructure.llm.llm_con_reserva import LLMConReserva
 from asistente.infrastructure.llm.openai_compatible_llm import OpenAICompatibleLLM
+from asistente.infrastructure.mcp.pool import PoolMCP
+from asistente.infrastructure.mcp.servidor_mcp_remoto import ServidorMCPRemoto
 from asistente.infrastructure.messaging.programador_de_compactacion_celery import ProgramadorDeCompactacionCelery
 from asistente.infrastructure.messaging.programador_de_indexado_celery import ProgramadorDeIndexadoCelery
 from asistente.infrastructure.sql.consultas_sql_postgres import ConsultasSQLPostgres
@@ -271,6 +277,7 @@ def tools(chat: bool = False) -> list[Tool]:
         BuscarAyudaTool(buscador=buscador_de_ayuda()),  # módulo 100
         BuscarEnDocumentosTool(buscador=buscador_de_documentos()),  # módulo 100b
         *_text_to_sql(),  # módulo 101: solo si se enciende (ASISTENTE_TEXT_TO_SQL) y el rol tiene contraseña
+        *_remotas(),  # módulo 104: las tools aprobadas de otros servidores MCP
     ]
 
 
@@ -593,6 +600,58 @@ def informe_de_valoraciones() -> IInformeDeValoracionesUseCase:
 
 def revisar_valoracion() -> IRevisarValoracionUseCase:
     return RevisarValoracionUseCase(valoraciones=ValoracionCommandRepositoryORM(), uow=UnidadDeTrabajoDjango())
+
+
+# ── Módulo 104: MCP ──
+logger = logging.getLogger(__name__)
+
+
+def hogares_de(usuario_id: int) -> list[dict]:
+    """Para listar_hogares del servidor MCP: los hogares de la persona, con su rol."""
+    return [
+        {"id": h.id, "nombre": h.nombre, "moneda": h.moneda, "rol": h.rol}
+        for h in MembresiasEnHogares().hogares_de(usuario_id)
+    ]
+
+
+@functools.lru_cache(maxsize=1)
+def pool_mcp() -> PoolMCP:
+    """Uno por proceso: su bucle de asyncio y un cliente abierto por servidor."""
+    return PoolMCP()
+
+
+def servidores_mcp() -> list[ServidorMCPRemoto]:
+    return [
+        ServidorMCPRemoto(
+            nombre=s["nombre"], url=s["url"], token=s["token"], aprobadas=s.get("aprobadas", {}), pool=pool_mcp()
+        )
+        for s in settings.ASISTENTE_MCP_SERVIDORES
+    ]
+
+
+def _remotas() -> list[Tool]:
+    """Las tools de los servidores configurados. Si uno no responde, el chat sigue sin las suyas (y queda en el log).
+
+    Con presupuesto: cada declaración viaja en CADA llamada al modelo (módulo 95) y en el prefijo que se cachea (99).
+    Las de fuera, juntas, no pasan de ASISTENTE_MCP_TOKENS_REMOTAS; las que no caben se quedan fuera, avisando. Aprobar
+    una tool (huellas_mcp) es decidir que vale lo que cuesta en todas las preguntas."""
+    remotas: list[Tool] = []
+    gastados = 0
+    for servidor in servidores_mcp():
+        try:
+            declaraciones = servidor.tools()
+        except ServicioExternoNoDisponibleException:
+            logger.warning("Servidor MCP %s no disponible: el chat, sin sus tools", servidor.nombre)
+            continue
+        for d in declaraciones:
+            coste = estimar_tokens_de_tool(d)
+            if gastados + coste > settings.ASISTENTE_MCP_TOKENS_REMOTAS:
+                logger.warning("MCP %s: %s no cabe en el presupuesto de tools remotas (~%s tokens): fuera",
+                               servidor.nombre, d.nombre, coste)  # fmt: skip
+                continue
+            gastados += coste
+            remotas.append(ToolRemota(servidor=servidor, declaracion=d))
+    return remotas
 
 
 # ── Módulo 100b: los documentos del hogar (RAG con permisos) ──

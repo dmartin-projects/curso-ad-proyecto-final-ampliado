@@ -1,0 +1,453 @@
+[
+  {
+    "name": "listar_hogares",
+    "description": "Los hogares de la persona: id, nombre, moneda y su rol. Llámala antes que las demás.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "resumen_mes",
+    "description": "Totales de un mes del hogar: gastos, ingresos, balance, número de movimientos y variación del gasto frente al mes anterior. Para '¿cuánto gastamos en septiembre?' o '¿cómo vamos este mes?'. El desglose por categoría está en gasto_por_categoria.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "hogar": {
+          "type": "integer",
+          "description": "El id del hogar (listar_hogares). Solo los tuyos."
+        },
+        "mes": {
+          "description": "AAAA-MM, por ejemplo 2026-09. Si no lo envías: el mes en curso del hogar.",
+          "type": "string"
+        }
+      },
+      "type": "object",
+      "required": [
+        "hogar"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "gasto_por_categoria",
+    "description": "Gasto de un mes del hogar por categoría principal (las subcategorías suman en su principal), de mayor a menor, con su porcentaje. Para '¿en qué gastamos más en agosto?' o '¿cuánto se fue en supermercado?'. Para comparar dos meses, usa comparar_meses.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "hogar": {
+          "type": "integer",
+          "description": "El id del hogar (listar_hogares). Solo los tuyos."
+        },
+        "mes": {
+          "description": "AAAA-MM, por ejemplo 2026-09. Si no lo envías: el mes en curso del hogar.",
+          "type": "string"
+        }
+      },
+      "type": "object",
+      "required": [
+        "hogar"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "comparar_meses",
+    "description": "Compara el gasto de dos meses por categoría principal: cuánto en cada uno y la diferencia, de la que más cambia a la que menos. 'con' es el mes de referencia (sin él, el anterior a 'mes').",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "hogar": {
+          "type": "integer",
+          "description": "El id del hogar (listar_hogares). Solo los tuyos."
+        },
+        "mes": {
+          "description": "AAAA-MM, por ejemplo 2026-09. Si no lo envías: el mes en curso del hogar.",
+          "type": "string"
+        },
+        "con": {
+          "description": "El mes de referencia, AAAA-MM. Si no lo envías: el anterior a 'mes'.",
+          "type": "string"
+        }
+      },
+      "type": "object",
+      "required": [
+        "hogar"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "buscar_movimientos",
+    "description": "Busca movimientos por texto, categoría, fechas o tipo. Devuelve el número y la suma de TODOS los que cumplen el filtro y los más recientes como ejemplo: para '¿cuánto en Mercadona este año?' usa la suma, sin paginar. Sin fechas: el mes en curso.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "hogar": {
+          "type": "integer",
+          "description": "El id del hogar (listar_hogares). Solo los tuyos."
+        },
+        "texto": {
+          "description": "En el concepto, el comercio o las notas.",
+          "maxLength": 60,
+          "type": "string"
+        },
+        "categoria": {
+          "description": "Una categoría, como la dice el usuario (incluye sus subcategorías).",
+          "maxLength": 60,
+          "type": "string"
+        },
+        "desde": {
+          "description": "AAAA-MM-DD.",
+          "type": "string"
+        },
+        "hasta": {
+          "description": "AAAA-MM-DD.",
+          "type": "string"
+        },
+        "tipo": {
+          "description": "Solo gastos o solo ingresos.",
+          "enum": [
+            "gasto",
+            "ingreso"
+          ],
+          "type": "string"
+        },
+        "limite": {
+          "default": 10,
+          "description": "Cuántos movimientos de ejemplo.",
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object",
+      "required": [
+        "hogar"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "tendencia",
+    "description": "Gastos e ingresos de cada uno de los últimos meses, en una sola llamada. Para '¿cómo hemos ido este año?' o '¿estamos gastando más?': no llames a resumen_mes mes a mes.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "hogar": {
+          "type": "integer",
+          "description": "El id del hogar (listar_hogares). Solo los tuyos."
+        },
+        "meses": {
+          "default": 6,
+          "description": "Cuántos meses, contando el actual (de 2 a 12).",
+          "maximum": 12,
+          "minimum": 2,
+          "type": "integer"
+        }
+      },
+      "type": "object",
+      "required": [
+        "hogar"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "top_comercios",
+    "description": "Los 5 comercios con más gasto de un mes, con cuántas veces se compró en cada uno.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "hogar": {
+          "type": "integer",
+          "description": "El id del hogar (listar_hogares). Solo los tuyos."
+        },
+        "mes": {
+          "description": "AAAA-MM, por ejemplo 2026-09. Si no lo envías: el mes en curso del hogar.",
+          "type": "string"
+        }
+      },
+      "type": "object",
+      "required": [
+        "hogar"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "estado_presupuestos",
+    "description": "Los presupuestos de un mes por categoría: límite, gastado, porcentaje y si está superado.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "hogar": {
+          "type": "integer",
+          "description": "El id del hogar (listar_hogares). Solo los tuyos."
+        },
+        "mes": {
+          "description": "AAAA-MM, por ejemplo 2026-09. Si no lo envías: el mes en curso del hogar.",
+          "type": "string"
+        }
+      },
+      "type": "object",
+      "required": [
+        "hogar"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "prevision_fin_de_mes",
+    "description": "Previsión del gasto del mes en curso: lo gastado hasta hoy, el total al ritmo actual y, del mes anterior, lo que llevabais el mismo día y su total (mes_anterior_total). Es una estimación: dilo así.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "hogar": {
+          "type": "integer",
+          "description": "El id del hogar (listar_hogares). Solo los tuyos."
+        }
+      },
+      "type": "object",
+      "required": [
+        "hogar"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "listar_categorias",
+    "description": "Las categorías del hogar, con su categoría principal. Para '¿qué categorías tenemos?' o para saber qué nombre usar si el que dice el usuario no está.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "hogar": {
+          "type": "integer",
+          "description": "El id del hogar (listar_hogares). Solo los tuyos."
+        }
+      },
+      "type": "object",
+      "required": [
+        "hogar"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "detalle_ticket",
+    "description": "Lo que se leyó de un ticket subido (comercio, fecha, total y líneas) y su estado.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "hogar": {
+          "type": "integer",
+          "description": "El id del hogar (listar_hogares). Solo los tuyos."
+        },
+        "ticket_id": {
+          "description": "El id del ticket.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "hogar",
+        "ticket_id"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "tipo_de_cambio",
+    "description": "Convierte un importe a otra moneda con el tipo de referencia del Banco Central Europeo. Para viajes o compras en otra moneda: si el usuario dice cuándo pagó, manda esa fecha.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "hogar": {
+          "type": "integer",
+          "description": "El id del hogar (listar_hogares). Solo los tuyos."
+        },
+        "importe": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "maximum": 1000000.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "El importe a convertir, en positivo."
+        },
+        "de": {
+          "description": "Moneda de origen, ISO 4217: GBP, USD…",
+          "maxLength": 3,
+          "minLength": 3,
+          "type": "string"
+        },
+        "a": {
+          "description": "Moneda de destino. Sin ella: la del hogar.",
+          "maxLength": 3,
+          "minLength": 3,
+          "type": "string"
+        },
+        "fecha": {
+          "description": "AAAA-MM-DD. El día del pago, si el usuario lo dice: el tipo cambia cada día. Sin ella: hoy.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hogar",
+        "importe",
+        "de"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "comparar_con_ipc",
+    "description": "Compara cuánto ha cambiado el gasto del hogar en una categoría frente al mismo mes del año anterior con la inflación oficial (IPC armonizado de España, Eurostat) de ese tipo de gasto. Sin mes: el último cerrado.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "hogar": {
+          "type": "integer",
+          "description": "El id del hogar (listar_hogares). Solo los tuyos."
+        },
+        "categoria": {
+          "description": "El nombre como lo dice el usuario ('luz', 'súper'): si no existe, el error dice cuáles hay.",
+          "maxLength": 60,
+          "type": "string"
+        },
+        "mes": {
+          "description": "AAAA-MM, un mes ya terminado. Si no lo envías: el último cerrado.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "hogar",
+        "categoria"
+      ],
+      "type": "object"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "dias_festivos",
+    "description": "Los festivos oficiales de un año en España: los nacionales y, con 'comunidad', los de esa comunidad. Para explicar gastos de puentes y vacaciones o planear los próximos.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "hogar": {
+          "type": "integer",
+          "description": "El id del hogar (listar_hogares). Solo los tuyos."
+        },
+        "anio": {
+          "description": "El año. Sin él: el año en curso del hogar.",
+          "type": "integer"
+        },
+        "comunidad": {
+          "description": "Código ISO 3166-2 de la comunidad: ES-MD (Madrid), ES-CT (Cataluña)… Sin ella: nacionales.",
+          "type": "string"
+        },
+        "desde_hoy": {
+          "default": false,
+          "description": "true: solo los que quedan desde hoy (\"¿qué festivos nos quedan?\").",
+          "type": "boolean"
+        }
+      },
+      "type": "object",
+      "required": [
+        "hogar"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "listar_cuentas",
+    "description": "Las cuentas del hogar (banco, efectivo, tarjeta…) con su saldo de hoy. Para '¿cuánto tenemos en la cuenta común?' o para saber en qué cuenta apuntar algo.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "hogar": {
+          "type": "integer",
+          "description": "El id del hogar (listar_hogares). Solo los tuyos."
+        }
+      },
+      "type": "object",
+      "required": [
+        "hogar"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "listar_miembros",
+    "description": "Quiénes forman parte del hogar y con qué rol (admin, miembro o lector).",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "hogar": {
+          "type": "integer",
+          "description": "El id del hogar (listar_hogares). Solo los tuyos."
+        }
+      },
+      "type": "object",
+      "required": [
+        "hogar"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "openWorldHint": false
+    }
+  }
+]

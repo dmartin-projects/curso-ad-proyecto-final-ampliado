@@ -12,10 +12,6 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     uv sync --locked --no-install-project --no-dev
 
-COPY . .
-RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-dev
-
 ############ Etapa 2: imagen final ############
 FROM python:3.13-slim AS runtime
 
@@ -27,13 +23,30 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 RUN groupadd --system app && useradd --system --gid app --home /app app
 WORKDIR /app
-COPY --from=builder --chown=app:app /app /app
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     XDG_CACHE_HOME=/tmp/.cache \
     DJANGO_SETTINGS_MODULE=config.settings.prod
+
+# Por capas, de lo que menos cambia a lo que más: las dependencias, el modelo y, al final, el código. Una versión
+# nueva solo construye y sube la capa del código (unos MB); las otras dos ya están en el registro y en la VM.
+COPY --from=builder --chown=app:app /app/.venv /app/.venv
+
+# Módulo 100: el modelo de embeddings, DENTRO de la imagen (≈ 240 MB): el contenedor no lo descarga al arrancar ni
+# depende de Hugging Face en producción. Sin modelo (ASISTENTE_EMBEDDINGS vacío), la búsqueda en la ayuda va por texto
+# /tmp en tmpfs durante el paso: Hugging Face y onnxruntime escriben como root en XDG_CACHE_HOME (/tmp/.cache), y si
+# eso quedara en la imagen, el usuario app no podría crear ahí la caché de fontconfig (WeasyPrint)
+# El nombre del modelo, aquí y no en settings, porque esta capa va antes que el código: es el mismo que el valor
+# por defecto de ASISTENTE_EMBEDDINGS en settings, y en la imagen manda esta variable.
+ENV ASISTENTE_EMBEDDINGS=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 \
+    ASISTENTE_EMBEDDINGS_CACHE=/app/.cache/embeddings
+RUN --mount=type=tmpfs,target=/tmp python -c "import os; from fastembed import TextEmbedding; \
+TextEmbedding(model_name=os.environ['ASISTENTE_EMBEDDINGS'], cache_dir=os.environ['ASISTENTE_EMBEDDINGS_CACHE'])" \
+    && chown -R app:app /app/.cache
+
+COPY --chown=app:app . /app
 
 # Estáticos en el build (los de DRF y drf-spectacular; los sirve WhiteNoise). Sin traducciones que compilar:
 # si añades locale/, añade aquí compilemessages (y gettext arriba).

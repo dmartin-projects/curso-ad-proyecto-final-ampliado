@@ -15,6 +15,7 @@ urlpatterns = [
     path("", include("importaciones.infrastructure.api.v1.urls")),
     path("", include("notificaciones.infrastructure.api.v1.urls")),
     path("", include("informes.infrastructure.api.v1.urls")),
+    path("", include("asistente.infrastructure.api.v1.urls")),  # Parte 7: el chat con el asistente (módulo 97)
     path("backoffice/", include("backoffice.infrastructure.api.v1.urls")),
     # lo que Angular no ha capturado (su ErrorHandler, módulo 51)
     path("errores-cliente/", ErroresDelCliente.as_view(), name="errores-cliente"),

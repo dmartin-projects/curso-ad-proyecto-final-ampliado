@@ -14,6 +14,7 @@ export type VisibilidadDeDocumento = S['VisibilidadDeDocumentoEnum'];
 export type ValorDeValoracion = S['ValorDeValoracionEnum']; // módulo 103: 'bien' (👍) | 'mal' (👎)
 export type Valoracion = S['Valoracion'];
 export type AnalisisPedido = S['AnalisisPedido'];
+export type EstadoDelAsistente = S['EstadoDelAsistente'];
 
 /** Un gráfico del chat: los datos y QUÉ los produce (la especificación, para fijarlo en el dashboard). */
 export interface GraficoDelChat extends GraficoDeDatos {

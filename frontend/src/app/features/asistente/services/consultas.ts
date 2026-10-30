@@ -6,4 +6,5 @@ export const clavesAsistente = {
   documentos: (hogarId: number) => ['hogar', hogarId, 'asistente', 'documentos'] as const, // módulo 100b
   cuota: (hogarId: number) => ['hogar', hogarId, 'asistente', 'cuota'] as const, // dentro de todo(): tras cada respuesta
   todo: (hogarId: number) => ['hogar', hogarId, 'asistente'] as const,
+  estado: (hogarId: number) => ['hogar', hogarId, 'asistente', 'estado'] as const, // módulo 107
 };

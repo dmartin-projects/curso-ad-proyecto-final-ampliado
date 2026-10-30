@@ -12,6 +12,7 @@ class AsistenteConfig(AppConfig):
             analizar_mes_task,  # noqa: F401 (módulo 105)
             compactar_conversacion_task,  # noqa: F401 (módulo 99)
             indexar_documento_task,  # noqa: F401 (módulo 100b)
+            purgar_conversaciones_task,  # noqa: F401 (módulo 107)
         )
 
         metricas_asistente.registrar()  # sin OpenTelemetry activo, el SDK nunca llama a la función

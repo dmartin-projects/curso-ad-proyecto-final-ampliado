@@ -6,7 +6,7 @@ from asistente.domain.exceptions.asistente_no_disponible_exception import Asiste
 
 class EstadoDelAsistenteSerializer(serializers.Serializer):
     activo = serializers.BooleanField()
-    motivo = serializers.ChoiceField(choices=["", "apagado", "sin_modelos"])
+    motivo = serializers.ChoiceField(choices=["", "apagado", "sin_configurar", "sin_modelos"])
     mensaje = serializers.SerializerMethodField(help_text="Para enseñarlo tal cual si no está activo")
 
     def get_mensaje(self, estado) -> str:

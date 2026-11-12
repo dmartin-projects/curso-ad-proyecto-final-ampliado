@@ -294,6 +294,14 @@ def _clave(modelo: str) -> str:
     return settings.ANTHROPIC_API_KEY if _proveedor(modelo) == "anthropic" else settings.ASISTENTE_API_KEY
 
 
+def _falta(modelo: str) -> str:
+    """Módulo 107: el ajuste que le falta a ese modelo para poder llamarlo, o "" si tiene su clave (para el estado: el
+    503 de "falta configuración" antes de empezar, y el detalle en el log)."""
+    if _clave(modelo):
+        return ""
+    return "ANTHROPIC_API_KEY" if _proveedor(modelo) == "anthropic" else "ASISTENTE_API_KEY"
+
+
 def _circuito(modelo: str) -> CircuitBreaker:
     """Tres fallos transitorios seguidos (tras los reintentos del adapter) y ese modelo descansa 2 minutos. El estado
     vive en Redis: lo comparten todos los procesos, como el de la IA de los tickets."""
@@ -778,7 +786,7 @@ def analizar_mes() -> IAnalizarMesUseCase:
 
 # ── Módulo 107: producción ──
 def estado_del_asistente() -> IEstadoDelAsistente:
-    return EstadoDesdeAjustesYCircuitos(circuito=_circuito)
+    return EstadoDesdeAjustesYCircuitos(circuito=_circuito, falta=_falta)
 
 
 def obtener_estado() -> IObtenerEstadoUseCase:

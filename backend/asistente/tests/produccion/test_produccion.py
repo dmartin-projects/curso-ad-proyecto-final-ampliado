@@ -55,6 +55,23 @@ def test_sin_ningun_modelo_disponible_tambien(casa, cliente, settings):
     assert cliente(ana).get(url(hogar, "estado")).json()["motivo"] == "sin_modelos"
 
 
+def test_sin_clave_503_con_un_mensaje_corto_y_el_detalle_solo_en_el_log(casa, cliente, settings, caplog):
+    """Sin el estado, la pregunta empezaría (el 200 ya enviado) y reventaría al crear el cliente del modelo."""
+    ana, hogar = casa
+    settings.ASISTENTE_API_KEY = ""
+    settings.ASISTENTE_MODELO, settings.ASISTENTE_MODELOS_RESERVA = "openai/gpt-oss-120b", ["openai/gpt-oss-20b"]
+    estado = cliente(ana).get(url(hogar, "estado")).json()
+    assert (estado["activo"], estado["motivo"]) == (False, "sin_configurar")
+    assert "falta configuración" in estado["mensaje"]
+    conversacion = cliente(ana).post(url(hogar), {}, format="json").json()["conversacion"]["id"]
+    r = cliente(ana).post(url(hogar, "conversaciones", conversacion, "preguntar"), {"texto": "¿Cuánto?"}, format="json")
+    assert (r.status_code, r.json()["type"].rsplit("/", 1)[-1]) == (503, "asistente_no_disponible")
+    # Quien usa la app no ve qué falta; quien la opera, sí (en el log)
+    assert "ASISTENTE_API_KEY" not in estado["mensaje"] + r.content.decode()
+    assert "falta ASISTENTE_API_KEY para openai/gpt-oss-120b" in caplog.text
+    assert caplog.text.count("Asistente sin configurar") == 1  # dos consultas del estado, un solo aviso (cada 5 min)
+
+
 def conversacion_de(usuario, hogar, hace_dias: int, almacen: AlmacenDeArchivosFake) -> int:
     repo = ConversacionCommandRepositoryORM()
     c = Conversacion(usuario.pk, hogar.pk)

@@ -146,8 +146,8 @@ groups:
         condition: C
         for: 5m
         annotations:
-          summary: "El asistente no contesta desde hace 5 minutos (motivo en el panel: apagado o sin_modelos)"
-          description: "apagado: alguien lo ha apagado (ASISTENTE_ACTIVO o manage.py interruptor_asistente). sin_modelos: todos los circuitos abiertos; mira el panel 'Llamadas al modelo que fallan'"
+          summary: "El asistente no contesta desde hace 5 minutos (motivo en el panel: apagado, sin_configurar o sin_modelos)"
+          description: "apagado: alguien lo ha apagado (ASISTENTE_ACTIVO o manage.py interruptor_asistente). sin_configurar: a un modelo le falta su clave (el log del backend dice cuál). sin_modelos: todos los circuitos abiertos; mira el panel 'Llamadas al modelo que fallan'"
         labels: { severidad: critica }
         noDataState: OK
         execErrState: Error

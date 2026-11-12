@@ -2602,10 +2602,11 @@ export interface components {
         /**
          * @description * `` -
          *     * `apagado` - apagado
+         *     * `sin_configurar` - sin_configurar
          *     * `sin_modelos` - sin_modelos
          * @enum {string}
          */
-        MotivoEnum: "apagado" | "sin_modelos";
+        MotivoEnum: "apagado" | "sin_configurar" | "sin_modelos";
         /** @description Limita los campos relacionados al hogar de la URL: no se puede apuntar a datos de otro hogar (módulo 33). */
         Movimiento: {
             readonly id: number;

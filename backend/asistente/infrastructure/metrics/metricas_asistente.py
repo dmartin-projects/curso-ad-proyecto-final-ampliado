@@ -43,7 +43,7 @@ def _valoraciones(_opciones):
 
 
 def _disponible(_opciones):
-    """Ejercicio 3 del 107: 1 si se puede preguntar; 0 si no, con el motivo (apagado o sin_modelos). Solo Redis y los
+    """Ejercicio 3 del 107: 1 si se puede preguntar; 0 si no, con el motivo (apagado, sin_configurar o sin_modelos). Solo Redis y los
     ajustes: barato de leer cada vez que se exporta."""
     try:
         estado = container.estado_del_asistente().estado()

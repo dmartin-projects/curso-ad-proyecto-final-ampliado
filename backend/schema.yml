@@ -6129,9 +6129,11 @@ components:
     MotivoEnum:
       enum:
       - apagado
+      - sin_configurar
       - sin_modelos
       type: string
-      description: "* `` - \n* `apagado` - apagado\n* `sin_modelos` - sin_modelos"
+      description: "* `` - \n* `apagado` - apagado\n* `sin_configurar` - sin_configurar\n*
+        `sin_modelos` - sin_modelos"
     Movimiento:
       type: object
       description: 'Limita los campos relacionados al hogar de la URL: no se puede

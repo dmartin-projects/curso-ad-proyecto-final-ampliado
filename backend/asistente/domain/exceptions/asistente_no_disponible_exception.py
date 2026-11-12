@@ -1,9 +1,11 @@
 # asistente/domain/exceptions/asistente_no_disponible_exception.py (módulo 107)
-from asistente.domain.vo.estado_del_asistente import APAGADO
+from asistente.domain.vo.estado_del_asistente import APAGADO, SIN_CONFIGURAR
 from core.domain.exceptions.dominio_exception import DominioException
 
 MENSAJES = {
     APAGADO: "El asistente está desactivado por mantenimiento. El resto de la app funciona con normalidad.",
+    # A quien usa la app no le sirve saber qué variable falta (ni debe verlo): eso va al log, para quien la opera
+    SIN_CONFIGURAR: "El asistente no está disponible: falta configuración. El resto de la app funciona con normalidad.",
 }
 
 

@@ -94,7 +94,8 @@ def test_cada_consulta_deja_una_linea_y_una_medida(nuestro, telemetria, caplog):
     with pytest.raises(ConsultaSQLException):
         ConsultasSQLPostgres().ejecutar(nuestro.pk, "select pg_sleep(1)")
 
-    ok, rechazada = (rec.asistente_sql for rec in caplog.records)
+    # Solo las de las consultas: caplog recoge TODO el log (también, por ejemplo, avisos del estado del asistente)
+    ok, rechazada = (rec.asistente_sql for rec in caplog.records if hasattr(rec, "asistente_sql"))
     assert ok["resultado"] == "ok" and ok["hogar_id"] == nuestro.pk and ok["filas"] == 1 and ok["coste"] > 0
     assert rechazada["resultado"] == "rechazada" and "pg_sleep" in rechazada["error"]
     assert "select" not in str(ok).lower()  # el SQL no va al log: su huella (puede llevar lo que el usuario escribió)

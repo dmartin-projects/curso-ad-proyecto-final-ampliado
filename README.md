@@ -32,7 +32,7 @@ Es Gastos (módulos 70-83) con las ampliaciones de las Partes 6 y 7 encima. **Ca
 | **106 · (Opcional) Claude** | Otro proveedor detrás del mismo *port*: `AnthropicLLM` con el SDK oficial `anthropic` (la Messages API): `system` fuera de los mensajes, bloques `tool_use` / `tool_result` (los resultados de una vuelta en un mensaje del usuario), `stop_reason`, *structured outputs* con `output_config.format` (junto a las *tools*, en la misma llamada), `output_config.effort`, el **razonamiento firmado** que se devuelve tal cual en un turno con *tools* (`Mensaje.opaco`) y **prompt caching** explícito (`cache_control` en el *system prompt* y automático al final), con su uso (`cache_read_input_tokens`, `cache_creation_input_tokens`) y sus precios. El *container* elige el *adapter* por el nombre del modelo (`claude-…`), así que Claude y Groq se mezclan en la misma cadena de reserva; `x-api-key` fuera de los *cassettes*. Tests con el SDK de verdad y un transporte que contesta como la API documentada; el golden set del 103 con Haiku 5.5 y Sonnet 5.5, preparado para grabarse con clave | `backend/asistente/infrastructure/llm/anthropic_llm.py`, `backend/asistente/tests/llm_claude/`, `backend/asistente/tests/evals/test_evals_con_claude.py` |
 | **107 · Producción y cierre** | Lo que hace falta para tenerlo encendido: el **interruptor** (`ASISTENTE_ACTIVO`) y la **degradación** cuando ningún modelo responde (los *circuit breakers* del 94): el chat y el análisis contestan 503 antes de gastar nada (con el interruptor, también el servidor MCP), `GET …/asistente/estado/` lo dice y la interfaz deja de ofrecer escribir; el resto de la app, igual. La **retención** (RGPD): las conversaciones que nadie toca en `ASISTENTE_RETENCION_DIAS` se borran cada noche con sus archivos (Celery Beat). Una **cola propia** para el asistente (`worker-asistente` en `compose.prod.yaml`). Y en el documento: el despliegue en la VM del 86 con el modelo de *embeddings* dentro de la imagen, límites y costes con números, observabilidad, privacidad, la lista de comprobación para salir a producción y la batería final de preguntas de entrevista | `backend/asistente/infrastructure/estado/`, `backend/asistente/application/purgar_conversaciones_use_case/`, `compose.prod.yaml` |
 
-Estado comprobado al terminar el módulo 107: 1.727 tests de *backend* (3 se saltan: 1 sin Kafka, con Kafka los 24 de eventos pasan, y 2 sin clave de Anthropic), 75 del servicio de estadísticas (sin cambios desde el 89), 80 de *frontend* (Vitest) y 34 de punta a punta (Playwright), todos en verde; `uv run lint-imports` sin violaciones (30 contratos).
+Estado comprobado al terminar el módulo 107: 1.824 tests de *backend* (4 se saltan: 1 sin Kafka, con Kafka los 24 de eventos pasan, el de Groq del 100b sin su *cassette* y 2 sin clave de Anthropic), 75 del servicio de estadísticas (sin cambios desde el 89), 94 de *frontend* (Vitest) y 34 de punta a punta (Playwright), todos en verde; `uv run lint-imports` sin violaciones (30 contratos).
 
 ## Estructura
 
@@ -46,6 +46,7 @@ compose.yaml        infraestructura de desarrollo: PostgreSQL, Redis, RabbitMQ, 
 compose.prod.yaml   un entorno de la VM: producción o staging (módulos 83 y 86); compose.edge.yaml: Caddy (86)
 docs/               runbook.md (operar producción, módulos 83 y 86), arquitectura.md (estructura hexagonal y convenciones, módulos 87-92)
 .github/workflows/  ci.yml (tests, E2E, lint-imports); preview, staging y producción (módulo 86)
+.devcontainer/      el entorno de desarrollo: Python, uv, Node, Pango, Tesseract y Playwright en un contenedor (módulo 00)
 ```
 
 ## Plan por fases (módulo 70)
@@ -65,23 +66,47 @@ docs/               runbook.md (operar producción, módulos 83 y 86), arquitect
 | 11. Calidad | 82 | Tests de todo el *stack* |
 | 12. Producción | 83 | Despliegue gratuito con CI/CD (`docs/runbook.md` para operarlo) |
 
-## Arrancar en local
+## El entorno de desarrollo (Dev Containers)
 
-Requisitos (módulo 00): Docker Desktop, `uv`, Node 24, y para el OCR y los PDF `brew install tesseract tesseract-lang pango`.
+Todo se ejecuta **dentro de un contenedor**, con la misma base y los mismos paquetes de sistema que la imagen de
+producción (`backend/Dockerfile`): Python 3.13, `uv`, Node 24, Pango (WeasyPrint), Tesseract en español (OCR) y el
+navegador de Playwright. En tu Mac solo hacen falta **Docker Desktop** y **VS Code** con la extensión *Dev
+Containers*. Nada de `brew install`: lo que funciona aquí funciona en el servidor.
+
+1. Abre la carpeta del repo en VS Code y elige **Dev Containers: Reopen in Container**. La primera vez construye la
+   imagen (`.devcontainer/Dockerfile`, unos minutos) e instala las dependencias (`uv sync` y `npm ci`).
+2. Las terminales de VS Code ya son **dentro** del contenedor: los comandos de abajo y los de los módulos se escriben
+   igual. PostgreSQL, Redis, RabbitMQ, S3, Mailpit y el OIDC falso arrancan con él (`compose.yaml` +
+   `.devcontainer/compose.yaml`). `compose.yaml` no cambia: sus servicios publican sus puertos en tu Mac, como
+   siempre, y dentro del contenedor `localhost:5432`, `:6379`… llegan a ellos (los reenvía `socat`). Los
+   `docker compose …` (los de abajo y los de los módulos) se lanzan desde una terminal del Mac, en la raíz del repo.
+3. Claude Code: la extensión se instala dentro; la primera vez, inicia sesión desde su panel.
+
+Sin VS Code, lo mismo desde una terminal del Mac:
 
 ```bash
-# 1. Infraestructura
-docker compose up -d
-# bucket "gastos" en el S3 local (o créalo en la consola: http://localhost:9001/rustfs/console/, rustfs / rustfs12345)
+docker compose -f compose.yaml -f .devcontainer/compose.yaml up -d --build
+docker compose -f compose.yaml -f .devcontainer/compose.yaml exec dev bash   # y dentro, lo de abajo
+```
+
+El `.venv`, `node_modules` y los `.pyc` del contenedor van en volúmenes, no en tu carpeta: no se mezclan con los de
+macOS si algún día ejecutas algo fuera.
+
+## Arrancar en local
+
+Dentro del contenedor (desde la raíz del repo):
+
+```bash
+# 1. El bucket "gastos" en el S3 local (o créalo en la consola: http://localhost:9001/rustfs/console/, rustfs / rustfs12345)
 (cd backend && uv run python -c "import boto3; boto3.client('s3', endpoint_url='http://localhost:9000', aws_access_key_id='rustfs', aws_secret_access_key='rustfs12345', region_name='us-east-1').create_bucket(Bucket='gastos')")
 
 # 2. Backend
 cd backend
 cp .env.example .env              # pon tu IA_API_KEY de Gemini si quieres leer tickets con IA
-uv sync
+uv run python manage.py generar_clave_jwt >> .env   # la clave que firma los JWT (módulo 85); la pública, para estadisticas/.env, sale en pantalla
 uv run python manage.py migrate
 uv run python manage.py seed      # demo@example.com / demo12345-demo, con datos de ejemplo
-uv run python manage.py runserver # API en http://localhost:8000/api/docs/
+uv run python manage.py runserver 0.0.0.0:8000   # API en http://localhost:8000/api/docs/ (0.0.0.0: que se vea desde el Mac)
 
 # 3. Procesos en segundo plano (cada uno en su terminal, desde backend/)
 uv run celery -A config worker -l info -Q default,ocr,asistente
@@ -90,8 +115,7 @@ uv run python manage.py db_worker --queue-name "*"
 
 # 4. Frontend
 cd ../frontend
-npm ci
-npx ng serve                      # http://localhost:4200 (el proxy envía /api y /ws a Django)
+npx ng serve --host 0.0.0.0       # http://localhost:4200 (el proxy envía /api y /ws a Django)
 ```
 
 Personal de soporte (el *backoffice* está dentro de la app, no hay Django admin): regístrate o usa el usuario demo y ejecuta `uv run python manage.py personal demo@example.com`.
@@ -99,12 +123,12 @@ Personal de soporte (el *backoffice* está dentro de la app, no hay Django admin
 ## Tests
 
 ```bash
-cd backend && uv run pytest -n 4 --cov                 # 965 tests (+1 que se salta sin Kafka)
-cd frontend && npx ng test --watch=false                # 38 tests
+cd backend && uv run pytest -n 2 --cov                 # 1.824 tests (4 se saltan: Kafka y los de Groq y Claude sin cassette)
+cd frontend && npx ng test --watch=false                # 94 tests
 # punta a punta (módulo 82): una vez, crea la BD de E2E
-docker compose exec db createdb -U gastos gastos_e2e
+PGPASSWORD=gastos createdb -h localhost -U gastos gastos_e2e   # el cliente de PostgreSQL ya está en el contenedor
 cd backend && DJANGO_SETTINGS_MODULE=config.settings.e2e uv run python manage.py migrate
-cd ../frontend && npx playwright install chromium && npx playwright test   # arranca también el proveedor OIDC falso (91)
+cd ../frontend && npx playwright test   # el navegador ya está en el contenedor; arranca también el proveedor OIDC falso (91)
 ```
 
 ## Arrancar las ampliaciones en local
@@ -112,9 +136,9 @@ cd ../frontend && npx playwright install chromium && npx playwright test   # arr
 **84 · OpenTelemetry y Grafana.** Apagado por defecto. Para verlo en local:
 
 ```bash
-docker compose -f compose.yaml -f compose.observabilidad.yaml up -d   # Grafana en http://localhost:3000
-# en backend/.env: OTEL_ENABLED=true, OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318, OTEL_METRIC_EXPORT_INTERVAL=5000
-OTEL_SERVICE_NAME=gastos-web uv run python manage.py runserver
+docker compose -f compose.yaml -f compose.observabilidad.yaml up -d   # en la terminal del Mac; Grafana en http://localhost:3000
+# dentro del contenedor, en backend/.env: OTEL_ENABLED=true, OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318, OTEL_METRIC_EXPORT_INTERVAL=5000
+OTEL_SERVICE_NAME=gastos-web uv run python manage.py runserver 0.0.0.0:8000
 OTEL_SERVICE_NAME=gastos-worker uv run celery -A config worker -l info -Q ocr,default,asistente
 ```
 
@@ -123,14 +147,15 @@ En producción, el servicio `collector` de `compose.prod.yaml` envía a Grafana 
 **85 · Kafka y el servicio de estadísticas.**
 
 ```bash
-docker compose -f compose.yaml -f compose.eventos.yaml up -d   # Kafka en localhost:9092; panel en http://localhost:8090
+docker compose -f compose.yaml -f compose.eventos.yaml up -d   # en la terminal del Mac; Kafka en localhost:9092, panel en http://localhost:8090
+# y dentro del contenedor:
 cd backend
 uv run python manage.py crear_topics
 uv run python manage.py publicar_estado     # una vez: un event por cada movimiento que ya existía
 uv run python manage.py publicar_eventos    # el relay del outbox (déjalo en su terminal)
 cd ../estadisticas
 uv run python -m estadisticas.consumidor    # en otra terminal
-uv run uvicorn estadisticas.api:app --port 8100 --reload
+uv run uvicorn estadisticas.api:app --host 0.0.0.0 --port 8100 --reload
 ```
 
 **86 · Despliegue profesional.** El *frontend* en Vercel (una preview por *pull request*), la API en la VM de Oracle con dos entornos (staging y producción) detrás de un único Caddy, la infraestructura en Terraform y los secretos cifrados con SOPS:

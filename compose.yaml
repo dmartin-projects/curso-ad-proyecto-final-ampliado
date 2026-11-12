@@ -1,4 +1,5 @@
-# compose.yaml — infraestructura de DESARROLLO (módulos 64 y 71): Django y Angular corren en tu Mac
+# compose.yaml — infraestructura de DESARROLLO (módulos 64 y 71). Django, Celery y Angular corren en el contenedor de
+# desarrollo (.devcontainer/, módulo 00), que se suma a este archivo y comparte la red con estos servicios
 name: gastos-dev # nombre del proyecto propio: no comparte contenedores ni volúmenes con compose.prod.yaml
 services:
   db:

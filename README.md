@@ -120,6 +120,20 @@ npx ng serve --host 0.0.0.0       # http://localhost:4200 (el proxy envía /api 
 
 Personal de soporte (el *backoffice* está dentro de la app, no hay Django admin): regístrate o usa el usuario demo y ejecuta `uv run python manage.py personal demo@example.com`.
 
+## Depurar
+
+Desde el contenedor, con el depurador de VS Code (**Run and Debug**, ⇧⌘D). Las configuraciones están en
+`.vscode/launch.json`:
+
+- **Django (runserver)**: el servidor con el depurador; se para en tus puntos de parada al usar la app. Para antes el
+  `runserver` de la terminal: los dos quieren el puerto 8000. Va sin recarga automática: tras editar, ⇧⌘F5.
+- **Django (shell)**: el `shell` de Django en la terminal de VS Code; lo que ejecutes ahí se para en tus puntos de parada.
+- **Django (comando)**: cualquier comando de `manage.py` (`seed`, `migrate`…), que te pregunta al lanzarlo.
+- **Celery (worker)**: el *worker*, con las tareas en el mismo proceso (`--pool solo`).
+
+Los tests, en el panel **Testing** (el matraz): cada uno con su «Debug Test» (`.vscode/settings.json`). Angular corre en tu
+navegador: se depura en sus DevTools (⌥⌘I → **Sources**, ⌘P para buscar el `.ts`).
+
 ## Tests
 
 ```bash

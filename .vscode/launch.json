@@ -1,0 +1,65 @@
+// Depurar dentro del contenedor de desarrollo (Run and Debug, ⇧⌘D). Para el runserver de la terminal antes de lanzar
+// el de aquí: los dos quieren el puerto 8000 ("Address already in use").
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // --noreload: el recargador lanza Django en otro proceso, que el depurador no sigue. Tras editar, ⇧⌘F5
+      "name": "Django (runserver)",
+      "type": "debugpy",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/backend",
+      "python": "${workspaceFolder}/backend/.venv/bin/python",
+      "program": "manage.py",
+      "args": ["runserver", "0.0.0.0:8000", "--noreload"],
+      "django": true,
+      "justMyCode": true
+    },
+    {
+      // El shell de Django en la terminal de VS Code: escribes código (un caso de uso, una consulta) y se para en tus
+      // puntos de parada
+      "name": "Django (shell)",
+      "type": "debugpy",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/backend",
+      "python": "${workspaceFolder}/backend/.venv/bin/python",
+      "program": "manage.py",
+      "args": ["shell"],
+      "console": "integratedTerminal",
+      "django": true,
+      "justMyCode": true
+    },
+    {
+      // Cualquier comando de manage.py (seed, migrate, reindexar_documentos…): te lo pregunta al lanzarlo
+      "name": "Django (comando)",
+      "type": "debugpy",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/backend",
+      "python": "${workspaceFolder}/backend/.venv/bin/python",
+      "program": "manage.py",
+      "args": "${input:comando}",
+      "console": "integratedTerminal",
+      "django": true,
+      "justMyCode": true
+    },
+    {
+      // --pool solo: las tareas corren en este proceso, el que depuras
+      "name": "Celery (worker)",
+      "type": "debugpy",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/backend",
+      "python": "${workspaceFolder}/backend/.venv/bin/python",
+      "module": "celery",
+      "args": ["-A", "config", "worker", "-l", "info", "-Q", "default,ocr,asistente", "--pool", "solo"],
+      "justMyCode": true
+    }
+  ],
+  "inputs": [
+    {
+      "id": "comando",
+      "type": "promptString",
+      "description": "Comando de manage.py, con sus argumentos",
+      "default": "seed"
+    }
+  ]
+}

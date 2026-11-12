@@ -1,0 +1,7 @@
+// Los tests del backend en el panel Testing (el matraz): cada uno con su "Run Test" y su "Debug Test"
+{
+  "python.testing.pytestEnabled": true,
+  "python.testing.unittestEnabled": false,
+  "python.testing.cwd": "${workspaceFolder}/backend",
+  "python.testing.pytestArgs": ["."]
+}

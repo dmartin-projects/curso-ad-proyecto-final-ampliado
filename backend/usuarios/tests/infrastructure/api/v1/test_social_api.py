@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 import pytest
+from django.core import mail
 from django.test import Client
 from rest_framework.test import APIClient
 
@@ -375,3 +376,19 @@ def test_el_login_con_contrasena_del_authorization_server_pasa_por_iniciar_sesio
     ana = UsuarioFactory(email="ana@example.com")
     r = Client().post("/api/oauth/login/", {"username": "ana@example.com", "password": "clave-segura-123"})
     assert r.status_code == 302 and llamadas == [(ana.pk, Canal.AUTORIZACION)]
+
+
+def test_una_cuenta_social_desactivada_no_se_reactiva_por_la_recuperacion(
+    proveedores, django_capture_on_commit_callbacks
+):
+    """Sin contraseña e inactiva parecía un registro sin completar: "Recuperar contraseña" le mandaba el enlace de
+    completarlo y completarlo ponía contraseña e is_active = True. Una cuenta desactivada por soporte no recibe nada."""
+    login_google(Client(), proveedores.google)
+    usuario = Usuario.objects.get()
+    Usuario.objects.update(is_active=False)  # desactivada por soporte
+    with django_capture_on_commit_callbacks(execute=True):
+        APIClient().post("/api/v1/auth/recuperar-password/", {"email": usuario.email})
+        APIClient().post("/api/v1/auth/registro/", {"email": usuario.email})
+    assert mail.outbox == []
+    usuario.refresh_from_db()
+    assert not usuario.is_active and not usuario.has_usable_password()

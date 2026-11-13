@@ -16,7 +16,11 @@ class CuentaCommandRepositoryORM(ICuentaCommandRepository):
 
     def estado(self, usuario_id):
         usuario = self.Usuario.objects.get(pk=usuario_id)
-        return EstadoCuenta.de(activa=usuario.is_active, con_contrasena=usuario.has_usable_password())
+        return EstadoCuenta.de(
+            activa=usuario.is_active,
+            con_contrasena=usuario.has_usable_password(),
+            con_otro_acceso=usuario.identidades.exists() or usuario.passkeys.exists(),
+        )
 
     def crear_pendiente(self, *, email, nombre, apellidos):
         try:

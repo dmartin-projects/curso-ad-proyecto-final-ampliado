@@ -14,7 +14,9 @@ class CuentaCommandRepositoryFake(ICuentaCommandRepository):
 
     def estado(self, usuario_id):
         u = self.usuarios[usuario_id]
-        return EstadoCuenta.de(activa=u["activo"], con_contrasena=u["password"] is not None)
+        return EstadoCuenta.de(
+            activa=u["activo"], con_contrasena=u["password"] is not None, con_otro_acceso=u.get("otro_acceso", False)
+        )
 
     def crear_pendiente(self, *, email, nombre, apellidos):
         if self.por_email(email) is not None:
@@ -36,7 +38,8 @@ class CuentaCommandRepositoryFake(ICuentaCommandRepository):
         if self.por_email(email) is not None:
             raise EmailYaRegistradoException()
         pk = len(self.usuarios) + 1
-        self.usuarios[pk] = {"email": email, "nombre": nombre, "password": None, "activo": True}
+        # crear_verificada: la cuenta nace de un proveedor social (módulo 91), sin contraseña
+        self.usuarios[pk] = {"email": email, "nombre": nombre, "password": None, "activo": True, "otro_acceso": True}
         return pk
 
     def activa(self, usuario_id):

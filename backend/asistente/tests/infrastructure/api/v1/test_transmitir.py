@@ -8,6 +8,7 @@ import time
 import pytest
 
 from asistente.infrastructure.api.v1.streaming.transmitir import evento, transmitir
+from core.infrastructure.logging.request_id import request_id_var
 
 
 def test_un_evento_en_una_linea_de_datos():
@@ -66,3 +67,20 @@ async def test_si_la_persona_se_va_el_trabajo_se_entera():
     assert (await recoger(generador, n=1))[0].startswith("event: inicio")
     await generador.aclose()  # lo que hace Django cuando el navegador cierra la conexión
     assert await asyncio.to_thread(parado.wait, 2)
+
+
+@pytest.mark.asyncio
+async def test_el_error_y_los_logs_del_trabajo_llevan_el_request_id_de_la_peticion():
+    """Módulo 30: la respuesta se genera cuando el middleware ya ha restaurado el request_id."""
+    vistos = []
+
+    def trabajo(emisor):
+        vistos.append(request_id_var.get())  # lo que verían los logs del use case
+        raise KeyError("detalle interno")
+
+    token = request_id_var.set("peticion-1")
+    respuesta = transmitir(trabajo)  # en la view, con la petición en curso
+    request_id_var.reset(token)  # el middleware, al volver
+    (trozo,) = await recoger(respuesta)  # Django la envía después
+    assert vistos == ["peticion-1"]
+    assert json.loads(trozo.split("data: ")[1])["request_id"] == "peticion-1"

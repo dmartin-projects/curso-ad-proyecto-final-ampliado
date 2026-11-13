@@ -14,13 +14,13 @@ from asistente.infrastructure.telemetria.llm_medido import LLMMedido
 
 
 def test_sin_clave_no_arranca(settings):
-    settings.ASISTENTE_API_KEY = ""
-    with pytest.raises(ImproperlyConfigured, match="Falta ASISTENTE_API_KEY"):
+    settings.GROQ_API_KEY = ""
+    with pytest.raises(ImproperlyConfigured, match="Falta GROQ_API_KEY"):
         container.llm()
 
 
 def test_el_principal_con_su_reserva_o_solo_el_modelo_pedido(settings):
-    settings.ASISTENTE_API_KEY, settings.ASISTENTE_MODELO = "clave", "openai/gpt-oss-120b"
+    settings.GROQ_API_KEY, settings.ASISTENTE_MODELO = "clave", "openai/gpt-oss-120b"
     settings.ASISTENTE_MODELOS_RESERVA = ["openai/gpt-oss-20b"]
 
     llm = container.llm()
@@ -35,7 +35,7 @@ def test_el_principal_con_su_reserva_o_solo_el_modelo_pedido(settings):
 
 
 def test_el_cliente_http_es_uno_por_configuracion(settings):
-    settings.ASISTENTE_API_KEY = "clave"
+    settings.GROQ_API_KEY = "clave"
     assert container.llm("a").dentro._cliente is container.llm("b").dentro._cliente  # la conexión se reutiliza
 
 
@@ -47,7 +47,7 @@ def test_precio_de_un_modelo_y_coste_desconocido(settings):
 
 
 def test_el_agente_con_sus_tools_y_el_tiempo_de_los_ajustes(settings):
-    settings.ASISTENTE_API_KEY, settings.ASISTENTE_SEGUNDOS_POR_PREGUNTA = "clave", 45
+    settings.GROQ_API_KEY, settings.ASISTENTE_SEGUNDOS_POR_PREGUNTA = "clave", 45
     agente = container.agente()
     assert list(agente.tools) == [
         "resumen_mes",
@@ -71,7 +71,7 @@ def test_el_agente_con_sus_tools_y_el_tiempo_de_los_ajustes(settings):
 
 def test_el_chat_ademas_con_las_de_su_canal(settings):
     """Módulo 97: gráficos, archivos y propuestas solo en el chat (la terminal no los puede enseñar)."""
-    settings.ASISTENTE_API_KEY = "clave"
+    settings.GROQ_API_KEY = "clave"
     consulta, chat = list(container.agente().tools), list(container.agente(chat=True).tools)
     assert chat == [
         *consulta,
@@ -87,7 +87,7 @@ def test_el_chat_ademas_con_las_de_su_canal(settings):
 
 
 def test_el_modelo_auxiliar_con_el_principal_de_reserva(settings):
-    settings.ASISTENTE_API_KEY, settings.ASISTENTE_MODELO = "clave", "openai/gpt-oss-120b"
+    settings.GROQ_API_KEY, settings.ASISTENTE_MODELO = "clave", "openai/gpt-oss-120b"
     settings.ASISTENTE_MODELO_AUXILIAR = "openai/gpt-oss-20b"
     assert [m.modelo for m, _ in container.llm_auxiliar().modelos] == ["openai/gpt-oss-20b", "openai/gpt-oss-120b"]
 
@@ -98,7 +98,7 @@ def test_cada_plan_tiene_su_cuota_en_los_ajustes():  # módulo 98: un plan sin c
 
 
 def test_consultar_sql_solo_si_se_enciende_y_hay_rol(settings):  # módulo 101
-    settings.ASISTENTE_API_KEY = "clave"
+    settings.GROQ_API_KEY = "clave"
     settings.ASISTENTE_TEXT_TO_SQL, settings.ASISTENTE_SQL_PASSWORD = False, "x"
     assert "consultar_sql" not in container.agente(chat=True).tools
     settings.ASISTENTE_TEXT_TO_SQL = True
@@ -113,7 +113,7 @@ def test_claude_por_el_nombre_del_modelo_y_con_su_clave(settings):
     from asistente.infrastructure.llm.anthropic_llm import AnthropicLLM
 
     settings.ASISTENTE_MODELO, settings.ASISTENTE_MODELOS_RESERVA = "claude-sonnet-5-5", ["openai/gpt-oss-120b"]
-    settings.ASISTENTE_API_KEY, settings.ANTHROPIC_API_KEY = "clave-groq", ""
+    settings.GROQ_API_KEY, settings.ANTHROPIC_API_KEY = "clave-groq", ""
     with pytest.raises(ImproperlyConfigured, match="Falta ANTHROPIC_API_KEY: .* claude-sonnet-5-5"):
         container.llm()
     settings.ANTHROPIC_API_KEY = "clave-anthropic"

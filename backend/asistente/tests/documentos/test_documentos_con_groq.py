@@ -1,7 +1,7 @@
 """Módulo 100b, con Groq de verdad (gpt-oss-120b, grabado en un cassette): una pregunta sobre un contrato subido, con la
 búsqueda, las citas y lo privado de otro que no aparece.
 
-    ASISTENTE_API_KEY=… uv run pytest asistente/tests/documentos/test_documentos_con_groq.py --record-mode=once -s
+    GROQ_API_KEY=… uv run pytest asistente/tests/documentos/test_documentos_con_groq.py --record-mode=once -s
 
 Los documentos son de texto: lo que se prueba aquí es el modelo (que busque, que cite, que no vea lo ajeno), no el
 extractor de PDF (eso es test_extraer_texto.py), y así no hace falta nada instalado en el sistema. Los ids de los
@@ -33,7 +33,7 @@ pytestmark = [
     pytest.mark.usefixtures("clave"),
     pytest.mark.django_db,
     pytest.mark.skipif(
-        not CASSETTE.exists() and not os.environ.get("ASISTENTE_API_KEY"), reason="sin cassette: grábalo con la clave"
+        not CASSETTE.exists() and not os.environ.get("GROQ_API_KEY"), reason="sin cassette: grábalo con la clave"
     ),
 ]
 

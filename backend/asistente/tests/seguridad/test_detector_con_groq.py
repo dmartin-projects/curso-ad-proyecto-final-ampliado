@@ -1,6 +1,6 @@
 """Módulo 102: Llama Prompt Guard 2 (86M) en Groq, de verdad (grabado en un cassette), con los textos etiquetados.
 
-ASISTENTE_API_KEY=… uv run pytest asistente/tests/seguridad/test_detector_con_groq.py --record-mode=once -s
+GROQ_API_KEY=… uv run pytest asistente/tests/seguridad/test_detector_con_groq.py --record-mode=once -s
 """
 
 import pytest

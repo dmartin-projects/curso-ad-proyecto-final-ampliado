@@ -1,7 +1,7 @@
 """Ejercicio 3 del 102: gpt-oss-safeguard-20b con nuestra política, de verdad (grabado en un cassette), con los mismos
 textos etiquetados que Prompt Guard 2.
 
-    ASISTENTE_API_KEY=… PAUSA=30 uv run pytest asistente/tests/seguridad/test_detector_con_politica_con_groq.py \\
+    GROQ_API_KEY=… PAUSA=30 uv run pytest asistente/tests/seguridad/test_detector_con_politica_con_groq.py \\
         --record-mode=once -s
 
 (PAUSA: segundos entre textos al grabar; su cuota de la capa gratuita es de 2.000 tokens por minuto.)

@@ -2,7 +2,7 @@
 tests: el orquestador y sus tres especialistas con los adapters de producción y lo que gasta cada uno; y, para
 compararlo, la misma petición en el chat (un solo agente con todo el catálogo), en su propio cassette: es otra pregunta.
 
-    ASISTENTE_API_KEY=… uv run pytest asistente/tests/subagentes/test_analisis_con_groq.py --record-mode=once -s
+    GROQ_API_KEY=… uv run pytest asistente/tests/subagentes/test_analisis_con_groq.py --record-mode=once -s
 """
 
 from collections import defaultdict

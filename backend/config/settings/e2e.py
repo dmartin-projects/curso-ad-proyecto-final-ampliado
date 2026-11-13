@@ -36,7 +36,7 @@ IA_API_KEY = "e2e"
 
 # Módulo 97: el LLM del asistente, otra vista de este servidor (config/urls_e2e.py), con la forma de Chat Completions
 ASISTENTE_BASE_URL = "http://localhost:8000/e2e/llm/"
-ASISTENTE_API_KEY = "e2e"
+GROQ_API_KEY = "e2e"
 ASISTENTE_MODELOS_RESERVA = []
 
 # Los tests entran muchas veces por minuto: el límite real de "login" (5/min, módulo 35) los haría fallar

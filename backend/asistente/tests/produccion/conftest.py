@@ -9,4 +9,4 @@ from asistente.tests.infrastructure.api.v1.conftest import llm  # noqa: F401
 def con_clave(settings):
     """Ninguna llamada sale (no hay modelo real): estos tests van de los OTROS motivos (apagado, sin modelos). El de la
     clave que falta la vacía él mismo."""
-    settings.ASISTENTE_API_KEY = "clave"
+    settings.GROQ_API_KEY = "clave"

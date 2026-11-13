@@ -1,7 +1,7 @@
 """Módulo 97: el chat de punta a punta con Groq de verdad (grabado en cassettes) y la base de datos: el use case del
 chat con los adapters de producción, en streaming, con el título del modelo auxiliar.
 
-    ASISTENTE_API_KEY=… uv run pytest asistente/tests/infrastructure/test_chat_con_groq.py --record-mode=once -s
+    GROQ_API_KEY=… uv run pytest asistente/tests/infrastructure/test_chat_con_groq.py --record-mode=once -s
 
 Lo que se compara es el registro de eventos que vería el navegador, con los trozos de texto contados (no uno por uno:
 cuántos trozos llegan depende del servidor, no de nosotros) y sin milisegundos.

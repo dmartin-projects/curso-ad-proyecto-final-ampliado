@@ -474,7 +474,7 @@ TICKETS_TAMANO_MAXIMO = 10 * 1024 * 1024  # 10 MB
 # Cualquier API compatible con Chat Completions. Por defecto, Groq (capa gratuita; la clave: console.groq.com/keys).
 # En local, sin clave ni límites: ASISTENTE_BASE_URL=http://localhost:11434/v1 (Ollama) y un modelo con tools.
 ASISTENTE_BASE_URL = env("ASISTENTE_BASE_URL", default="https://api.groq.com/openai/v1")
-ASISTENTE_API_KEY = env("ASISTENTE_API_KEY", default="")
+GROQ_API_KEY = env("GROQ_API_KEY", default="")  # con otro proveedor compatible (ASISTENTE_BASE_URL), su clave
 # Módulo 106: la clave de Anthropic, para los modelos "claude-…" (en ASISTENTE_MODELO, la reserva o el auxiliar). Aparte:
 # se puede usar Claude de principal y Groq de reserva
 ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")

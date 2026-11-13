@@ -1,7 +1,7 @@
 """Módulo 100: la búsqueda en la ayuda, medida con el conjunto de evaluación y el modelo auxiliar de Groq de verdad
 (gpt-oss-20b, grabado en un cassette): la búsqueda por texto sola, con la pregunta reescrita y reordenada.
 
-    ASISTENTE_API_KEY=… PAUSA=12 uv run pytest asistente/tests/rag/test_evaluar_ayuda_con_groq.py --record-mode=once -s
+    GROQ_API_KEY=… PAUSA=12 uv run pytest asistente/tests/rag/test_evaluar_ayuda_con_groq.py --record-mode=once -s
 
 (PAUSA: segundos entre llamadas al grabar, por los 8.000 tokens por minuto de la capa gratuita.) Sin vectores: aquí
 no hay modelo de embeddings (ASISTENTE_EMBEDDINGS vacío en los tests); `manage.py evaluar_ayuda` mide también esa fila.

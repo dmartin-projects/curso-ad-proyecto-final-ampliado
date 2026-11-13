@@ -1,7 +1,7 @@
 """Módulo 93: los cassettes. Una llamada real a Groq se graba UNA vez (con la clave) y los tests la reproducen sin red.
 
     uv run pytest asistente                                          # sin red ni clave: reproduce los cassettes
-    ASISTENTE_API_KEY=… uv run pytest asistente -k groq --record-mode=once   # graba los que falten
+    GROQ_API_KEY=… uv run pytest asistente -k groq --record-mode=once   # graba los que falten
 
 pytest-recording (vcrpy) intercepta el cliente HTTP del SDK. La cabecera Authorization NUNCA se graba, y la petición
 tiene que coincidir byte a byte con la grabada (match_on con "body"): si cambia la traducción del adapter, el test
@@ -49,7 +49,7 @@ def _limpiar_respuesta(respuesta: dict) -> dict:
 @pytest.fixture
 def clave(settings):
     """La clave real solo al grabar; al reproducir, cualquiera (no viaja: el cassette contesta)."""
-    settings.ASISTENTE_API_KEY = os.environ.get("ASISTENTE_API_KEY") or "sin-clave-en-los-tests"
+    settings.GROQ_API_KEY = os.environ.get("GROQ_API_KEY") or "sin-clave-en-los-tests"
     settings.ASISTENTE_BASE_URL = "https://api.groq.com/openai/v1"
     settings.ASISTENTE_MODELO = "openai/gpt-oss-120b"
     settings.ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY") or "sin-clave-en-los-tests"  # módulo 106

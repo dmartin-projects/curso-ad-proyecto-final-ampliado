@@ -246,7 +246,7 @@ def llm(modelo: str | None = None) -> ILLM:
     """El principal con su reserva (módulo 94); con `modelo`, solo ese (probar_llm --modelo)."""
     for m in [modelo] if modelo else [settings.ASISTENTE_MODELO, *settings.ASISTENTE_MODELOS_RESERVA]:
         if not _clave(m):  # mejor esto al arrancar que un 401 en mitad de una conversación
-            ajuste = "ANTHROPIC_API_KEY" if _proveedor(m) == "anthropic" else "ASISTENTE_API_KEY"
+            ajuste = "ANTHROPIC_API_KEY" if _proveedor(m) == "anthropic" else "GROQ_API_KEY"
             raise ImproperlyConfigured(f"Falta {ajuste}: el asistente no puede hablar con {m}.")
     if modelo:
         return _medido(modelo)
@@ -277,7 +277,7 @@ def _medido(modelo: str) -> ILLM:
             base_url="https://api.anthropic.com",
             precio=precio,
         )
-    cliente = cliente_del_proceso(settings.ASISTENTE_BASE_URL, settings.ASISTENTE_API_KEY, settings.ASISTENTE_TIMEOUT)
+    cliente = cliente_del_proceso(settings.ASISTENTE_BASE_URL, settings.GROQ_API_KEY, settings.ASISTENTE_TIMEOUT)
     return LLMMedido(
         OpenAICompatibleLLM(cliente=cliente, modelo=modelo),
         proveedor=settings.ASISTENTE_PROVEEDOR,
@@ -291,7 +291,7 @@ def _proveedor(modelo: str) -> str:
 
 
 def _clave(modelo: str) -> str:
-    return settings.ANTHROPIC_API_KEY if _proveedor(modelo) == "anthropic" else settings.ASISTENTE_API_KEY
+    return settings.ANTHROPIC_API_KEY if _proveedor(modelo) == "anthropic" else settings.GROQ_API_KEY
 
 
 def _falta(modelo: str) -> str:
@@ -299,7 +299,7 @@ def _falta(modelo: str) -> str:
     503 de "falta configuración" antes de empezar, y el detalle en el log)."""
     if _clave(modelo):
         return ""
-    return "ANTHROPIC_API_KEY" if _proveedor(modelo) == "anthropic" else "ASISTENTE_API_KEY"
+    return "ANTHROPIC_API_KEY" if _proveedor(modelo) == "anthropic" else "GROQ_API_KEY"
 
 
 def _circuito(modelo: str) -> CircuitBreaker:
@@ -609,7 +609,7 @@ def vigilante() -> Vigilante | None:
     no se configura: el resto de las defensas no dependen de él."""
     if not settings.ASISTENTE_DETECTOR_INYECCION:
         return None
-    cliente = cliente_del_proceso(settings.ASISTENTE_BASE_URL, settings.ASISTENTE_API_KEY, settings.ASISTENTE_TIMEOUT)
+    cliente = cliente_del_proceso(settings.ASISTENTE_BASE_URL, settings.GROQ_API_KEY, settings.ASISTENTE_TIMEOUT)
     detector = DetectorPromptGuard(cliente=cliente, modelo=settings.ASISTENTE_DETECTOR_INYECCION)
     return Vigilante(detector, umbral=settings.ASISTENTE_UMBRAL_INYECCION, al_detectar=_contar_inyeccion)
 
@@ -621,7 +621,7 @@ def _contar_inyeccion(origen: str, puntuacion: float) -> None:
 
 def detector_con_politica() -> DetectorConPolitica:
     """Ejercicio 3 del 102: gpt-oss-safeguard-20b con nuestra política (manage.py probar_detector --con-politica)."""
-    cliente = cliente_del_proceso(settings.ASISTENTE_BASE_URL, settings.ASISTENTE_API_KEY, settings.ASISTENTE_TIMEOUT)
+    cliente = cliente_del_proceso(settings.ASISTENTE_BASE_URL, settings.GROQ_API_KEY, settings.ASISTENTE_TIMEOUT)
     return DetectorConPolitica(cliente=cliente)
 
 

@@ -39,7 +39,7 @@ jobs:
       DATABASE_URL: postgres://gastos:gastos@localhost:5432/gastos
       REDIS_URL: redis://localhost:6379/1
       DJANGO_SECRET_KEY: ci-no-es-secreto
-      ASISTENTE_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       PAUSA: "35" # segundos entre llamadas: los tokens por minuto de la capa gratuita
       EVALS_EN_VIVO: "1" # el texto de cada respuesta cambia de una ejecución a otra: solo la puerta
     steps:

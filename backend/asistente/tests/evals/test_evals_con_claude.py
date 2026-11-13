@@ -2,7 +2,7 @@
 juzgado por Qwen (otra familia), para compararlo con los de Groq (test_evals_con_groq.py, §8 del 103): aciertos por
 categoría, tokens (con los leídos de la caché) y coste.
 
-Con ANTHROPIC_API_KEY y ASISTENTE_API_KEY (la de Groq, para el juez) en el entorno, la primera vez se graba:
+Con ANTHROPIC_API_KEY y GROQ_API_KEY (la de Groq, para el juez) en el entorno, la primera vez se graba:
 
     uv run pytest asistente/tests/evals/test_evals_con_claude.py --record-mode=once -s
 

@@ -1,7 +1,7 @@
 """Módulo 103: el golden set con Groq de verdad (grabado en cassettes) sobre la casa de los tests, con el juez (Qwen,
 de otra familia que los modelos evaluados). Tres modelos, el mismo golden set: la comparación del §8.
 
-    ASISTENTE_API_KEY=… PAUSA=45 uv run pytest asistente/tests/evals/test_evals_con_groq.py --record-mode=once -s
+    GROQ_API_KEY=… PAUSA=45 uv run pytest asistente/tests/evals/test_evals_con_groq.py --record-mode=once -s
 
 El primero es la PUERTA del CI: con el modelo de producción, ningún caso de la línea base puede dejar de aprobar.
 Reproducido desde su cassette detecta las regresiones de nuestro código (un prompt, una tool, el bucle); grabado de

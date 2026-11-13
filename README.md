@@ -252,14 +252,14 @@ Ejercicios: el *backoffice* exige al personal una sesión de dos factores (`mana
 
 ```bash
 cd backend
-echo "ASISTENTE_API_KEY=gsk_…" >> .env
+echo "GROQ_API_KEY=gsk_…" >> .env
 uv run python manage.py probar_llm "Explica qué es un presupuesto doméstico en una frase"
 uv run python manage.py probar_llm "ayer pagué 23,40 en el Mercadona con la tarjeta" --estructurado
 uv run python manage.py probar_llm "¿Qué variación hay entre 1.240 € y 1.116 €?" --esfuerzo alto --ver-razonamiento
 # volver a grabar un cassette (con la clave en el entorno): uv run pytest asistente -k groq --record-mode=rewrite
 ```
 
-Otro proveedor compatible con Chat Completions: `ASISTENTE_BASE_URL`, `ASISTENTE_API_KEY` y `ASISTENTE_MODELO` (por ejemplo, Ollama en local: `http://localhost:11434/v1`, clave `ollama`).
+Otro proveedor compatible con Chat Completions: `ASISTENTE_BASE_URL` y `ASISTENTE_MODELO`, y su clave en `GROQ_API_KEY` (el nombre es el del proveedor por defecto; con Ollama en local, `http://localhost:11434/v1` y la clave `ollama`).
 
 Ejercicios: el *structured output* validado con un modelo de pydantic que además genera el JSON Schema que se pide (`--estructurado`: un importe de 0 €, una fecha del futuro o una cuenta que no existe se rechazan), la misma extracción con tres modelos (`--modelo openai/gpt-oss-20b`, `--modelo qwen/qwen3.8-27b`) y el coste mensual del asistente.
 

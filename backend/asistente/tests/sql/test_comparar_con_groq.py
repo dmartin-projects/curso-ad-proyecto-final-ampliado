@@ -1,7 +1,7 @@
 """Módulo 101: las tools del catálogo frente a text-to-SQL, con Groq de verdad (gpt-oss-120b, grabado) y PostgreSQL de
 verdad (el rol del asistente, con su Row Level Security), sobre la casa de los tests.
 
-    ASISTENTE_API_KEY=… uv run pytest asistente/tests/sql/test_comparar_con_groq.py --record-mode=once -s
+    GROQ_API_KEY=… uv run pytest asistente/tests/sql/test_comparar_con_groq.py --record-mode=once -s
 """
 
 import re

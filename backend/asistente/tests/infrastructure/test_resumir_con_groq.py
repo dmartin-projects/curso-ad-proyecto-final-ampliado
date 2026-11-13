@@ -1,6 +1,6 @@
 """Módulo 99: resumir una conversación de verdad con el modelo auxiliar de Groq (gpt-oss-20b, grabado en un cassette).
 
-    ASISTENTE_API_KEY=… uv run pytest asistente/tests/infrastructure/test_resumir_con_groq.py --record-mode=once -s
+    GROQ_API_KEY=… uv run pytest asistente/tests/infrastructure/test_resumir_con_groq.py --record-mode=once -s
 
 Lo que se compara es el resumen y lo que costó: el resumen de un modelo no se "acierta", se revisa. El test fija el que
 salió al grabar; lo que se comprueba a mano está en el módulo (§ las salidas reales).

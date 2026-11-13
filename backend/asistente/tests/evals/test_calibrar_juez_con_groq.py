@@ -1,7 +1,7 @@
 """Ejercicio 2 del 103: el juez (Qwen, el de las evals de gpt-oss) frente a los juicios humanos, de verdad (grabado en
 un cassette).
 
-    ASISTENTE_API_KEY=… PAUSA=10 uv run pytest asistente/tests/evals/test_calibrar_juez_con_groq.py --record-mode=once -s
+    GROQ_API_KEY=… PAUSA=10 uv run pytest asistente/tests/evals/test_calibrar_juez_con_groq.py --record-mode=once -s
 """
 
 from pathlib import Path

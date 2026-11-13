@@ -21,7 +21,7 @@ def con_cuenta(mundo: Mundo, email: str = "ana@example.com") -> int:
 
 
 def completar(pk: int) -> RegistroPorCompletarEvent:
-    return RegistroPorCompletarEvent(pk, f"https://app/completar-registro?uid={pk}&token=ok")
+    return RegistroPorCompletarEvent(pk)
 
 
 def test_registro_sin_contrasena_hasta_completarlo_con_el_enlace():

@@ -25,7 +25,7 @@ def con_cuenta(mundo: Mundo, email: str = "ana@example.com") -> int:
 
 
 def completar(pk: int) -> RegistroPorCompletarEvent:
-    return RegistroPorCompletarEvent(pk, f"https://app/completar-registro?uid={pk}&token=ok")
+    return RegistroPorCompletarEvent(pk)
 
 
 def test_recuperar_no_revela_que_emails_existen():
@@ -42,7 +42,7 @@ def test_recuperar_no_revela_que_emails_existen():
     mundo.solicitar.ejecutar(SolicitarRecuperacionInputDTO("ANA@example.com"))
     assert mundo.eventos.publicados == [
         completar(luis),
-        RecuperacionPedidaEvent(ana, f"https://app/nueva-password?uid={ana}&token=ok"),
+        RecuperacionPedidaEvent(ana),
     ]
     with pytest.raises(EnlaceNoValidoException):
         mundo.confirmar.ejecutar(

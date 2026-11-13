@@ -20,7 +20,7 @@ def con_cuenta(mundo: Mundo, email: str = "ana@example.com") -> int:
 
 
 def completar(pk: int) -> RegistroPorCompletarEvent:
-    return RegistroPorCompletarEvent(pk, f"https://app/completar-registro?uid={pk}&token=ok")
+    return RegistroPorCompletarEvent(pk)
 
 
 def test_cambiar_la_contrasena_cierra_las_demas_sesiones():

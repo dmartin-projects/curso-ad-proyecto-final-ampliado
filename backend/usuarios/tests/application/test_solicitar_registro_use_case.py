@@ -20,7 +20,7 @@ def con_cuenta(mundo: Mundo, email: str = "ana@example.com") -> int:
 
 
 def completar(pk: int) -> RegistroPorCompletarEvent:
-    return RegistroPorCompletarEvent(pk, f"https://app/completar-registro?uid={pk}&token=ok")
+    return RegistroPorCompletarEvent(pk)
 
 
 def test_el_registro_no_dice_si_el_email_tenia_cuenta_se_lo_dice_a_su_dueno():
@@ -32,7 +32,7 @@ def test_el_registro_no_dice_si_el_email_tenia_cuenta_se_lo_dice_a_su_dueno():
     assert mundo.eventos.publicados == [
         completar(luis),
         completar(luis),  # registrarse otra vez sin haberlo completado: el mismo correo
-        RegistroConCuentaActivaEvent(ana, f"https://app/nueva-password?uid={ana}&token=ok"),
+        RegistroConCuentaActivaEvent(ana),
     ]
     assert len(mundo.cuentas.usuarios) == 2 and mundo.cuentas.comprobar_contrasena(ana, CLAVE)  # Ana, igual
 

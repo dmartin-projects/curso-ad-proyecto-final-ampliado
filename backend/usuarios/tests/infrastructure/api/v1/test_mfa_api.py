@@ -19,7 +19,7 @@ from usuarios.application.registrar_passkey_use_case.dtos.registrar_passkey_inpu
 from usuarios.domain.enums.canal import Canal
 from usuarios.domain.enums.factor import Factor
 from usuarios.infrastructure import container
-from usuarios.infrastructure.auth.enlaces_django import EnlacesDjango
+from usuarios.infrastructure.auth.enlaces_django import crear_enlace
 from usuarios.models import SegundoFactor, Sesion
 from usuarios.tests.infrastructure.autenticador_falso import AutenticadorFalso
 from usuarios.tests.infrastructure.ayudas_mfa import (
@@ -126,7 +126,7 @@ def test_tras_el_techo_de_fallos_solo_se_desbloquea_recuperando_la_cuenta(
         assert "Retry-After" not in r
     assert SegundoFactor.objects.get(usuario=ana).fallos == 100
     # La salida: el enlace de recuperación (llega a su email) y una contraseña nueva
-    q = parse_qs(urlsplit(EnlacesDjango().crear(ana.pk, "nueva-password")).query)
+    q = parse_qs(urlsplit(crear_enlace(type(ana).objects.get(pk=ana.pk), "nueva-password")).query)
     datos = {"uid": q["uid"][0], "token": q["token"][0], "password": "otra-clave-larga-987"}
     assert navegador().post(A + "recuperar-password/confirmar/", datos).status_code == 204
     c = navegador()
@@ -346,7 +346,7 @@ def test_recuperar_la_contrasena_cierra_todas_las_sesiones(django_capture_on_com
     ana = UsuarioFactory(email="ana@example.com")
     atacante = navegador()
     login(atacante, ana)
-    q = parse_qs(urlsplit(EnlacesDjango().crear(ana.pk, "nueva-password")).query)
+    q = parse_qs(urlsplit(crear_enlace(type(ana).objects.get(pk=ana.pk), "nueva-password")).query)
     datos = {"uid": q["uid"][0], "token": q["token"][0], "password": "otra-clave-larga-987"}
     with django_capture_on_commit_callbacks(execute=True):
         assert navegador().post(A + "recuperar-password/confirmar/", datos).status_code == 204

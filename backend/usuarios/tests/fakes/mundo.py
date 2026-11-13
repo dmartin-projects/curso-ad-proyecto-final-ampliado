@@ -70,7 +70,7 @@ class Mundo:
         )
         self.uow = UnidadDeTrabajoFake(self.cuentas, self.sesiones, self.eventos)
         politica, enlaces = PoliticaDeContrasenasFake(), EnlacesFake()
-        correo = {"cuentas": self.cuentas, "enlaces": enlaces, "eventos": self.eventos, "uow": self.uow}
+        correo = {"cuentas": self.cuentas, "eventos": self.eventos, "uow": self.uow}
         enlace = {"cuentas": self.cuentas, "politica": politica, "enlaces": enlaces}
         self.registrar = SolicitarRegistroUseCase(**correo)
         self.completar_registro = CompletarRegistroUseCase(**enlace)

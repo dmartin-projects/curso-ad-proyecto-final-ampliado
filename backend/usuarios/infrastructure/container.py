@@ -141,7 +141,6 @@ from usuarios.infrastructure.providers.proveedores_configurados import Proveedor
 def solicitar_registro() -> ISolicitarRegistroUseCase:
     return SolicitarRegistroUseCase(
         cuentas=CuentaCommandRepositoryORM(),
-        enlaces=EnlacesDjango(),
         eventos=PublicadorEventosDjango(),
         uow=UnidadDeTrabajoDjango(),
     )
@@ -156,7 +155,6 @@ def completar_registro() -> ICompletarRegistroUseCase:
 def solicitar_recuperacion() -> ISolicitarRecuperacionUseCase:
     return SolicitarRecuperacionUseCase(
         cuentas=CuentaCommandRepositoryORM(),
-        enlaces=EnlacesDjango(),
         eventos=PublicadorEventosDjango(),
         uow=UnidadDeTrabajoDjango(),
     )

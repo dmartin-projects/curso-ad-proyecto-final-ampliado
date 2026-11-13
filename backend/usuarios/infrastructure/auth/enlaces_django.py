@@ -8,13 +8,14 @@ from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from usuarios.application.ports.i_enlaces import IEnlaces
 
 
-class EnlacesDjango(IEnlaces):
-    def crear(self, usuario_id: int, ruta: str) -> str:
-        usuario = get_user_model().objects.get(pk=usuario_id)
-        uid = urlsafe_base64_encode(force_bytes(usuario.pk))
-        token = default_token_generator.make_token(usuario)  # depende del hash y del último login: un solo uso
-        return f"{settings.FRONTEND_URL}/{ruta}?uid={uid}&token={token}"  # una página de Angular
+def crear_enlace(usuario, ruta: str) -> str:
+    """Lo llama la task que manda el email, no quien la encola: el token no sale del proceso que envía el correo."""
+    uid = urlsafe_base64_encode(force_bytes(usuario.pk))
+    token = default_token_generator.make_token(usuario)  # depende del hash y del último login: un solo uso
+    return f"{settings.FRONTEND_URL}/{ruta}?uid={uid}&token={token}"  # una página de Angular
 
+
+class EnlacesDjango(IEnlaces):
     def usuario_de(self, uid: str, token: str) -> int | None:
         Usuario = get_user_model()
         try:

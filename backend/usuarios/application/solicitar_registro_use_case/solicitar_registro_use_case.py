@@ -1,12 +1,11 @@
 # usuarios/application/solicitar_registro_use_case/solicitar_registro_use_case.py (módulos 35 y 88)
 from core.application.ports.i_publicador_eventos import IPublicadorEventos
 from core.application.ports.i_unidad_de_trabajo import IUnidadDeTrabajo
-from usuarios.application.ports.i_enlaces import IEnlaces
-from usuarios.application.shared.contrasenas import evento_completar_registro
 from usuarios.application.solicitar_registro_use_case.dtos.solicitar_registro_input_dto import SolicitarRegistroInputDTO
 from usuarios.application.solicitar_registro_use_case.i_solicitar_registro_use_case import ISolicitarRegistroUseCase
 from usuarios.domain.enums.estado_cuenta import EstadoCuenta
 from usuarios.domain.events.registro_con_cuenta_activa_event import RegistroConCuentaActivaEvent
+from usuarios.domain.events.registro_por_completar_event import RegistroPorCompletarEvent
 from usuarios.domain.exceptions.email_ya_registrado_exception import EmailYaRegistradoException
 from usuarios.domain.repositories.i_cuenta_command_repository import ICuentaCommandRepository
 from usuarios.domain.services.emails import normalizar_email
@@ -20,11 +19,10 @@ class SolicitarRegistroUseCase(ISolicitarRegistroUseCase):
         self,
         *,
         cuentas: ICuentaCommandRepository,
-        enlaces: IEnlaces,
         eventos: IPublicadorEventos,
         uow: IUnidadDeTrabajo,
     ):
-        self.cuentas, self.enlaces, self.eventos, self.uow = cuentas, enlaces, eventos, uow
+        self.cuentas, self.eventos, self.uow = cuentas, eventos, uow
 
     def ejecutar(self, entrada: SolicitarRegistroInputDTO) -> None:
         email = normalizar_email(entrada.email)
@@ -39,9 +37,8 @@ class SolicitarRegistroUseCase(ISolicitarRegistroUseCase):
                     usuario_id = self.cuentas.por_email(email)
             match self.cuentas.estado(usuario_id):
                 case EstadoCuenta.PENDIENTE:  # nueva, o registrada antes sin completar: el mismo correo
-                    self.eventos.publicar(evento_completar_registro(self.enlaces, usuario_id))
+                    self.eventos.publicar(RegistroPorCompletarEvent(usuario_id))
                 case EstadoCuenta.ACTIVA:  # ya tiene cuenta: se le avisa a ella, con un enlace para elegir otra
-                    enlace = self.enlaces.crear(usuario_id, "nueva-password")
-                    self.eventos.publicar(RegistroConCuentaActivaEvent(usuario_id, enlace))
+                    self.eventos.publicar(RegistroConCuentaActivaEvent(usuario_id))
                 case EstadoCuenta.DESACTIVADA:  # por soporte: ningún correo
                     pass

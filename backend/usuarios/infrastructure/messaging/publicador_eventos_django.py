@@ -22,12 +22,13 @@ class PublicadorEventosDjango(IPublicadorEventos):
     def publicar(self, *eventos: object) -> None:
         for evento in eventos:
             match evento:
-                case RegistroPorCompletarEvent(usuario_id=u, enlace=enlace):
-                    transaction.on_commit(lambda u=u, enlace=enlace: import_string(COMPLETAR).enqueue(u, enlace))
-                case RegistroConCuentaActivaEvent(usuario_id=u, enlace=enlace):
-                    transaction.on_commit(lambda u=u, enlace=enlace: import_string(CUENTA_EXISTENTE).enqueue(u, enlace))
-                case RecuperacionPedidaEvent(usuario_id=u, enlace=enlace):
-                    transaction.on_commit(lambda u=u, enlace=enlace: import_string(RECUPERACION).enqueue(u, enlace))
+                # Solo el id: la task genera el enlace (sus argumentos se quedan en la tabla de la cola)
+                case RegistroPorCompletarEvent(usuario_id=u):
+                    transaction.on_commit(lambda u=u: import_string(COMPLETAR).enqueue(u))
+                case RegistroConCuentaActivaEvent(usuario_id=u):
+                    transaction.on_commit(lambda u=u: import_string(CUENTA_EXISTENTE).enqueue(u))
+                case RecuperacionPedidaEvent(usuario_id=u):
+                    transaction.on_commit(lambda u=u: import_string(RECUPERACION).enqueue(u))
                 case ProveedorVinculadoEvent(usuario_id=u, proveedor=p, cuenta=c):
                     transaction.on_commit(lambda u=u, p=p, c=c: import_string(VINCULACION).enqueue(u, p, c))
                 case InicioDesdeDispositivoNuevoEvent(usuario_id=u, dispositivo=d, ip=ip, momento=m):

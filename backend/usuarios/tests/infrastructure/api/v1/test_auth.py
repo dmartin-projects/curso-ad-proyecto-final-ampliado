@@ -166,14 +166,14 @@ def test_el_email_no_distingue_mayusculas():
 
 def test_enlaces_y_contrasenas_con_el_formato_de_error(api):
     from conftest import UsuarioFactory
-    from usuarios.infrastructure.auth.enlaces_django import EnlacesDjango
+    from usuarios.infrastructure.auth.enlaces_django import crear_enlace
 
     falso = {"uid": "MQ", "token": "falso"}
     for ruta in ("completar-registro/", "recuperar-password/confirmar/"):
         r = api.post(A + ruta, falso | {"password": "una-clave-muy-larga-77"})
         assert r.status_code == 400 and r.json()["type"] == "enlace_no_valido"
         assert r.json()["title"] == "Enlace no válido o caducado."
-    enlace = EnlacesDjango().crear(UsuarioFactory().pk, "nueva-password")
+    enlace = crear_enlace(UsuarioFactory(), "nueva-password")
     uid, token = re.search(r"uid=(\S+)&token=(\S+)", enlace).groups()
     r = api.post(A + "recuperar-password/confirmar/", {"uid": uid, "token": token, "password": "123"})
     assert r.status_code == 400 and set(r.json()["errors"]) == {"password"}  # todos los motivos, en su campo
@@ -192,6 +192,23 @@ def test_recuperar_la_contrasena_cierra_las_sesiones(django_capture_on_commit_ca
     assert APIClient().post(A + "recuperar-password/confirmar/", datos).status_code == 204
     # quien recupera la contraseña suele creer que alguien más la tiene: la sesión de antes, fuera
     assert c.post(A + "refresh/").status_code == 401
+
+
+def test_la_cola_no_guarda_el_enlace(django_capture_on_commit_callbacks):
+    """Los argumentos de una task se quedan en la tabla de la cola: solo el id; el token lo genera la task."""
+    from django.tasks.signals import task_enqueued
+
+    from conftest import UsuarioFactory
+
+    u, encoladas = UsuarioFactory(), []
+    task_enqueued.connect(apuntar := lambda sender, task_result, **_: encoladas.append(task_result.args))
+    try:
+        with django_capture_on_commit_callbacks(execute=True):
+            APIClient().post(A + "recuperar-password/", {"email": u.email})
+    finally:
+        task_enqueued.disconnect(apuntar)
+    assert encoladas == [[u.pk]]  # lo que guardaría django_tasks_db: el id, sin enlace
+    assert enlace_del_email()  # y el email lleva su enlace
 
 
 def test_el_access_va_firmado_con_rs256_para_las_dos_apis():

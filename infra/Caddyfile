@@ -40,10 +40,10 @@
 				header_up -X-Origen-Vercel
 			}
 		}
+		# X-Request-ID: el que manda Angular pasa tal cual (Django lo valida, o crea uno si falta o no es válido).
 		handle {
 			reverse_proxy {args[0]} {
 				header_up X-Forwarded-For {http.request.header.X-Real-IP}
-				header_up X-Request-ID {http.request.uuid}
 				header_up -X-Origen-Vercel
 			}
 		}
@@ -56,9 +56,7 @@
 	# X-Forwarded-For: la IP de quien conecta (Caddy ignora la que traiga la petición).
 	@abierto path /ws/* /health/*
 	handle @abierto {
-		reverse_proxy {args[0]} {
-			header_up X-Request-ID {http.request.uuid}
-		}
+		reverse_proxy {args[0]}
 	}
 
 	handle {

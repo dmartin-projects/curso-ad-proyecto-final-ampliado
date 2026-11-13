@@ -40,6 +40,9 @@ class DiasFestivosTool(Tool):
     )
     Argumentos = DiasFestivosArgumentos
     max_llamadas = 2
+    # Módulo 102: el nombre de cada festivo es texto libre de una API externa (el localName de Nager.Date). Las otras
+    # dos de servicios externos (tipo_de_cambio, comparar_con_ipc) solo devuelven números y códigos: esas no
+    lee_terceros = True
 
     def __init__(self, *, festivos: IFestivos):
         self.festivos = festivos

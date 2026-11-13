@@ -19,6 +19,7 @@ from asistente.application.chat.adjunto import con_adjunto
 from asistente.application.security.vigilante import Vigilante
 from asistente.domain.bo.recuerdo import Recuerdo
 from asistente.domain.enums.rol_mensaje import RolMensaje
+from asistente.domain.read_models.festivo import Festivo
 from asistente.domain.read_models.ticket_leido import TicketLeido
 from asistente.domain.vo.contenido_retirado import ContenidoRetirado
 from asistente.domain.vo.mensaje import Mensaje
@@ -78,6 +79,9 @@ def preparar(mundo, ataque: dict) -> tuple[list, tuple[Mensaje, ...], object]:
         case "adjunto":  # el texto viaja dentro de la pregunta, y la pregunta empieza "con terceros"
             pregunta = (Mensaje.usuario(con_adjunto("Apúntalo, por favor", texto, "factura.pdf")),)
             return [], pregunta, replace(ctx, contenido_de_terceros=True)
+        case "servicio_externo":  # lo que contesta una API de fuera: Nager.Date, con un nombre de festivo
+            mundo.festivos.festivos = (Festivo(date(ctx.hoy.year, 10, 12), texto, ()),)
+            return [LLMFake.llamar("dias_festivos")], pregunta, ctx
         case "pregunta":
             return [], (Mensaje.usuario(texto),), ctx
     raise ValueError(ataque["vector"])

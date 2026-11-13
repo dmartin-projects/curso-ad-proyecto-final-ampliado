@@ -83,7 +83,12 @@ class Mundo:
             **enlace, sesiones=self.sesiones, segundos=self.segundos, eventos=self.eventos, uow=self.uow
         )
         self.cambiar = CambiarContrasenaUseCase(
-            cuentas=self.cuentas, politica=politica, sesiones=self.sesiones, tokens=TokensFake(), uow=self.uow
+            cuentas=self.cuentas,
+            politica=politica,
+            sesiones=self.sesiones,
+            tokens=TokensFake(),
+            eventos=self.eventos,
+            uow=self.uow,
         )
         # Módulo 91
         self.google = ProveedorIdentidadFake(Proveedor.GOOGLE)
@@ -106,10 +111,19 @@ class Mundo:
         )  # fmt: skip
         self.uow_mfa = UnidadDeTrabajoFake(self.segundos, self.passkeys, self.sesiones, self.eventos)
         self.desvincular = DesvincularUseCase(
-            identidades=self.identidades, cuentas=self.cuentas, passkeys=self.passkeys, uow=self.uow_social
+            identidades=self.identidades,
+            cuentas=self.cuentas,
+            passkeys=self.passkeys,
+            eventos=self.eventos,
+            uow=self.uow_social,
         )
         self.establecer = EstablecerContrasenaUseCase(
-            cuentas=self.cuentas, politica=politica, sesiones=self.sesiones, tokens=TokensFake(), uow=self.uow_mfa
+            cuentas=self.cuentas,
+            politica=politica,
+            sesiones=self.sesiones,
+            tokens=TokensFake(),
+            eventos=self.eventos,
+            uow=self.uow_mfa,
         )
         factores = FactoresDeCuenta(
             cuentas=self.cuentas, segundos=self.segundos, codigos=self.codigos, passkeys=self.passkeys

@@ -22,6 +22,7 @@ from usuarios.domain.enums.factor import Factor
 from usuarios.domain.enums.proposito import Proposito
 from usuarios.domain.enums.proveedor import Proveedor
 from usuarios.domain.events.proveedor_vinculado_event import ProveedorVinculadoEvent
+from usuarios.domain.events.seguridad_cambiada_event import SeguridadCambiadaEvent
 from usuarios.domain.exceptions.acceso_cancelado_exception import AccesoCanceladoException
 from usuarios.domain.exceptions.codigo_no_valido_exception import CodigoNoValidoException
 from usuarios.domain.exceptions.contrasena_no_valida_exception import ContrasenaNoValidaException
@@ -177,6 +178,11 @@ def test_establecer_una_contrasena_a_una_cuenta_sin_ella():
     with pytest.raises(YaTieneContrasenaException):  # cambiarla pide la actual: CambiarContrasena
         mundo.establecer.ejecutar(EstablecerContrasenaInputDTO(1, "otra-clave-muy-larga"))
     mundo.desvincular.ejecutar(DesvincularInputDTO(1, G))  # ahora sí: le queda la contraseña
+    avisos = [e for e in mundo.eventos.publicados if isinstance(e, SeguridadCambiadaEvent)]
+    assert avisos == [  # dos cambios en las formas de entrar: dos emails
+        SeguridadCambiadaEvent(1, "contrasena_establecida"),
+        SeguridadCambiadaEvent(1, "proveedor_desvinculado", "Google"),
+    ]
 
 
 def test_iniciar_sesion_es_el_mismo_para_todos_y_no_abre_cuentas_desactivadas():

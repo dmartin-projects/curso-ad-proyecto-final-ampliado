@@ -176,6 +176,7 @@ def cambiar_contrasena() -> ICambiarContrasenaUseCase:
         politica=PoliticaDeContrasenasDjango(),
         sesiones=SesionesORM(),
         tokens=TokensSimpleJWT(),
+        eventos=PublicadorEventosDjango(),
         uow=UnidadDeTrabajoDjango(),
     )
 
@@ -217,7 +218,7 @@ def completar_login_social() -> ICompletarLoginSocialUseCase:
 def desvincular() -> IDesvincularUseCase:
     return DesvincularUseCase(
         identidades=IdentidadCommandRepositoryORM(), cuentas=CuentaCommandRepositoryORM(),
-        passkeys=PasskeyCommandRepositoryORM(), uow=UnidadDeTrabajoDjango(),
+        passkeys=PasskeyCommandRepositoryORM(), eventos=PublicadorEventosDjango(), uow=UnidadDeTrabajoDjango(),
     )  # fmt: skip
 
 
@@ -227,6 +228,7 @@ def establecer_contrasena() -> IEstablecerContrasenaUseCase:
         politica=PoliticaDeContrasenasDjango(),
         sesiones=SesionesORM(),
         tokens=TokensSimpleJWT(),
+        eventos=PublicadorEventosDjango(),
         uow=UnidadDeTrabajoDjango(),
     )
 

@@ -12,6 +12,11 @@ from core.infrastructure.tasks.ruta_estable import ruta_estable
 AVISOS = {  # lazy: se traducen al usarse, en el idioma de cada usuario
     "mfa_activado": gettext_lazy("Has activado la verificación en dos pasos."),
     "mfa_desactivado": gettext_lazy("Has desactivado la verificación en dos pasos."),
+    "contrasena_cambiada": gettext_lazy("Has cambiado la contraseña de tu cuenta."),
+    "contrasena_establecida": gettext_lazy(
+        "Has puesto una contraseña a tu cuenta: desde ahora también puedes entrar con ella."
+    ),
+    "proveedor_desvinculado": gettext_lazy("Has desvinculado tu cuenta de %(detalle)s: ya no puedes entrar con ella."),
     "passkey_registrada": gettext_lazy("Has añadido la passkey «%(detalle)s»."),
     "passkey_borrada": gettext_lazy("Has quitado la passkey «%(detalle)s»."),
     # Señales de que alguien lo está intentando, y la recuperación de la cuenta

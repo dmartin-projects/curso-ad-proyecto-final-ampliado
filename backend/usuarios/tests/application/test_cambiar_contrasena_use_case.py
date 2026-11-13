@@ -4,6 +4,7 @@ import pytest
 
 from usuarios.application.cambiar_contrasena_use_case.dtos.cambiar_contrasena_input_dto import CambiarContrasenaInputDTO
 from usuarios.domain.events.registro_por_completar_event import RegistroPorCompletarEvent
+from usuarios.domain.events.seguridad_cambiada_event import SeguridadCambiadaEvent
 from usuarios.domain.exceptions.contrasena_actual_incorrecta_exception import ContrasenaActualIncorrectaException
 from usuarios.domain.exceptions.contrasena_no_valida_exception import ContrasenaNoValidaException
 from usuarios.tests.fakes.mundo import Mundo
@@ -32,3 +33,4 @@ def test_cambiar_la_contrasena_cierra_las_demas_sesiones():
     assert e.value.campo == "nueva" and mundo.sesiones.cerradas == []
     mundo.cambiar.ejecutar(CambiarContrasenaInputDTO(pk, CLAVE, "otra-clave-muy-larga"))
     assert mundo.sesiones.cerradas == [pk]
+    assert mundo.eventos.publicados == [SeguridadCambiadaEvent(pk, "contrasena_cambiada")]  # solo la que cambia

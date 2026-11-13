@@ -14,7 +14,7 @@ class Precio:
     entrada: Decimal
     salida: Decimal  # el razonamiento se cobra como salida (ya está dentro de Uso.salida)
     cache: Decimal  # entrada servida desde la caché
-    cache_escrita: Decimal | None = None  # ejercicio 1 del 106: escribir en la caché (None: como la entrada)
+    cache_escrita: Decimal | None = None  # módulo 106: escribir en la caché (None: como la entrada)
 
     def coste(self, uso: Uso) -> Decimal:
         sin_cache = uso.entrada - uso.cache - uso.cache_escrita

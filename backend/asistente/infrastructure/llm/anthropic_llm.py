@@ -210,5 +210,5 @@ def uso(u) -> Uso:
         salida=u.output_tokens,
         razonamiento=(detalle.thinking_tokens or 0) if detalle else 0,
         cache=leidos,
-        cache_escrita=escritos,  # ejercicio 1
+        cache_escrita=escritos,  # a su precio: un 25 % más que la entrada
     )

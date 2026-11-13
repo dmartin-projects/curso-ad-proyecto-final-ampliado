@@ -1,7 +1,6 @@
-"""Los ejercicios del 106: lo que cuesta escribir en la caché, contar los tokens antes de enviar y Claude de principal
-con Groq de reserva a mitad de una pregunta."""
+"""Los ejercicios del 106: contar los tokens antes de enviar y Claude de principal con Groq de reserva a mitad de una
+pregunta."""
 
-from decimal import Decimal
 
 import httpx2
 import pytest
@@ -11,36 +10,13 @@ from asistente.application.agent.agente import Agente
 from asistente.domain.enums.motivo_parada import MotivoParada
 from asistente.domain.vo.mensaje import Mensaje
 from asistente.domain.vo.peticion_llm import PeticionLLM
-from asistente.domain.vo.precio import Precio
-from asistente.domain.vo.uso import Uso
 from asistente.infrastructure.llm.llm_con_reserva import LLMConReserva
-from asistente.infrastructure.tarifas.tarifas_desde_ajustes import TarifasDesdeAjustes
 from asistente.tests.fakes.consultas_de_finanzas_fake import resumen
 from asistente.tests.fakes.mundo import HOGAR, SEPTIEMBRE, Mundo, contexto
 from asistente.tests.infrastructure.llm.test_openai_compatible_llm import Servidor, adapter, completion
 from asistente.tests.llm_claude.respuestas import mensaje, tool_use
 from asistente.tests.llm_claude.test_anthropic_llm import TOOL, Anthropic_
 from core.infrastructure.cache.circuit_breaker import CircuitBreaker
-
-
-def test_escribir_en_la_cache_cuesta_mas_que_leerla_y_que_la_entrada():
-    """Ejercicio 1: la primera pregunta escribe el prefijo (1,25×), las siguientes lo leen (0,1×)."""
-    haiku = TarifasDesdeAjustes().precio("claude-haiku-5-5")
-    assert haiku == Precio(Decimal("0.10"), Decimal("0.50"), Decimal("0.01"), Decimal("0.125"))
-    primera = Uso(entrada=3000, salida=100, cache_escrita=2800)
-    siguiente = Uso(entrada=3000, salida=100, cache=2800)
-    sin_cache = Uso(entrada=3000, salida=100)
-    assert haiku.coste(primera) == Decimal("0.000420")  # 200 × 0,10 + 2.800 × 0,125 + 100 × 0,50, por millón
-    assert haiku.coste(siguiente) == Decimal("0.000098")
-    assert haiku.coste(sin_cache) == Decimal("0.000350")
-    sin_precio_de_escritura = Precio(Decimal("0.15"), Decimal("0.60"), Decimal("0.075"))  # Groq: como la entrada
-    assert sin_precio_de_escritura.coste(primera) == sin_precio_de_escritura.coste(sin_cache)
-
-
-def test_el_uso_de_claude_separa_lo_escrito_en_la_cache():
-    api = Anthropic_(mensaje([{"type": "text", "text": "Hola."}], "end_turn", entrada=50, salida=5, escritos=2900))
-    r = api.llm().generar(PeticionLLM(sistema="x", mensajes=(Mensaje.usuario("y"),)))
-    assert r.uso == Uso(entrada=2950, salida=5, cache_escrita=2900)
 
 
 def test_contar_los_tokens_sin_generar_nada():

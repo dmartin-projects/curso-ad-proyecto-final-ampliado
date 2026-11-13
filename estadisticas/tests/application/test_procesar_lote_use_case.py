@@ -1,12 +1,13 @@
 """ProcesarLoteUseCase con fakes (módulo 89): idempotencia, venenosos, transacción. Sin PostgreSQL ni Kafka."""
 
+from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
 
 from estadisticas.domain.enums.resultado import Resultado
 from estadisticas.domain.exceptions.esquema_desconocido_exception import EsquemaDesconocidoException
-from tests.fakes.mundo import MARCA, MEMB, MOV, Mundo, borrado, lote, membresia, mensaje, movimiento
+from tests.fakes.mundo import MARCA, MEMB, MOV, Mundo, borrado, lote, membresia, mensaje, movimiento, sesion_cerrada
 
 G, IG, B, A = Resultado.GUARDADO, Resultado.IGNORADO, Resultado.BORRADO, Resultado.APARCADO
 
@@ -27,6 +28,14 @@ def test_aplica_el_lote_en_una_transaccion_y_anota_el_progreso():
     assert mundo.memoria.membresias[(1, 5)].rol == "lector"
     assert mundo.memoria.progreso == {(MOV, 0): (10, MARCA), (MOV, 1): (11, MARCA), (MEMB, 1): (12, MARCA)}
     assert (mundo.uow.confirmadas, mundo.uow.deshechas) == (1, 0)
+
+
+def test_una_sesion_cerrada_se_recuerda_hasta_que_caducan_sus_tokens():
+    """Módulo 92: la autenticación de la API la consulta; dos cierres de la misma sesión, la fecha mayor."""
+    mundo = Mundo()
+    mensajes = [sesion_cerrada("abc", "2026-10-15T12:10:00+00:00"), sesion_cerrada("abc", "2026-10-15T12:05:00+00:00")]
+    mundo.procesar_lote().ejecutar(lote(mensajes))
+    assert mundo.memoria.sesiones_cerradas == {"abc": datetime(2026, 10, 15, 12, 10, tzinfo=UTC)}
 
 
 def test_idempotente_por_version():

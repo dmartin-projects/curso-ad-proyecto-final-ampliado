@@ -19,11 +19,12 @@ from tests.fakes.membresia_command_repository_fake import MembresiaCommandReposi
 from tests.fakes.memoria import Memoria
 from tests.fakes.movimiento_command_repository_fake import MovimientoCommandRepositoryFake
 from tests.fakes.progreso_command_repository_fake import ProgresoCommandRepositoryFake
+from tests.fakes.sesion_cerrada_command_repository_fake import SesionCerradaCommandRepositoryFake
 from tests.fakes.trazas_fake import TrazasFake
 from tests.fakes.unidad_de_trabajo_fake import UnidadDeTrabajoFake
 
-MOV, MEMB = "gastos.movimientos", "gastos.membresias"
-TOPICS = {MOV: Topic.MOVIMIENTOS, MEMB: Topic.MEMBRESIAS}
+MOV, MEMB, SES = "gastos.movimientos", "gastos.membresias", "gastos.sesiones"
+TOPICS = {MOV: Topic.MOVIMIENTOS, MEMB: Topic.MEMBRESIAS, SES: Topic.SESIONES}
 
 
 class Mundo:
@@ -33,6 +34,7 @@ class Mundo:
         self.movimientos = MovimientoCommandRepositoryFake(self.memoria)
         self.membresias = MembresiaCommandRepositoryFake(self.memoria)
         self.progreso = ProgresoCommandRepositoryFake(self.memoria)
+        self.sesiones = SesionCerradaCommandRepositoryFake(self.memoria)
         self.aparcados = AparcadosFake(caido=dlq_caida)
         self.trazas = TrazasFake()
         self.grupo = GrupoDeConsumidoresFake(con_consumidores=con_consumidores)
@@ -43,6 +45,7 @@ class Mundo:
             movimientos=self.movimientos,
             membresias=self.membresias,
             progreso=self.progreso,
+            sesiones=self.sesiones,
             aparcados=self.aparcados,
             trazas=trazas or self.trazas,
             topics=TOPICS,
@@ -92,3 +95,7 @@ def borrado(pk: int, version: int, **kw) -> MensajeInputDTO:
 def membresia(hogar_id: int, usuario_id: int, rol: str = "lector", version: int = 1, **kw) -> MensajeInputDTO:
     valor = json.dumps({"hogar_id": hogar_id, "usuario_id": usuario_id, "rol": rol}).encode()
     return mensaje(MEMB, f"{hogar_id}:{usuario_id}", valor, version, **kw)
+
+
+def sesion_cerrada(sid: str, hasta: str = "2026-10-15T12:10:00+00:00", version: int = 1, **kw) -> MensajeInputDTO:
+    return mensaje(SES, sid, json.dumps({"sid": sid, "hasta": hasta}).encode(), version, **kw)

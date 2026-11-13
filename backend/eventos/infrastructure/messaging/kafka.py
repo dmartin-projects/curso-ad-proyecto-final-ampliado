@@ -3,7 +3,7 @@
 # confluent-kafka envuelve librdkafka, el cliente en C de referencia.
 from django.conf import settings
 
-from eventos.domain.services.mensajes import MEMBRESIAS, MOVIMIENTOS
+from eventos.domain.services.mensajes import MEMBRESIAS, MOVIMIENTOS, SESIONES
 
 # ── Los topics (los crea `manage.py crear_topics`: el broker tiene desactivada la creación automática) ──
 # Topics COMPACTADOS: Kafka guarda, para cada clave, al menos el ÚLTIMO mensaje (y borra los anteriores
@@ -17,12 +17,17 @@ COMPACTADO = {
     "delete.retention.ms": str(7 * 24 * 3600 * 1000),  # los tombstones viven 7 días: da tiempo a verlos
 }
 
+# Las sesiones cerradas no son un estado que reconstruir: un sid solo sirve los 10 minutos que dura un access token.
+# Topic normal (se borra por tiempo), con un día de margen por si el consumidor estuvo parado.
+POR_TIEMPO = {"cleanup.policy": "delete", "retention.ms": str(24 * 3600 * 1000)}
+
 TOPICS = {
     # 3 particiones: hasta 3 consumidores del mismo grupo leyendo en paralelo. El orden se garantiza
     # DENTRO de una partición; como la clave es el id del movimiento, todas las versiones de un
     # movimiento van a la misma partición y se leen en el orden en que se publicaron.
     MOVIMIENTOS: {"particiones": 3, "config": COMPACTADO},
     MEMBRESIAS: {"particiones": 1, "config": COMPACTADO},
+    SESIONES: {"particiones": 1, "config": POR_TIEMPO},  # módulo 92
 }
 
 

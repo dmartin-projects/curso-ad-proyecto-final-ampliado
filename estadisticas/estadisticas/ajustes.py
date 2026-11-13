@@ -14,6 +14,7 @@ class Ajustes(BaseSettings):
     kafka_grupo: str = "estadisticas"  # el consumer group: Kafka guarda por él hasta dónde ha leído
     topic_movimientos: str = "gastos.movimientos"
     topic_membresias: str = "gastos.membresias"
+    topic_sesiones: str = "gastos.sesiones"  # módulo 92: las sesiones cerradas
     topic_dlq: str = "estadisticas.aparcados"  # ejercicio 3: mensajes que no se pueden aplicar
     # Módulo 90: las claves públicas de Django, de su JWKS (con caché; un kid nuevo hace que se pidan otra vez)
     jwt_jwks_url: str = "http://localhost:8000/api/v1/auth/jwks/"

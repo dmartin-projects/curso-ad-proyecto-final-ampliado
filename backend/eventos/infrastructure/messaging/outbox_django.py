@@ -87,3 +87,6 @@ class OutboxDjango(IOutbox):
 
     def membresia_borrada(self, hogar_id: int, usuario_id: int) -> None:
         self._guardar(mensajes.membresia_eliminada(hogar_id, usuario_id))
+
+    def sesion_cerrada(self, sid: str, hasta) -> None:
+        self._guardar(mensajes.sesion_cerrada(sid, hasta))

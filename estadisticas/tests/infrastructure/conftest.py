@@ -94,7 +94,7 @@ def tablas_vacias():
     from estadisticas.infrastructure.database.sesiones import motor
 
     with motor().begin() as c:
-        c.execute(text("TRUNCATE movimientos, membresias, progreso"))
+        c.execute(text("TRUNCATE movimientos, membresias, progreso, sesiones_cerradas"))
     yield
 
 
@@ -112,10 +112,11 @@ def token():
         iss="gastos",
         kid="clave-1",
         clave=None,
+        sid=None,
     ):
         ahora = int(time.time())
         datos = {"token_type": tipo, "exp": ahora + caduca_en, "iat": ahora, "jti": "x", "user_id": str(usuario_id)}
-        datos |= {"aud": list(aud), "iss": iss}
+        datos |= {"aud": list(aud), "iss": iss} | ({"sid": sid} if sid else {})  # módulo 92: la sesión
         privada = clave or (OTRA_PRIVADA if firma_ajena else PRIVADA)
         return jwt.encode(datos, privada, algorithm="RS256", headers={"kid": kid})
 

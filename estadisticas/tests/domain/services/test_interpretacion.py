@@ -2,7 +2,7 @@
 base de datos."""
 
 import json
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 
 import pytest
@@ -13,6 +13,7 @@ from estadisticas.domain.events.membresia_eliminada_event import MembresiaElimin
 from estadisticas.domain.events.membresia_guardada_event import MembresiaGuardadaEvent
 from estadisticas.domain.events.movimiento_eliminado_event import MovimientoEliminadoEvent
 from estadisticas.domain.events.movimiento_guardado_event import MovimientoGuardadoEvent
+from estadisticas.domain.events.sesion_cerrada_event import SesionCerradaEvent
 from estadisticas.domain.exceptions.esquema_desconocido_exception import EsquemaDesconocidoException
 from estadisticas.domain.exceptions.evento_invalido_exception import EventoInvalidoException
 from estadisticas.domain.services.interpretacion import interpretar
@@ -41,6 +42,14 @@ def test_un_tombstone_es_un_borrado():
 def test_una_membresia():
     valor = json.dumps({"hogar_id": 1, "usuario_id": 5, "rol": "lector"}).encode()
     assert interpretar(Topic.MEMBRESIAS, "1:5", valor, CAB) == MembresiaGuardadaEvent(Membresia(1, 5, "lector", 7))
+
+
+def test_una_sesion_cerrada():
+    """Módulo 92: la clave es el sid; `hasta`, cuándo caduca su último access token."""
+    valor = json.dumps({"sid": "abc", "hasta": "2026-11-13T18:10:00+00:00"}).encode()
+    assert interpretar(Topic.SESIONES, "abc", valor, CAB) == SesionCerradaEvent(
+        "abc", datetime(2026, 11, 13, 18, 10, tzinfo=UTC)
+    )
 
 
 def test_lector_tolerante():

@@ -2,12 +2,14 @@
 #
 # Autenticación con el MISMO JWT que emite Django: el servicio comprueba la firma con la pública de Django y saca el
 # usuario del token, sin llamar a Django. Las claves (el JWKS de Django) se piden al composition root con Depends.
+# Módulo 92: tampoco pregunta a Django si la sesión sigue abierta; las cerradas llegan por Kafka (gastos.sesiones).
 from typing import Annotated
 
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from estadisticas.domain.repositories.i_sesion_cerrada_query_service import ISesionCerradaQueryService
 from estadisticas.infrastructure import container
 from estadisticas.infrastructure.security.claves_de_django import ClavesDeDjango
 
@@ -18,6 +20,7 @@ def usuario_actual(
     credenciales: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     claves: Annotated[ClavesDeDjango, Depends(container.claves_jwt)],
     emisor: Annotated[str, Depends(container.emisor_jwt)],
+    sesiones: Annotated[ISesionCerradaQueryService, Depends(container.sesion_cerrada_query_service)],
 ) -> int:
     no_autenticado = HTTPException(
         status.HTTP_401_UNAUTHORIZED, "Credenciales no válidas", {"WWW-Authenticate": "Bearer"}
@@ -38,5 +41,9 @@ def usuario_actual(
     except jwt.PyJWTError as e:  # firma mala, caducado, mal formado, kid que el JWKS no tiene…
         raise no_autenticado from e
     if datos["token_type"] != "access":  # un refresh token no sirve para llamar a la API
+        raise no_autenticado
+    # Módulo 92: una sesión cerrada en Gastos (el logout, «Cerrar las demás», la contraseña cambiada) llega por
+    # Kafka (gastos.sesiones) y sus access tokens dejan de valer aquí, sin esperar a los 10 minutos de su vida
+    if (sid := datos.get("sid")) and sesiones.cerrada(str(sid)):
         raise no_autenticado
     return int(datos["user_id"])

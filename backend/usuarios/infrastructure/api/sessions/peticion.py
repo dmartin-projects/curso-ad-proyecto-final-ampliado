@@ -1,13 +1,16 @@
 # usuarios/infrastructure/api/sessions/peticion.py — la sesión y el navegador de una petición (módulo 92)
 #
 #   sid_de                    el sid del access token de la petición
+#   sesion_cerrada            si una sesión se ha cerrado (sus access tokens ya no valen)
 #   contexto_de               desde dónde entra alguien (user agent, IP, la cookie `dispositivo`)
 #   poner_cookie_dispositivo  la cookie que reconoce a este navegador la próxima vez
+from django.core.cache import cache
 from rest_framework.throttling import BaseThrottle
 from rest_framework_simplejwt.tokens import Token
 
 from usuarios.application.shared.dtos.sesion_abierta_output_dto import SesionAbiertaOutputDTO
 from usuarios.domain.vo.contexto import Contexto
+from usuarios.infrastructure.database.services.sesiones_orm import clave_cerrada
 
 COOKIE_DISPOSITIVO = "dispositivo"
 
@@ -15,6 +18,11 @@ COOKIE_DISPOSITIVO = "dispositivo"
 def sid_de(request) -> str | None:
     """El sid del access token de la petición (None con un token OAuth, sin token o con uno sin sesión)."""
     return request.auth.get("sid") if isinstance(request.auth, Token) else None
+
+
+def sesion_cerrada(sid: str) -> bool:
+    """Una consulta a Redis: cerrar una sesión deja su sid ahí lo que dura un access token (SesionesORM)."""
+    return bool(cache.get(clave_cerrada(sid)))
 
 
 def contexto_de(request) -> Contexto:

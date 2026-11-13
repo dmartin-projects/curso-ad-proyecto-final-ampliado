@@ -7,6 +7,7 @@ from eventos.domain.vo.mensaje import Mensaje
 
 MOVIMIENTOS = "gastos.movimientos"
 MEMBRESIAS = "gastos.membresias"
+SESIONES = "gastos.sesiones"  # módulo 92
 ESQUEMA = "1"  # versión del formato de los mensajes; viaja en la cabecera "esquema"
 
 
@@ -49,3 +50,10 @@ def membresia(hogar_id: int, usuario_id: int, rol: str, tipo: str = "membresia.g
 
 def membresia_eliminada(hogar_id: int, usuario_id: int) -> Mensaje:
     return Mensaje(MEMBRESIAS, _clave_membresia(hogar_id, usuario_id), "membresia.eliminada", None)
+
+
+# ── Sesiones cerradas (módulo 92): el servicio de estadísticas valida el JWT sin preguntar a Django ──
+def sesion_cerrada(sid: str, hasta) -> Mensaje:
+    """Sus access tokens dejan de valer ya. `hasta` (datetime): cuándo caduca el último; después, sobra recordarla.
+    Ni usuario ni dispositivo: solo el sid, que ya va dentro de cada token."""
+    return Mensaje(SESIONES, sid, "sesion.cerrada", {"sid": sid, "hasta": hasta.isoformat()})

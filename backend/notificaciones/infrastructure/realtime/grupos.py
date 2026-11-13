@@ -5,3 +5,8 @@ def de_usuario(usuario_id: int) -> str:
 
 def de_hogar(hogar_id: int) -> str:
     return f"hogar_{hogar_id}"
+
+
+def de_sesion(sid: str) -> str:
+    """Módulo 92: los sockets abiertos desde una sesión, para cerrarlos cuando se cierra."""
+    return f"sesion_{sid}"

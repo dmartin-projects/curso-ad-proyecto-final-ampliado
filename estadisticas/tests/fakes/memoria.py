@@ -12,6 +12,7 @@ class Memoria:
         self.movimientos: dict[int, Movimiento] = {}
         self.membresias: dict[tuple[int, int], Membresia] = {}
         self.progreso: dict[tuple[str, int], tuple[int, datetime]] = {}
+        self.sesiones_cerradas: dict[str, datetime] = {}  # módulo 92
 
     def foto(self) -> dict:
         return copy.deepcopy(vars(self))

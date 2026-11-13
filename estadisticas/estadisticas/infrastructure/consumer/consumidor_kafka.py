@@ -76,7 +76,7 @@ def ejecutar(parar: threading.Event, consumidor: Consumer | None = None) -> None
     consumidor = consumidor or crear_consumidor()
     asegurar_topic(a.kafka_bootstrap_servers, a.topic_dlq)
     procesar = container.procesar_lote()  # el use case, montado por el composition root
-    consumidor.subscribe([a.topic_movimientos, a.topic_membresias])
+    consumidor.subscribe([a.topic_movimientos, a.topic_membresias, a.topic_sesiones])
     espera = 1.0
     try:
         while not parar.is_set():

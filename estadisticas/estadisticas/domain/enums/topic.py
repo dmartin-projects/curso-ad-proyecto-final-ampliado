@@ -8,3 +8,4 @@ class Topic(StrEnum):
 
     MOVIMIENTOS = "movimientos"
     MEMBRESIAS = "membresias"
+    SESIONES = "sesiones"  # módulo 92: las sesiones cerradas, para rechazar ya sus access tokens

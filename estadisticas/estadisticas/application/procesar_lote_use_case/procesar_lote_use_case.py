@@ -23,10 +23,12 @@ from estadisticas.domain.events.membresia_eliminada_event import MembresiaElimin
 from estadisticas.domain.events.membresia_guardada_event import MembresiaGuardadaEvent
 from estadisticas.domain.events.movimiento_eliminado_event import MovimientoEliminadoEvent
 from estadisticas.domain.events.movimiento_guardado_event import MovimientoGuardadoEvent
+from estadisticas.domain.events.sesion_cerrada_event import SesionCerradaEvent
 from estadisticas.domain.exceptions.evento_invalido_exception import EventoInvalidoException
 from estadisticas.domain.repositories.i_membresia_command_repository import IMembresiaCommandRepository
 from estadisticas.domain.repositories.i_movimiento_command_repository import IMovimientoCommandRepository
 from estadisticas.domain.repositories.i_progreso_command_repository import IProgresoCommandRepository
+from estadisticas.domain.repositories.i_sesion_cerrada_command_repository import ISesionCerradaCommandRepository
 from estadisticas.domain.services.interpretacion import interpretar
 
 logger = logging.getLogger(__name__)
@@ -44,6 +46,7 @@ class ProcesarLoteUseCase(IProcesarLoteUseCase):
         movimientos: IMovimientoCommandRepository,
         membresias: IMembresiaCommandRepository,
         progreso: IProgresoCommandRepository,
+        sesiones: ISesionCerradaCommandRepository,
         aparcados: IAparcados,
         trazas: ITrazas,
         topics: dict[str, Topic],  # {"gastos.movimientos": Topic.MOVIMIENTOS, …}: los nombres son configuración
@@ -52,6 +55,7 @@ class ProcesarLoteUseCase(IProcesarLoteUseCase):
         self.movimientos = movimientos
         self.membresias = membresias
         self.progreso = progreso
+        self.sesiones = sesiones
         self.aparcados = aparcados
         self.trazas = trazas
         self.topics = topics
@@ -106,6 +110,8 @@ class ProcesarLoteUseCase(IProcesarLoteUseCase):
             case MembresiaEliminadaEvent(hogar_id, usuario_id, version):
                 borrada = self.membresias.eliminar(hogar_id, usuario_id, version)
                 return Resultado.BORRADO if borrada else Resultado.IGNORADO
+            case SesionCerradaEvent(sid, hasta):  # módulo 92
+                return Resultado.GUARDADO if self.sesiones.guardar(sid, hasta) else Resultado.IGNORADO
             case None:
                 logger.warning("Topic desconocido: %s", m.topic)
                 return Resultado.IGNORADO

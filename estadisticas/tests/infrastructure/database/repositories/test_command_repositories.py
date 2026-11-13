@@ -150,3 +150,30 @@ def test_vaciar(e):
         e.membresias.vaciar()
         e.progreso.vaciar()
     assert (e.importes(), e.roles(), e.progresos()) == ({}, {}, {})
+
+
+def test_sesiones_cerradas_sql():
+    """Módulo 92: se recuerdan hasta que caducan sus tokens; la tabla olvida sola las que ya no hacen falta."""
+    from datetime import timedelta
+
+    from estadisticas.infrastructure.database.repositories.sesion_cerrada_command_repository_sql import (
+        SesionCerradaCommandRepositorySQL,
+    )
+    from estadisticas.infrastructure.database.repositories.sesion_cerrada_query_service_sql import (
+        SesionCerradaQueryServiceSQL,
+    )
+
+    ahora = datetime.now(UTC)
+    s = sesion()
+    with UnidadDeTrabajoSQL(s):
+        repositorio = SesionCerradaCommandRepositorySQL(s)
+        repositorio.guardar("vieja", ahora - timedelta(minutes=1))  # sus tokens ya han caducado
+        repositorio.guardar("abc", ahora + timedelta(minutes=10))
+        repositorio.guardar("abc", ahora + timedelta(minutes=5))  # otro cierre: se queda la fecha mayor
+        repositorio.guardar("otra", ahora + timedelta(minutes=10))  # y al guardar se borra la vieja
+    with sesion() as otra:
+        consultas = SesionCerradaQueryServiceSQL(otra)
+        assert consultas.cerrada("abc") and not consultas.cerrada("vieja") and not consultas.cerrada("nunca")
+        from estadisticas.infrastructure.database.models.sesion_cerrada_model import SesionCerradaModel
+
+        assert sorted(otra.scalars(select(SesionCerradaModel.sid))) == ["abc", "otra"]

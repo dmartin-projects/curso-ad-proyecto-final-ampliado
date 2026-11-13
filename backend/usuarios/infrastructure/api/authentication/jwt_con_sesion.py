@@ -3,11 +3,10 @@
 # Es lo que esta app ofrece a las demás (como oauth/infrastructure/api/authentication/): la autenticación de las
 # sesiones de la SPA (aquí), el step-up (api/permissions/autenticacion_reciente.py) y lo que las páginas del
 # authorization server usan de las sesiones (api/sessions/).
-from django.core.cache import cache
 from rest_framework import exceptions
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
-from usuarios.infrastructure.database.services.sesiones_orm import clave_cerrada
+from usuarios.infrastructure.api.sessions.peticion import sesion_cerrada
 
 
 class JWTConSesion(JWTAuthentication):
@@ -17,6 +16,6 @@ class JWTConSesion(JWTAuthentication):
 
     def get_validated_token(self, raw_token):
         token = super().get_validated_token(raw_token)
-        if (sid := token.get("sid")) and cache.get(clave_cerrada(sid)):
+        if (sid := token.get("sid")) and sesion_cerrada(sid):
             raise exceptions.AuthenticationFailed("La sesión se ha cerrado.", code="sesion_cerrada")
         return token

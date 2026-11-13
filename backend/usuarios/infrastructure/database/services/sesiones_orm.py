@@ -5,14 +5,16 @@
 # eso, la fila es la que decide: /auth/refresh/ solo renueva una sesión abierta, sin caducar y con su refresh vigente
 # (RenovarSesionUseCase). Por eso aquí no hace falta la lista negra de simplejwt, que guardaba cada refresh token entero en
 # la base de datos: de cada uno basta su jti, que no sirve para nada sin la firma.
-# Cerrar una sesión tiene dos efectos: la fila queda cerrada (su refresh ya no renueva) y su sid queda en la caché
-# durante lo que dura un access (JWTConSesion rechaza ya los access de 10 minutos que tenga).
+# Cerrar una sesión tiene tres efectos: la fila queda cerrada (su refresh ya no renueva), su sid queda en la caché
+# durante lo que dura un access (JWTConSesion rechaza ya los access de 10 minutos que tenga) y se avisa a quien valida
+# esos access sin preguntar aquí (la signal sesiones_cerradas: el servicio de estadísticas y los WebSocket).
 import hashlib
 import uuid
 from datetime import timedelta
 
 from django.conf import settings
 from django.core.cache import cache
+from django.db import transaction
 from django.utils import timezone
 
 from usuarios.application.ports.i_sesiones import ISesiones
@@ -25,6 +27,7 @@ from usuarios.domain.services.renovacion import clasificar_refresh
 from usuarios.domain.vo.autenticacion import Autenticacion
 from usuarios.domain.vo.renovacion import Renovacion
 from usuarios.infrastructure.database.models.sesion_model import Sesion as SesionModel
+from usuarios.infrastructure.signals.usuarios_signals import sesiones_cerradas
 
 
 def clave_cerrada(sid: str) -> str:
@@ -121,8 +124,18 @@ class SesionesORM(ISesiones):
         return SesionModel.objects.filter(usuario_id=usuario_id).count()
 
     def _cerrar(self, sesiones) -> int:
-        vida_del_access = int(settings.SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"].total_seconds())
-        sids = list(sesiones.values_list("sid", flat=True))
+        """El único sitio que cierra sesiones: lo que haya que hacer al cerrar una, se hace aquí y no se le olvida a
+        ninguno de los use cases que cierran (el logout, «Cerrar las demás», la contraseña, un refresh reutilizado)."""
+        vida_del_access = settings.SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"]
+        sids = [str(sid) for sid in sesiones.values_list("sid", flat=True)]
+        if not sids:
+            return 0
         for sid in sids:
-            cache.set(clave_cerrada(str(sid)), True, timeout=vida_del_access)
-        return sesiones.update(cerrada=timezone.now()) if sids else 0
+            cache.set(clave_cerrada(sid), True, timeout=int(vida_del_access.total_seconds()))
+        # El cierre y su aviso, juntos: el outbox de Kafka guarda el mensaje en esta transacción (dentro de la de un use
+        # case, un savepoint; el logout y «Cerrar las demás» llegan sin ella)
+        with transaction.atomic():
+            cerradas = sesiones.update(cerrada=timezone.now())
+            # Lo saben quienes no preguntan a Django en cada petición: el servicio de estadísticas y los WebSocket
+            sesiones_cerradas.send(sender=SesionesORM, sids=sids, hasta=timezone.now() + vida_del_access)
+        return cerradas

@@ -54,3 +54,8 @@ def emitir_a_usuario(usuario_id: int, tipo: str, datos: dict) -> None:
 def avisar_cambio_de_grupos(usuario_id: int) -> None:
     """La membresía cambió: el consumer se cierra para que el cliente reconecte con los grupos nuevos."""
     emitir_a_usuario(usuario_id, "grupos.cambiados", {})
+
+
+def cerrar_sockets_de_sesion(sid: str) -> None:
+    """Módulo 92: la sesión se ha cerrado; sus sockets abiertos, también (el ticket solo se comprueba al conectar)."""
+    _enviar(grupos.de_sesion(sid), {"type": "sesion.cerrada"})

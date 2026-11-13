@@ -25,10 +25,15 @@ from informes.infrastructure.signals.informes_signals import informe_generado
 from notificaciones.application.notificar_use_case.dtos.notificar_input_dto import NotificarInputDTO
 from notificaciones.domain.enums.tipo_notificacion import TipoNotificacion as T
 from notificaciones.infrastructure import container
-from notificaciones.infrastructure.realtime.tiempo_real import avisar_cambio_de_grupos, emitir_a_hogar
+from notificaciones.infrastructure.realtime.tiempo_real import (
+    avisar_cambio_de_grupos,
+    cerrar_sockets_de_sesion,
+    emitir_a_hogar,
+)
 from notificaciones.infrastructure.tasks.emitir_evento_hogar_task import emitir_evento_hogar
 from tickets.infrastructure.signals.tickets_signals import ticket_terminado
 from tickets.models import Ticket
+from usuarios.infrastructure.signals.usuarios_signals import sesiones_cerradas
 
 
 def notificar(**datos) -> None:
@@ -182,3 +187,14 @@ def al_generar_informe(sender, informe, **kwargs):
         hogar_id=informe.hogar_id,
         enlace=f"/hogares/{informe.hogar_id}/informes",
     )
+
+
+# ── Sesiones (módulo 92) ──
+@receiver(sesiones_cerradas, dispatch_uid="notif_sesiones_cerradas")
+def al_cerrar_sesiones(sender, sids, **kwargs):
+    # Al confirmarse el cierre: el socket de una sesión cerrada no sigue recibiendo los avisos de los hogares
+    def cerrar_sockets():
+        for sid in sids:
+            cerrar_sockets_de_sesion(sid)
+
+    transaction.on_commit(cerrar_sockets)

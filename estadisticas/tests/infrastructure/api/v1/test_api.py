@@ -105,6 +105,24 @@ def test_django_rota_la_clave_y_el_jwks_se_vuelve_a_pedir(token, jwks, par_de_cl
     assert len(jwks.pedidas) == pedidas + 1  # se acaba de pedir: no se pregunta otra vez todavía
 
 
+def test_el_access_de_una_sesion_cerrada_ya_no_vale(token):
+    """Módulo 92: Django publica en gastos.sesiones las sesiones que se cierran; el token aún no ha caducado, pero
+    su sesión ya no existe."""
+    from datetime import UTC, datetime, timedelta
+
+    from estadisticas.infrastructure.database.repositories.sesion_cerrada_command_repository_sql import (
+        SesionCerradaCommandRepositorySQL,
+    )
+
+    miembro()
+    assert get(f"{URL}/tendencia", token(5, sid="sesion-1")).status_code == 200
+    s = sesion()
+    with UnidadDeTrabajoSQL(s):
+        SesionCerradaCommandRepositorySQL(s).guardar("sesion-1", datetime.now(UTC) + timedelta(minutes=10))
+    assert get(f"{URL}/tendencia", token(5, sid="sesion-1")).status_code == 401
+    assert get(f"{URL}/tendencia", token(5, sid="sesion-2")).status_code == 200  # las demás sesiones, igual
+
+
 def test_no_miembro_es_404(token):
     miembro(usuario_id=5)
     assert get(f"{URL}/tendencia", token(6)).status_code == 404  # 404: ni siquiera se sabe si el hogar existe

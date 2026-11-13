@@ -5,6 +5,7 @@
 # MISMA transacción que el cambio que cuenta.
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
+from datetime import datetime
 
 
 class IOutbox(ABC):
@@ -23,3 +24,7 @@ class IOutbox(ABC):
 
     @abstractmethod
     def membresia_borrada(self, hogar_id: int, usuario_id: int) -> None: ...
+
+    @abstractmethod
+    def sesion_cerrada(self, sid: str, hasta: datetime) -> None:
+        """Módulo 92: para que el servicio de estadísticas rechace ya sus access tokens."""

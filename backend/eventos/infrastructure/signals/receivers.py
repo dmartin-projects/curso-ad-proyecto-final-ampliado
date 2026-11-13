@@ -10,6 +10,7 @@ from core.infrastructure.signals.red_de_seguridad import es_cascada
 from eventos.infrastructure.messaging.outbox_django import OutboxDjango
 from finanzas.models import Categoria, Movimiento
 from hogares.models import Membresia
+from usuarios.infrastructure.signals.usuarios_signals import sesiones_cerradas
 
 _outbox = OutboxDjango()
 
@@ -45,3 +46,11 @@ def antes_de_borrar_categoria(sender, instance, **kwargs):
 def al_borrar_categoria(sender, instance, **kwargs):
     if ids := getattr(instance, "_movimientos_afectados", None):
         _outbox.movimientos_cambiados(ids)
+
+
+# Módulo 92: el servicio de estadísticas valida el access token con el JWKS, sin preguntar a Django. Las sesiones que
+# se cierran viajan por el outbox (gastos.sesiones), en la misma transacción que el cierre.
+@receiver(sesiones_cerradas, dispatch_uid="eventos_sesiones_cerradas")
+def al_cerrar_sesiones(sender, sids, hasta, **kwargs):
+    for sid in sids:
+        _outbox.sesion_cerrada(sid, hasta)

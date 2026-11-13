@@ -90,3 +90,45 @@ async def test_si_le_quitan_de_un_hogar_se_cierra_para_reconectar():
 
     salida = await ws.receive_output()
     assert salida == {"type": "websocket.close", "code": 4000}
+
+
+def _entrar(usuario):
+    """Una sesión de la SPA de verdad (login por la API) y un ticket pedido con su access."""
+    from rest_framework.test import APIClient
+
+    navegador = APIClient()
+    r = navegador.post("/api/v1/auth/login/", {"email": usuario.email, "password": "clave-segura-123"})
+    navegador.credentials(HTTP_AUTHORIZATION=f"Bearer {r.json()['access']}")
+    return navegador
+
+
+def _ticket(navegador) -> str:
+    return navegador.post("/api/v1/notificaciones/ws-ticket/").json()["ticket"]
+
+
+async def test_cerrar_la_sesion_cierra_su_socket_y_no_los_demas():
+    """Módulo 92: el ticket se comprueba al conectar; después, el socket sigue abierto. Cerrar su sesión (aquí, con
+    «Cerrar las demás» desde otro dispositivo) lo cierra: un portátil olvidado deja de recibir los avisos."""
+    usuario = await sync_to_async(UsuarioFactory)()
+    portatil, movil = await sync_to_async(_entrar)(usuario), await sync_to_async(_entrar)(usuario)
+    ws_movil, conectado, _ = await conectar(ticket=await sync_to_async(_ticket)(movil))
+    assert conectado
+    await ws_movil.receive_json_from()
+    ws_portatil, _, _ = await conectar(ticket=await sync_to_async(_ticket)(portatil))
+    await ws_portatil.receive_json_from()
+
+    await sync_to_async(portatil.post)("/api/v1/auth/sesiones/cerrar-las-demas/")
+
+    assert await ws_movil.receive_output() == {"type": "websocket.close", "code": 4401}
+    assert await ws_portatil.receive_nothing()  # el de la sesión que sigue abierta, igual
+    await ws_portatil.disconnect()
+
+
+async def test_un_ticket_de_una_sesion_ya_cerrada_no_abre_el_socket():
+    """Cerrada en los 30 s entre pedir el ticket y conectar: el aviso a su grupo llegó antes que el socket."""
+    usuario = await sync_to_async(UsuarioFactory)()
+    portatil, movil = await sync_to_async(_entrar)(usuario), await sync_to_async(_entrar)(usuario)
+    ticket = await sync_to_async(_ticket)(movil)
+    await sync_to_async(portatil.post)("/api/v1/auth/sesiones/cerrar-las-demas/")
+    ws, _, _ = await conectar(ticket=ticket)
+    assert await ws.receive_output() == {"type": "websocket.close", "code": 4401}

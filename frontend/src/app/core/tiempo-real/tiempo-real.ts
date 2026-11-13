@@ -44,6 +44,8 @@ export function urlWebSocket(
  * Una única conexión WebSocket para toda la app, solo mientras hay sesión:
  * - se autentica con un ticket de un solo uso (el JWT nunca va en la URL, módulo 76);
  * - si el servidor la cierra limpiamente (4000: cambiaron mis hogares; 4401: ticket caducado) reconecta con otro ticket;
+ *   4401 es también «tu sesión se ha cerrado» (módulo 92): entonces el access ya no vale para pedir el ticket, el
+ *   refresh tampoco, y la sesión de la SPA se cierra como en cualquier otra petición;
  * - si se cae, reintenta con espera creciente (1 s, 2 s, 4 s… hasta 30 s);
  * - manda un "ping" cada 25 s para que ningún proxy la cierre por inactividad.
  */

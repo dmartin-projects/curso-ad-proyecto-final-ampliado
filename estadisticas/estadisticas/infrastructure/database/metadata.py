@@ -6,7 +6,8 @@ from estadisticas.infrastructure.database.models.base import Base
 from estadisticas.infrastructure.database.models.membresia_model import MembresiaModel
 from estadisticas.infrastructure.database.models.movimiento_model import MovimientoModel
 from estadisticas.infrastructure.database.models.progreso_model import ProgresoModel
+from estadisticas.infrastructure.database.models.sesion_cerrada_model import SesionCerradaModel
 
 metadata = Base.metadata
 
-__all__ = ["metadata", "MembresiaModel", "MovimientoModel", "ProgresoModel"]
+__all__ = ["metadata", "MembresiaModel", "MovimientoModel", "ProgresoModel", "SesionCerradaModel"]

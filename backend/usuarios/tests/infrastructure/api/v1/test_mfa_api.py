@@ -11,6 +11,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from conftest import UsuarioFactory
+from eventos.models import EventoPendiente
 from usuarios.application.empezar_registro_passkey_use_case.dtos.empezar_registro_passkey_input_dto import (
     EmpezarRegistroPasskeyInputDTO,
 )
@@ -258,8 +259,12 @@ def test_ver_las_sesiones_y_cerrar_las_demas():
     sesiones = portatil.get(A + "sesiones/").json()
     assert {(s["dispositivo"], s["actual"]) for s in sesiones} == {("Chrome en macOS", True), ("Safari en iOS", False)}
     assert all(s["ip"] == "127.0.0.0/24" and s["factores"] == ["contrasena"] for s in sesiones)
+    sid_movil = next(s["sid"] for s in sesiones if not s["actual"])
     assert portatil.post(A + "sesiones/cerrar-las-demas/").json() == {"cerradas": 1}
     assert movil.get(A + "me/").status_code == 401  # su access, rechazado ya (no a los 10 minutos)
+    # y el servicio de estadísticas, que valida el access sin preguntar aquí, se entera por Kafka (el outbox)
+    (aviso,) = EventoPendiente.objects.filter(topic="gastos.sesiones")
+    assert (aviso.clave, aviso.tipo, aviso.valor["sid"]) == (sid_movil, "sesion.cerrada", sid_movil)
     assert movil_nav.post(A + "refresh/").status_code == 401  # y su refresh no renueva
     assert portatil.get(A + "me/").status_code == 200
     (actual,) = portatil.get(A + "sesiones/").json()

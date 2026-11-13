@@ -46,6 +46,7 @@ from estadisticas.application.reconstruir_proyeccion_use_case.reconstruir_proyec
 from estadisticas.domain.enums.topic import Topic
 from estadisticas.domain.repositories.i_membresia_query_service import IMembresiaQueryService
 from estadisticas.domain.repositories.i_progreso_query_service import IProgresoQueryService
+from estadisticas.domain.repositories.i_sesion_cerrada_query_service import ISesionCerradaQueryService
 from estadisticas.infrastructure.clock.reloj_sistema import RelojSistema
 from estadisticas.infrastructure.database import sesiones
 from estadisticas.infrastructure.database.repositories.membresia_command_repository_sql import (
@@ -60,6 +61,12 @@ from estadisticas.infrastructure.database.repositories.progreso_command_reposito
     ProgresoCommandRepositorySQL,
 )
 from estadisticas.infrastructure.database.repositories.progreso_query_service_sql import ProgresoQueryServiceSQL
+from estadisticas.infrastructure.database.repositories.sesion_cerrada_command_repository_sql import (
+    SesionCerradaCommandRepositorySQL,
+)
+from estadisticas.infrastructure.database.repositories.sesion_cerrada_query_service_sql import (
+    SesionCerradaQueryServiceSQL,
+)
 from estadisticas.infrastructure.database.unidad_de_trabajo_sql import UnidadDeTrabajoSQL
 from estadisticas.infrastructure.messaging.aparcados_kafka import AparcadosKafka
 from estadisticas.infrastructure.messaging.grupo_kafka import GrupoKafka
@@ -94,13 +101,18 @@ def emisor_jwt() -> str:
     return ajustes().jwt_issuer
 
 
-# ── Query services que usa la API fuera de un use case (el permiso por hogar y la salud) ──
+# ── Query services que usa la API fuera de un use case (permisos, salud y sesiones cerradas) ──
 def membresia_query_service(s: Sesion) -> IMembresiaQueryService:
     return MembresiaQueryServiceSQL(s)
 
 
 def progreso_query_service(s: Sesion) -> IProgresoQueryService:
     return ProgresoQueryServiceSQL(s)
+
+
+def sesion_cerrada_query_service(s: Sesion) -> ISesionCerradaQueryService:
+    """Módulo 92: la autenticación rechaza los access tokens de una sesión ya cerrada en Gastos."""
+    return SesionCerradaQueryServiceSQL(s)
 
 
 # ── Los use cases de consulta (la API) ──
@@ -131,9 +143,14 @@ def procesar_lote() -> IProcesarLoteUseCase:
         movimientos=MovimientoCommandRepositorySQL(s),
         membresias=MembresiaCommandRepositorySQL(s),
         progreso=ProgresoCommandRepositorySQL(s),
+        sesiones=SesionCerradaCommandRepositorySQL(s),
         aparcados=AparcadosKafka(a.kafka_bootstrap_servers, a.topic_dlq),
         trazas=TrazasOTel(),
-        topics={a.topic_movimientos: Topic.MOVIMIENTOS, a.topic_membresias: Topic.MEMBRESIAS},
+        topics={
+            a.topic_movimientos: Topic.MOVIMIENTOS,
+            a.topic_membresias: Topic.MEMBRESIAS,
+            a.topic_sesiones: Topic.SESIONES,
+        },
     )
 
 

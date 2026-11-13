@@ -1,4 +1,4 @@
-# notificaciones/infrastructure/websocket/consumers.py — adapter de entrada: el WebSocket (módulos 76 y 88)
+# notificaciones/infrastructure/websocket/consumers.py — adapter de entrada: el WebSocket (módulos 76, 88 y 92)
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
@@ -22,6 +22,8 @@ class NotificacionesConsumer(AsyncJsonWebsocketConsumer):
             return
         estado = await self._estado_inicial(usuario.pk)
         self.grupos = [grupos.de_usuario(usuario.pk), *(grupos.de_hogar(h) for h in estado.hogares)]
+        if sid := self.scope.get("sid"):  # módulo 92: cerrar la sesión cierra este socket
+            self.grupos.append(grupos.de_sesion(sid))
         for grupo in self.grupos:
             await self.channel_layer.group_add(grupo, self.channel_name)
         await self.accept()
@@ -46,6 +48,9 @@ class NotificacionesConsumer(AsyncJsonWebsocketConsumer):
 
     async def grupos_cambiados(self, evento):
         await self.close(code=4000)  # el cliente reconecta y recibe los grupos actualizados
+
+    async def sesion_cerrada(self, evento):
+        await self.close(code=4401)  # módulo 92: como un ticket que no vale; el cliente ya no tiene sesión
 
     @database_sync_to_async
     def _estado_inicial(self, usuario_id):

@@ -124,7 +124,11 @@ def leer_csv(contenido: bytes) -> Lectura:
                 importe = parsear_importe(fila[columnas["importe"]])
             else:  # dos columnas: cargo (positivo, es un gasto) y abono
                 cargo, abono = fila[columnas["cargo"]].strip(), fila[columnas["abono"]].strip()
-                importe = -abs(parsear_importe(cargo)) if cargo else parsear_importe(abono)
+                # Por el valor, no por el texto: muchos bancos rellenan con "0,00" la columna que no toca
+                importe = (parsear_importe(abono) if abono else 0) - abs(parsear_importe(cargo) if cargo else 0)
+            if importe == 0:  # una comisión de 0,00: no es un movimiento (y la constraint lo rechazaría)
+                lectura.aviso(numero, "Fila sin importe: se ignora.")
+                continue
             saldo = (
                 parsear_importe(fila[columnas["saldo"]]) if "saldo" in columnas and fila[columnas["saldo"]] else None
             )
@@ -174,7 +178,9 @@ def leer_pdf(contenido: bytes) -> Lectura:
 
     lectura = Lectura()
     for numero, partes in enumerate(registros, start=1):
-        if m := REGISTRO.match(" ".join(partes)):
+        if (m := REGISTRO.match(" ".join(partes))) and parsear_importe(m["importe"]) == 0:
+            lectura.aviso(numero, "Fila sin importe: se ignora.")
+        elif m:
             lectura.filas.append(
                 FilaLeida(
                     numero=numero,

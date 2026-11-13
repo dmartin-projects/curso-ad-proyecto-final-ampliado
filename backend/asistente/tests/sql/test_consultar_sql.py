@@ -58,6 +58,15 @@ def test_la_tool_da_al_modelo_poco_y_a_la_interfaz_todo():
     assert isinstance(r.artefacto, ConsultaSQL) and len(r.artefacto.filas) == 60
 
 
+def test_una_celda_enorme_se_recorta_tambien_en_el_artefacto():
+    """El LIMIT cuenta filas, no bytes: select repeat('x', 500000000) pasa la validación y el EXPLAIN."""
+    enorme = ResultadoSQL(("texto", "lista"), (("x" * 10_000, list(range(1000))),), False, 5)
+    tool = ConsultarSQLTool(consultas=ConsultasSQLFake(enorme))
+    r = tool.ejecutar(contexto(), tool.validar('{"sql": "select repeat(\'x\', 10000), array_agg(1)"}'))
+    texto, lista = r.artefacto.filas[0]
+    assert len(texto) == 501 and texto.endswith("…") and len(lista) == 50
+
+
 def test_un_error_de_postgres_vuelve_al_modelo():
     tool = ConsultarSQLTool(consultas=ConsultasSQLFake(ConsultaSQLException('Error de PostgreSQL: column "total" no')))
     with pytest.raises(ConsultaSQLException, match="total"):

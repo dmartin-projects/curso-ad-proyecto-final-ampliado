@@ -54,12 +54,21 @@ class ConsultarSQLTool(Tool):
         return ConArtefacto(para_el_modelo, ConsultaSQL(sql, r.columnas, tuple(tuple(f) for f in filas), r.recortado))
 
 
+# El LIMIT cuenta filas, no bytes: un repeat('x', 500000000) o un string_agg(concepto, ',') pasan la validación, cuestan
+# casi nada según el EXPLAIN y devuelven una celda de cientos de MB. Al modelo no le llega (Agente, max_caracteres_
+# resultado), pero el artefacto (la tabla de la interfaz, el mensaje guardado) sí: cada texto, como mucho esto
+MAX_CARACTERES_CELDA = 500
+
+
 def _json(valor):
-    """Lo que PostgreSQL devuelve, en JSON: los importes como texto con dos decimales (como euros(), módulo 95)."""
+    """Lo que PostgreSQL devuelve, en JSON: los importes como texto con dos decimales (como euros(), módulo 95), y los
+    textos recortados."""
     if isinstance(valor, Decimal):
         return f"{valor:.2f}"
     if isinstance(valor, date):
         return valor.isoformat()
+    if isinstance(valor, str) and len(valor) > MAX_CARACTERES_CELDA:
+        return valor[:MAX_CARACTERES_CELDA] + "…"
     if isinstance(valor, list | tuple):
-        return [_json(v) for v in valor]
+        return [_json(v) for v in valor[:50]]  # un array_agg: tampoco sin fin
     return valor

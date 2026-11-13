@@ -77,6 +77,10 @@ class ConsultasSQLPostgres(IConsultasSQL):
                         )
                     c.execute(envuelta, parametros)
                     columnas = tuple(d.name for d in c.description)
+                    # El LIMIT de la consulta envuelta es lo que acota: con un cursor de cliente, psycopg ya tiene
+                    # todo el resultado en memoria tras el execute, y fetchmany solo elige cuántas filas devolver.
+                    # Ni el LIMIT ni work_mem acotan el TAMAÑO de una fila (repeat, string_agg): eso se recorta al
+                    # convertirla (consultar_sql_tool._json); el statement_timeout limita el tiempo para construirla
                     filas = c.fetchmany(limite + 1)
                 finally:
                     _contexto(pid, None)

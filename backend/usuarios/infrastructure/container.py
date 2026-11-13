@@ -1,6 +1,12 @@
 # usuarios/infrastructure/container.py — composition root de las cuentas (módulos 88, 91 y 92)
 from core.infrastructure.clock.reloj_django import RelojDjango
 from core.infrastructure.database.unidad_de_trabajo_django import UnidadDeTrabajoDjango
+from usuarios.application.avisar_acceso_concedido_use_case.avisar_acceso_concedido_use_case import (
+    AvisarAccesoConcedidoUseCase,
+)
+from usuarios.application.avisar_acceso_concedido_use_case.i_avisar_acceso_concedido_use_case import (
+    IAvisarAccesoConcedidoUseCase,
+)
 from usuarios.application.borrar_passkey_use_case.borrar_passkey_use_case import BorrarPasskeyUseCase
 from usuarios.application.borrar_passkey_use_case.i_borrar_passkey_use_case import IBorrarPasskeyUseCase
 from usuarios.application.cambiar_contrasena_use_case.cambiar_contrasena_use_case import CambiarContrasenaUseCase
@@ -262,6 +268,10 @@ def completar_segundo_factor() -> ICompletarSegundoFactorUseCase:
 
 def obtener_login_pendiente() -> IObtenerLoginPendienteUseCase:
     return ObtenerLoginPendienteUseCase(pendientes=PendientesEnCache())
+
+
+def avisar_acceso_concedido() -> IAvisarAccesoConcedidoUseCase:
+    return AvisarAccesoConcedidoUseCase(eventos=PublicadorEventosDjango())
 
 
 def obtener_factores() -> IObtenerFactoresUseCase:

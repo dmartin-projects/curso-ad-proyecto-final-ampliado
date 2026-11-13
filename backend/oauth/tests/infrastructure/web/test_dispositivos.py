@@ -3,6 +3,7 @@
 from datetime import timedelta
 
 import pytest
+from django.core import mail
 from django.test import Client
 from django.utils import timezone
 from oauth2_provider.models import DeviceGrant
@@ -89,6 +90,17 @@ def test_si_la_persona_cancela(tele, time_machine):
     escribir_y_decidir(persona(), d["user_code"], "deny")
     time_machine.move_to(timezone.now() + timedelta(seconds=5))
     assert preguntar(d["device_code"]).json()["error"] == "access_denied"
+
+
+def test_aceptar_avisa_por_email_y_cancelar_no(tele, django_capture_on_commit_callbacks):
+    ana = UsuarioFactory(email="ana@example.com")
+    with django_capture_on_commit_callbacks(execute=True):
+        escribir_y_decidir(persona(ana), pedir_codigo().json()["user_code"], "deny")
+        assert mail.outbox == []
+        escribir_y_decidir(persona(ana), pedir_codigo().json()["user_code"])
+    # (el otro email es el del inicio de sesión desde un navegador nuevo)
+    (aviso,) = [m for m in mail.outbox if m.subject == "Cambio de seguridad en tu cuenta de Gastos"]
+    assert aviso.to == ["ana@example.com"] and "a la aplicación «gastos-tv»" in aviso.body
 
 
 def test_el_codigo_caduca(tele, time_machine):

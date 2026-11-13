@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 import jwt
 import pytest
 from django.contrib.auth.hashers import check_password
+from django.core import mail
 from django.test import Client
 from django.utils import timezone
 from oauth2_provider.models import AccessToken, Application, RefreshToken
@@ -246,6 +247,18 @@ def test_cancelar_devuelve_access_denied(cli, navegador):
     _, challenge = pkce()
     r = consentir(navegador, peticion(challenge), permitir=False)
     assert vuelta(r) == {"error": "access_denied", "state": "estado-123", "iss": EMISOR}
+
+
+def test_dar_acceso_avisa_por_email(cli, navegador, django_capture_on_commit_callbacks):
+    """Módulo 92: el consentimiento no pide step-up (§6.1), así que quien da el acceso se entera por email."""
+    _, challenge = pkce()
+    with django_capture_on_commit_callbacks(execute=True):
+        consentir(navegador, peticion(challenge), permitir=False)
+        assert mail.outbox == []  # cancelar no da acceso
+        consentir(navegador, peticion(challenge))
+    (aviso,) = mail.outbox
+    assert aviso.to == ["ana@example.com"] and "a la aplicación «gastos-cli»" in aviso.body
+    assert "/aplicaciones" in aviso.body
 
 
 def test_la_pantalla_de_consentimiento(cli, navegador):

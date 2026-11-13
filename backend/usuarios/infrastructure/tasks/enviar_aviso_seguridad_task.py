@@ -32,6 +32,10 @@ AVISOS = {  # lazy: se traducen al usarse, en el idioma de cada usuario
         "Hemos cerrado la sesión «%(detalle)s»: alguien ha usado un token suyo que ya no valía, y eso suele "
         "significar que se lo han copiado."
     ),
+    "aplicacion_conectada": gettext_lazy(
+        "Has dado acceso a tu cuenta a la aplicación «%(detalle)s». Las aplicaciones con acceso, y cómo retirárselo, "
+        "están en %(aplicaciones)s."
+    ),
     "contrasena_recuperada": gettext_lazy(
         "Se ha elegido una contraseña nueva con el enlace de recuperación y hemos cerrado todas las sesiones "
         "abiertas. Las aplicaciones a las que diste acceso lo conservan: si no reconoces alguna, retírasela en "

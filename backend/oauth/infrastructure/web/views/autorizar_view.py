@@ -9,6 +9,7 @@ from oauth2_provider.models import get_application_model
 from oauth2_provider.settings import oauth2_settings
 from oauth2_provider.views import AuthorizationView
 
+from oauth.infrastructure.web.aviso_de_acceso import avisar_del_acceso
 from usuarios.application.obtener_factores_use_case.dtos.obtener_factores_input_dto import ObtenerFactoresInputDTO
 from usuarios.domain.services.factores import ACR_MULTIFACTOR
 from usuarios.infrastructure import container as cuentas
@@ -111,7 +112,10 @@ class AutorizarView(AuthorizationView):
         """Módulo 92: cómo se autenticó quien da el acceso (amr, acr, auth_time) viaja con el code hasta el ID token.
         oauthlib copia cada credencial a su Request: el validador la guarda junto al code (server/validador_gastos.py)."""
         credentials = {**credentials, "autenticacion": request.session.get(SESION_DJANGO)}
-        return super().create_authorization_response(request, scopes, credentials, allow)
+        respuesta = super().create_authorization_response(request, scopes, credentials, allow)
+        if allow:  # (si oauthlib rechaza la petición, lanza antes: no hay acceso del que avisar)
+            avisar_del_acceso(request.user.pk, credentials["client_id"])
+        return respuesta
 
     def redirect(self, redirect_to, application):
         """La vuelta al cliente lleva siempre `iss` (RFC 9207 §2): DOT 3.4 lo pone en las respuestas con code, pero

@@ -23,6 +23,11 @@ AVISOS = {  # lazy: se traducen al usarse, en el idioma de cada usuario
         "Tras demasiados fallos seguidos, la verificación en dos pasos de tu cuenta está bloqueada. Para "
         "desbloquearla, recupera tu contraseña con «¿Has olvidado tu contraseña?» en la pantalla de entrar."
     ),
+    "codigo_de_recuperacion_usado": gettext_lazy(
+        "Se ha entrado en tu cuenta con un código de recuperación; te quedan %(detalle)s. Si has perdido el móvil, "
+        "desactiva la verificación en dos pasos y vuelve a activarla en el nuevo nada más entrar: los 5 primeros "
+        "minutos no se te pide confirmar quién eres."
+    ),
     "sesion_reutilizada": gettext_lazy(
         "Hemos cerrado la sesión «%(detalle)s»: alguien ha usado un token suyo que ya no valía, y eso suele "
         "significar que se lo han copiado."

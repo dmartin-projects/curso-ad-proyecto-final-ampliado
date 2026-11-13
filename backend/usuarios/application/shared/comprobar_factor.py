@@ -67,6 +67,9 @@ class ComprobarFactor:
             case Factor.RECUPERACION:
                 if not self.codigos.usar(usuario_id, codigo):
                     raise CodigoNoValidoException()
+                # Quien usa uno ha perdido el móvil... o tiene la contraseña y la hoja de los códigos: que lo sepa
+                quedan = self.codigos.quedan(usuario_id)
+                self.eventos.publicar(SeguridadCambiadaEvent(usuario_id, "codigo_de_recuperacion_usado", str(quedan)))
             case Factor.CONTRASENA:
                 if not self.cuentas.comprobar_contrasena(usuario_id, codigo):
                     raise ContrasenaIncorrectaException()

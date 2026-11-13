@@ -58,6 +58,7 @@ def test_un_codigo_de_recuperacion_vale_una_vez():
     with pytest.raises(CodigoNoValidoException):
         segundo(mundo, entrar(mundo, ana).clave, Factor.RECUPERACION, codigo)
     assert mundo.codigos.quedan(ana) == 9
+    assert SeguridadCambiadaEvent(ana, "codigo_de_recuperacion_usado", "9") in mundo.eventos.publicados  # un aviso
 
 
 def test_cinco_intentos_por_login_y_vuelta_a_la_contrasena():

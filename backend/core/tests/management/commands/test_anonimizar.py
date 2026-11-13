@@ -73,3 +73,25 @@ def test_pide_confirmacion_y_una_clave_de_verdad(datos_reales, monkeypatch):
     monkeypatch.setenv("STAGING_PASSWORD", "corta")
     with pytest.raises(CommandError, match="STAGING_PASSWORD"):
         call_command("anonimizar", "--si")
+
+
+def test_cada_modelo_con_texto_esta_clasificado():
+    """Un modelo nuevo con texto (CharField, TextField, JSONField, archivos) tiene que estar en TRATADOS o en
+    SIN_DATOS_PERSONALES. Si no, staging recibiría sus datos tal cual sin que nadie lo decidiera: así le pasó al
+    asistente (Parte 7) y a las importaciones."""
+    from django.apps import apps
+    from django.conf import settings
+    from django.db import models
+
+    from core.management.commands.anonimizar import SIN_DATOS_PERSONALES, TRATADOS
+
+    con_texto = (models.CharField, models.TextField, models.JSONField, models.FileField, models.BinaryField)
+    nuestras = {a.split(".")[0] for a in settings.INSTALLED_APPS if not a.startswith(("django.", "rest_framework"))}
+    sin_clasificar = sorted(
+        m._meta.label
+        for m in apps.get_models()
+        if m._meta.app_label in nuestras
+        and any(isinstance(f, con_texto) and not f.choices for f in m._meta.get_fields())
+        and m._meta.label not in TRATADOS | SIN_DATOS_PERSONALES.keys()
+    )
+    assert sin_clasificar == [], f"Decide en anonimizar.py qué se hace con: {sin_clasificar}"

@@ -1,8 +1,11 @@
 # core/domain/vo/dinero.py — value object (módulo 87)
 from dataclasses import dataclass
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+
+from core.domain.exceptions.validacion_exception import ValidacionException
 
 CENTIMO = Decimal("0.01")
+MAXIMO = Decimal("9999999999.99")  # el de las columnas (max_digits=12, decimal_places=2): más, un DataError (500)
 
 
 @dataclass(frozen=True, slots=True, order=True)
@@ -19,7 +22,16 @@ class Dinero:
     def __post_init__(self):
         if isinstance(self.cantidad, float):
             raise TypeError("Dinero no acepta float: usa Decimal o str")
-        object.__setattr__(self, "cantidad", Decimal(self.cantidad).quantize(CENTIMO, rounding=ROUND_HALF_UP))
+        # La regla vale para cualquier punto de entrada, no solo para el DecimalField de DRF: ni "abc", ni NaN (que
+        # PostgreSQL guarda en un numeric y convierte en NaN cualquier SUM), ni Infinity, ni más de lo que cabe
+        try:
+            cantidad = Decimal(self.cantidad)
+            valido = cantidad.is_finite() and abs(cantidad) <= MAXIMO
+        except (InvalidOperation, TypeError, ValueError):
+            valido = False
+        if not valido:
+            raise ValidacionException(f"El importe tiene que ser un número de hasta {MAXIMO}.", campo="importe")
+        object.__setattr__(self, "cantidad", cantidad.quantize(CENTIMO, rounding=ROUND_HALF_UP))
 
     @classmethod
     def cero(cls) -> "Dinero":

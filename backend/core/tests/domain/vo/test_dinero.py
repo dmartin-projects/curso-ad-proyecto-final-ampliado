@@ -4,6 +4,7 @@ from decimal import Decimal
 
 import pytest
 
+from core.domain.exceptions.validacion_exception import ValidacionException
 from core.domain.vo.dinero import Dinero
 
 
@@ -19,3 +20,12 @@ def test_dinero_opera_y_no_acepta_float():
     assert Dinero("-1").es_gasto and Dinero.cero().es_cero
     with pytest.raises(TypeError):
         Dinero(0.1)
+
+
+@pytest.mark.parametrize("valor", ["NaN", "Infinity", "-Infinity", "abc", "1e30", "10000000000"])
+def test_dinero_no_admite_lo_que_no_es_un_importe(valor):
+    # La regla vale para cualquier punto de entrada (un comando, una tool del asistente), no solo para la API.
+    # NaN, además, PostgreSQL lo guarda en un numeric, y cualquier SUM del dashboard pasaría a ser NaN
+    with pytest.raises(ValidacionException) as e:
+        Dinero(valor)
+    assert e.value.campo == "importe"

@@ -66,9 +66,9 @@ class MiembrosViewSet(
         return Response(self.get_serializer([presentar(m) for m in miembros], many=True).data)
 
     def perform_update(self, serializer):
-        entrada = CambiarRolInputDTO(
-            self.hogar.pk, self.actor, serializer.instance.pk, serializer.validated_data["rol"]
-        )
+        # PATCH es parcial: sin "rol" (un {} o solo campos de lectura) no cambia nada, en vez de un KeyError (500)
+        rol = serializer.validated_data.get("rol", serializer.instance.rol)
+        entrada = CambiarRolInputDTO(self.hogar.pk, self.actor, serializer.instance.pk, rol)
         container.cambiar_rol().ejecutar(entrada)
         serializer.instance = self._leer(serializer.instance.pk)
 

@@ -34,8 +34,11 @@ cp infra/Caddyfile ../edge/caddy/Caddyfile
 # Su sitio en Caddy: un archivo por entorno, con el secreto de Vercel (solo legible por este usuario)
 (
   umask 077
-  printf '# Generado por desplegar.sh (%s): no lo edites\n%s {\n\timport api web-%s:8000 estadisticas-%s:8000 %s\n}\n' \
-    "$ENTORNO" "$API_HOST" "$ENTORNO" "$ENTORNO" "$(valor ORIGEN_SECRETO)" > "../edge/caddy/entornos/$ENTORNO.caddy"
+  # Ejercicio 4: durante una rotación valen el nuevo y el anterior (ORIGEN_SECRETO_ANTERIOR), hasta que Vercel tenga el nuevo
+  SECRETO=$(valor ORIGEN_SECRETO)
+  ANTERIOR_SECRETO=$(valor ORIGEN_SECRETO_ANTERIOR || true) # si no está, grep falla: con set -e, el script pararía
+  printf '# Generado por desplegar.sh (%s): no lo edites\n%s {\n\timport api web-%s:8000 estadisticas-%s:8000 %s %s\n}\n' \
+    "$ENTORNO" "$API_HOST" "$ENTORNO" "$ENTORNO" "$SECRETO" "${ANTERIOR_SECRETO:-$SECRETO}" > "../edge/caddy/entornos/$ENTORNO.caddy"
 )
 printf 'ACME_EMAIL=%s\n' "$(valor ACME_EMAIL)" > ../edge/.env
 $EDGE up -d --quiet-pull                        # crea Caddy si no existe (no lo recrea si nada cambió)

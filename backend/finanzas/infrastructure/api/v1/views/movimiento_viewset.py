@@ -13,6 +13,7 @@ from core.infrastructure.api.condiciones import CABECERA_IF_MATCH, etag_de, vers
 from core.infrastructure.api.idempotencia import CABECERA_IDEMPOTENCIA, idempotente
 from core.infrastructure.api.pagination.paginacion_cursor import PaginacionCursor
 from core.infrastructure.api.pagination.paginacion_estandar import PaginacionEstandar
+from core.infrastructure.api.streaming import en_asincrono
 from core.infrastructure.api.views import consultas
 from core.infrastructure.api.views.roles import roles_de
 from core.infrastructure.hojas_de_calculo.celdas_de_texto import texto_csv
@@ -191,8 +192,10 @@ class MovimientoViewSet(AceptaOAuth, DelHogarViewSet):
             )
             for f in filas
         )
+        # Asíncrono: con ASGI, un generador síncrono se consumiría entero antes de enviar nada (core/.../streaming.py)
         respuesta = StreamingHttpResponse(
-            (x for bloque in ([cabecera], lineas) for x in bloque), content_type="text/csv; charset=utf-8"
+            en_asincrono(x for bloque in ([cabecera], lineas) for x in bloque), content_type="text/csv; charset=utf-8"
         )
         respuesta["Content-Disposition"] = f'attachment; filename="movimientos-{self.hogar.pk}.csv"'
+        respuesta["X-Accel-Buffering"] = "no"  # y que el proxy no lo acumule tampoco (módulo 65)
         return respuesta

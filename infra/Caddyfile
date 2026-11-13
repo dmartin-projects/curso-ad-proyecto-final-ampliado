@@ -1,7 +1,7 @@
 # infra/Caddyfile — la puerta de la VM (módulos 65, 83 y 86): SOLO la API, para los dos entornos
 # Angular ya no está aquí (lo sirve Vercel). Cada entorno se registra con su propio sitio, que escribe
-# desplegar.sh en entornos/<entorno>.caddy (host y secreto). Ejercicio 4: así un entorno se añade o cambia con
-# "caddy reload" (sin cortes), en vez de recrear el contenedor, que cortaba también al otro entorno.
+# desplegar.sh en entornos/<entorno>.caddy (host y secreto). Así un entorno se añade o cambia con "caddy reload"
+# (sin cortes), en vez de recrear el contenedor, que cortaría también al otro entorno (módulo 86, §7).
 {
 	{$CADDY_GLOBAL}
 	email {$ACME_EMAIL}

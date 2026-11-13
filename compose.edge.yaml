@@ -1,5 +1,6 @@
 # compose.edge.yaml — la puerta de la VM (módulo 86): Caddy, el ÚNICO que publica puertos 80/443, delante de
-# los dos entornos. Vive en /opt/gastos/edge; cada desplegar.sh lo actualiza y registra su entorno (edge.env).
+# los dos entornos. Vive en /opt/gastos/edge; cada desplegar.sh lo actualiza y registra su entorno
+# (caddy/entornos/<entorno>.caddy).
 name: gastos-edge
 services:
   caddy:

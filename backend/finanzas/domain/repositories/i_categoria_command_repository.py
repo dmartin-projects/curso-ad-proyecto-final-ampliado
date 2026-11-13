@@ -16,6 +16,12 @@ class ICategoriaCommandRepository(ABC):
     def tiene_hijas(self, categoria_id: int) -> bool: ...
 
     @abstractmethod
+    def bloquear_arbol(self, hogar_id: int) -> None:
+        """Dentro de una transacción: hasta el commit, nadie más cambia el árbol de categorías de ese hogar. La regla de
+        los dos niveles se comprueba LEYENDO (el padre es raíz, la que se cuelga no tiene hijas), y dos peticiones a la
+        vez podrían cumplirla cada una con lo que leyó y dejar tres niveles entre las dos."""
+
+    @abstractmethod
     def guardar(self, categoria: Categoria) -> None:
         """Inserta o actualiza. Un nombre repetido en el mismo nivel: CategoriaDuplicadaException."""
 

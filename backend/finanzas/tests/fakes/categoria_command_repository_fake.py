@@ -15,6 +15,9 @@ class CategoriaCommandRepositoryFake(AlmacenEnMemoria, ICategoriaCommandReposito
     def del_hogar(self, hogar_id):
         return sorted((copia(c) for c in self._datos.values() if c.hogar_id == hogar_id), key=lambda c: c.orden)
 
+    def bloquear_arbol(self, hogar_id):
+        pass  # en memoria no hay otra petición a la vez (la carrera se prueba con PostgreSQL)
+
     def tiene_hijas(self, categoria_id):
         return any(c.padre_id == categoria_id for c in self._datos.values())
 

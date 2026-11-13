@@ -30,6 +30,7 @@ class CrearCategoriaUseCase(ICrearCategoriaUseCase):
         with self.uow:
             padre = None
             if entrada.padre_id is not None:
+                self.categorias.bloquear_arbol(entrada.hogar_id)  # que el padre no deje de ser raíz antes del commit
                 padre = exigir_categoria(self.categorias, entrada.hogar_id, entrada.padre_id, "padre")
             categoria.colgar_de(padre, tiene_hijas=False)  # nueva: sin hijas
             self.categorias.guardar(categoria)

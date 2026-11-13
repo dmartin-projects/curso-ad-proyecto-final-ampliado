@@ -24,6 +24,8 @@ class ModificarCategoriaUseCase(IModificarCategoriaUseCase):
         entrada.actor.exigir(self.rol_minimo)
         cambios = dict(entrada.cambios)
         with self.uow:
+            if "padre_id" in cambios:  # la regla de los dos niveles se lee: que nadie mueva el árbol hasta el commit
+                self.categorias.bloquear_arbol(entrada.hogar_id)
             categoria = self.categorias.obtener(entrada.hogar_id, entrada.categoria_id)
             if "padre_id" in cambios:
                 padre_id = cambios.pop("padre_id")

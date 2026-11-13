@@ -31,6 +31,11 @@ class CategoriaCommandRepositoryORM(ICategoriaCommandRepository):
     def tiene_hijas(self, categoria_id: int) -> bool:
         return CategoriaModel.objects.filter(padre_id=categoria_id).exists()
 
+    def bloquear_arbol(self, hogar_id: int) -> None:
+        # Todas las del hogar, en orden de pk (dos transacciones que bloquean lo mismo en el mismo orden no se esperan en
+        # círculo: sin deadlock). Si hay un padre, hay filas que bloquear: nunca es el SELECT FOR UPDATE vacío
+        list(CategoriaModel.objects.select_for_update().filter(hogar_id=hogar_id).order_by("pk").values_list("pk"))
+
     def guardar(self, categoria: Categoria) -> None:
         fila = publicados_por_caso_de_uso(categoria_a_modelo(categoria))
         guardar_fila(fila, CAMPOS, self.errores)

@@ -1,7 +1,8 @@
 # asistente/infrastructure/sql/consultas_sql_postgres.py — el SQL del modelo, con el rol del asistente (módulo 101)
-"""Cuatro barreras, de fuera adentro:
+"""Cinco barreras, de fuera adentro:
 
 1. validar_sql (dominio): una sola consulta de lectura, sin comentarios (errores claros para el modelo);
+1b. el árbol de sqlglot (validador_sqlglot): una lista BLANCA de vistas y funciones, leída sobre el SQL ya analizado;
 2. la conexión es OTRA, la del rol `gastos_asistente_sql` (con psycopg, fuera del ORM: una conexión nueva por consulta
    y que ningún otro código de la app pueda usar por error): sin permisos de escritura y con SELECT solo en algunas
    columnas. Nunca un SET ROLE sobre la conexión de la app: `set_config('role', 'gastos', true)` en la consulta la
@@ -11,8 +12,8 @@
    después);
 4. la transacción: solo lectura, `statement_timeout` y un LIMIT por fuera (y nunca más filas de las que se leen).
 
-Los ejercicios añaden dos más: el árbol de sqlglot (entre la 1 y la 2: lista blanca de vistas y funciones) y el coste
-estimado con EXPLAIN (antes de la 4: lo absurdo ni se ejecuta). Y cada consulta deja una línea de log y una medida.
+Los ejercicios añaden: límites en el propio rol que un COMMIT no quita (ejercicio 1), el coste estimado con EXPLAIN
+(ejercicio 2: lo absurdo ni se ejecuta) y una línea de log y una medida por consulta (ejercicio 3).
 """
 
 import hashlib
@@ -39,7 +40,7 @@ consultas_sql = metrics.get_meter("gastos.asistente").create_counter(
 
 class ConsultasSQLPostgres(IConsultasSQL):
     def __init__(self, *, arbol: bool = True):
-        self.arbol = arbol  # False solo en los tests de las barreras de PostgreSQL: para probarlas sin la primera
+        self.arbol = arbol  # False solo en los tests de las barreras de PostgreSQL: para probarlas sin las de Python
 
     def disponible(self):
         return bool(settings.ASISTENTE_SQL_PASSWORD)
@@ -50,7 +51,7 @@ class ConsultasSQLPostgres(IConsultasSQL):
         auditoria = {"hogar_id": hogar_id, "sql": hashlib.sha256(sql.encode()).hexdigest()[:12]}
         try:
             if self.arbol:
-                validar_arbol(sql)  # ejercicio 1: el árbol, con una lista blanca de vistas y funciones
+                validar_arbol(sql)  # el árbol, con una lista blanca de vistas y funciones
         except ConsultaSQLException as e:
             _auditar(auditoria, "rechazada", inicio, error=str(e))
             raise

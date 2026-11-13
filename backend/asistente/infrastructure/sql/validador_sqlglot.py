@@ -1,4 +1,4 @@
-# asistente/infrastructure/sql/validador_sqlglot.py — el SQL del modelo, leído como un árbol (101, ejercicio 1)
+# asistente/infrastructure/sql/validador_sqlglot.py — el SQL del modelo, leído como un árbol (módulo 101)
 """validar_sql (dominio) mira el texto con expresiones regulares: sirve para los errores obvios, pero el SQL tiene
 demasiadas formas de decir lo mismo. sqlglot lo convierte en un árbol (AST) y aquí se recorre: qué tablas lee, qué
 funciones llama y qué tipo de sentencia es. Es una lista BLANCA (lo que se permite), no negra.

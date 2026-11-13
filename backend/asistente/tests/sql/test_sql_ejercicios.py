@@ -1,54 +1,39 @@
-"""Ejercicios del módulo 101: el SQL leído como árbol (sqlglot), el coste estimado antes de ejecutar y la auditoría."""
+"""Ejercicios del módulo 101: los límites del rol, el coste estimado antes de ejecutar y la auditoría."""
 
 import logging
 from datetime import date
 from decimal import Decimal
 
+import psycopg
 import pytest
 
 from asistente.domain.exceptions.consulta_sql_exception import ConsultaSQLException
-from asistente.infrastructure.sql.consultas_sql_postgres import ConsultasSQLPostgres
-from asistente.infrastructure.sql.validador_sqlglot import validar_arbol
+from asistente.infrastructure.sql.consultas_sql_postgres import ConsultasSQLPostgres, _datos_de_conexion
 from conftest import CategoriaFactory, CuentaFactory, HogarFactory, MovimientoFactory
 
 METRICA = "gastos.asistente.consultas_sql"
 
 
-# ── Ejercicio 1: el árbol ──
-@pytest.mark.parametrize(
-    "sql, error",
-    [
-        ("select * from public.finanzas_movimiento", "Solo las vistas"),
-        ("select * from movimientos m join usuarios_usuario u on true", "usuarios_usuario"),
-        ("select * from asistente_sql.contexto", "contexto"),
-        ("select pg_sleep(3)", "pg_sleep"),
-        ("select set_config('role', 'gastos', true)", "set_config"),
-        ("select pg_read_file('/etc/passwd')", "pg_read_file"),
-        ("select * from dblink('host=otra', 'select 1') as t(x int)", "(?i)dblink"),
-        ("with b as (delete from movimientos returning *) select * from b", "DELETE"),
-        ("select * into copia from movimientos", "INTO"),
-        ("select 1; select 2", "Una sola"),
-        ("selec concepto from movimientos", "No se entiende|Solo consultas"),
-    ],
-)
-def test_lo_que_el_arbol_no_deja(sql, error):
-    with pytest.raises(ConsultaSQLException, match=error):
-        validar_arbol(sql)
-
-
-@pytest.mark.parametrize(
-    "sql",
-    [
-        "select c.nombre, sum(m.importe) as total from movimientos m join categorias c on c.id = m.categoria_id "
-        "group by 1 order by 2",
-        "with mes as (select date_trunc('month', fecha) as mes, sum(importe) as t from movimientos group by 1) "
-        "select to_char(mes, 'YYYY-MM'), t from mes",
-        "select extract(year from fecha), count(*), coalesce(sum(importe), 0) from asistente_sql.movimientos group by 1",
-        "select nombre from cuentas union all select nombre from categorias",
-    ],
-)
-def test_lo_que_el_arbol_deja(sql):
-    validar_arbol(sql)  # sin excepción
+# ── Ejercicio 1: límites en el rol, que un COMMIT no quita ──
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("rol_sql")
+def test_el_rol_lleva_sus_limites_y_no_crea_tablas_temporales():
+    with psycopg.connect(**_datos_de_conexion(), autocommit=True) as conexion:
+        ajustes = dict(conexion.execute(
+            "select name, setting from pg_settings where name in "
+            "('default_transaction_read_only', 'statement_timeout', 'idle_in_transaction_session_timeout')"
+        ).fetchall())  # fmt: skip
+        assert ajustes == {
+            "default_transaction_read_only": "on",
+            "statement_timeout": "10000",  # milisegundos: el techo, aunque la consulta se salga de su transacción
+            "idle_in_transaction_session_timeout": "15000",
+        }
+        with pytest.raises(psycopg.errors.ReadOnlySqlTransaction):  # de entrada, solo lectura
+            conexion.execute("create temp table relleno as select generate_series(1, 10)")
+        # Y aunque una consulta colara un BEGIN READ WRITE (un SET lo puede todo): sin TEMPORARY, ni así
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), conexion.transaction():
+            conexion.execute("set transaction read write")
+            conexion.execute("create temp table relleno as select generate_series(1, 10)")
 
 
 # ── Ejercicios 2 y 3, contra PostgreSQL ──

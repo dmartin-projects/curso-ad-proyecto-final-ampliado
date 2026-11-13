@@ -1,7 +1,6 @@
 """Los ejercicios del 106: contar los tokens antes de enviar y Claude de principal con Groq de reserva a mitad de una
 pregunta."""
 
-
 import httpx2
 import pytest
 from django.core.cache import cache

@@ -26,6 +26,9 @@ TROZO = 1200  # caracteres: ~350 tokens en castellano, por debajo de los 512 de 
 SOLAPE = 150
 MAX_TROZOS = 6  # lo que lee el modelo de una tool (6.000 caracteres y el aviso, Limites) o de un adjunto (4.000) cabe
 MINIMO = 200  # un trozo más corto que Groq rechace no se parte más: es el texto, no su longitud
+# 401, 403, 404: una clave caducada o que falta, un modelo retirado. No los provoca el texto (no son "fail closed"):
+# retirar por ellos TODO lo de terceros dejaría el asistente sin leer ningún ticket, sin que nadie lo viera
+CONFIGURACION = {401, 403, 404}
 
 
 def trozos(texto: str) -> list[str]:
@@ -60,6 +63,8 @@ class DetectorPromptGuard(IDetectorDeInyeccion):
         except openai.RateLimitError as e:
             raise LLMNoDisponibleException(f"{self._modelo}: 429") from e
         except openai.APIStatusError as e:
+            if e.status_code in CONFIGURACION:  # la clave o el modelo: no depende del texto, sino de nosotros
+                raise LLMNoDisponibleException(f"{self._modelo}: {e.status_code} (¿la clave o el modelo?)") from e
             if e.status_code >= 500:
                 raise LLMNoDisponibleException(f"{self._modelo}: {e.status_code}") from e
             raise PeticionLLMException(f"{self._modelo}: {e.status_code}") from e

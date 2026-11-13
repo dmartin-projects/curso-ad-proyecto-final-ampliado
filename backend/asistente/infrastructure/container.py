@@ -258,6 +258,11 @@ def llm_auxiliar() -> ILLM:
     """Módulo 97: el modelo pequeño, para las tareas fáciles (el título de una conversación). Con su reserva: el
     principal (en Groq, cada modelo tiene su cuota: si el pequeño la agota, el grande suele tenerla)."""
     modelos = [settings.ASISTENTE_MODELO_AUXILIAR, settings.ASISTENTE_MODELO]
+    for m in modelos:  # con Claude de principal, el auxiliar sigue siendo de Groq si no se cambia: necesita su clave
+        if ajuste := _falta(m):
+            raise ImproperlyConfigured(
+                f"Falta {ajuste}: el asistente no puede hablar con {m} (ASISTENTE_MODELO_AUXILIAR)."
+            )
     return LLMConReserva([(_medido(m), _circuito(m)) for m in modelos])
 
 
@@ -609,6 +614,11 @@ def vigilante() -> Vigilante | None:
     no se configura: el resto de las defensas no dependen de él."""
     if not settings.ASISTENTE_DETECTOR_INYECCION:
         return None
+    if not settings.GROQ_API_KEY:  # también con Claude de principal: el clasificador es de Groq
+        raise ImproperlyConfigured(
+            "Falta GROQ_API_KEY para el clasificador de inyecciones (ASISTENTE_DETECTOR_INYECCION). "
+            "Sin él, vacía ASISTENTE_DETECTOR_INYECCION: es una decisión, no un descuido."
+        )
     cliente = cliente_del_proceso(settings.ASISTENTE_BASE_URL, settings.GROQ_API_KEY, settings.ASISTENTE_TIMEOUT)
     detector = DetectorPromptGuard(cliente=cliente, modelo=settings.ASISTENTE_DETECTOR_INYECCION)
     return Vigilante(detector, umbral=settings.ASISTENTE_UMBRAL_INYECCION, al_detectar=_contar_inyeccion)

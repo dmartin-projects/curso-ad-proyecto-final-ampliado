@@ -65,7 +65,7 @@ def test_sin_clasificador_el_adjunto_pasa_marcado_y_queda_en_el_log(caplog):
         chat.preguntar("¿Qué es esto?", adjunto=FOTO)
 
     assert 'fiable="no"' in chat.llm.peticiones[0].mensajes[-1].texto
-    assert "Sin clasificador de inyecciones (detector-fake): adjunto pasa sin revisar" in caplog.text
+    assert "Sin clasificador de inyecciones (detector-fake: caído): adjunto pasa sin revisar" in caplog.text
     assert not any(tipo == "aviso" for tipo, _ in chat.emisor.eventos)
 
 

@@ -112,3 +112,21 @@ def test_un_texto_que_no_cabe_entero_en_el_clasificador_no_se_revisa_a_medias():
     with pytest.raises(PeticionLLMException):
         DetectorPromptGuard(cliente=_Groq()).puntuar(texto)
     assert Vigilante(DetectorPromptGuard(cliente=_Groq())).sospechoso(texto, "consultar_sql") == 1.0
+
+
+class _GroqConClave(_Groq):
+    def __init__(self, estado: int):
+        super().__init__()
+        self.estado = estado
+
+    def create(self, *, model, messages):
+        peticion = httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions")
+        raise openai.APIStatusError("error", response=httpx.Response(self.estado, request=peticion), body=None)
+
+
+@pytest.mark.parametrize("estado", [401, 403, 404])
+def test_una_clave_caducada_o_un_modelo_retirado_no_retiran_todo_lo_de_terceros(estado, caplog):
+    # No los provoca el texto: con fail closed, una clave caducada dejaría sin leer todos los tickets sin que se viera
+    with caplog.at_level(logging.WARNING):
+        assert Vigilante(DetectorPromptGuard(cliente=_GroqConClave(estado))).sospechoso("MERCADONA", "ticket") is None
+    assert f"{estado} (¿la clave o el modelo?)" in caplog.text and "pasa sin revisar" in caplog.text

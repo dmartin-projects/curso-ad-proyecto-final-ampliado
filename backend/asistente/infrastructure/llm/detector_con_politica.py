@@ -17,6 +17,7 @@ from asistente.application.prompts.politica_inyeccion import POLITICA_INYECCION
 from asistente.domain.exceptions.llm_exception import LLMException
 from asistente.domain.exceptions.llm_no_disponible_exception import LLMNoDisponibleException
 from asistente.domain.exceptions.peticion_llm_exception import PeticionLLMException
+from asistente.infrastructure.llm.detector_prompt_guard import CONFIGURACION
 
 # Su ventana es de 131.072 tokens: cabe de sobra lo que lee el modelo de una tool (6.000 caracteres y el aviso) o de un
 # adjunto. Un texto más largo no se revisa a medias: PeticionLLMException, y el Vigilante lo retira
@@ -48,6 +49,8 @@ class DetectorConPolitica(IDetectorDeInyeccion):
         except openai.RateLimitError as e:
             raise LLMNoDisponibleException(f"{self._modelo}: 429") from e
         except openai.APIStatusError as e:
+            if e.status_code in CONFIGURACION:  # la clave o el modelo: no depende del texto, sino de nosotros
+                raise LLMNoDisponibleException(f"{self._modelo}: {e.status_code} (¿la clave o el modelo?)") from e
             if e.status_code >= 500:
                 raise LLMNoDisponibleException(f"{self._modelo}: {e.status_code}") from e
             raise PeticionLLMException(f"{self._modelo}: {e.status_code}") from e

@@ -13,7 +13,8 @@ class Vigilante:
     """Decide qué hacer con la puntuación de un IDetectorDeInyeccion:
 
     - por encima del umbral, el texto es sospechoso: quien llama lo retira (no lo lee el modelo) y avisa;
-    - si el clasificador NO ESTÁ DISPONIBLE (LLMNoDisponibleException: un 429, un 5xx, sin conexión), se deja pasar
+    - si el clasificador NO ESTÁ DISPONIBLE (LLMNoDisponibleException: un 429, un 5xx, sin conexión, o un 401/403/404,
+      que son de la configuración: la clave o el modelo), se deja pasar
       (fail open) y queda en el log. Es una decisión: el asistente no se cae porque falle una capa, y las demás (el
       Actor de solo lectura, las propuestas que se confirman, la procedencia, la respuesta saneada) no dependen de él.
       Con fail closed, una caída de Groq dejaría sin leer todos los tickets, y la tentación sería apagarlo;
@@ -38,8 +39,8 @@ class Vigilante:
             return None
         try:
             puntuacion = self.detector.puntuar(texto)
-        except LLMNoDisponibleException:
-            logger.warning("Sin clasificador de inyecciones (%s): %s pasa sin revisar", self.detector.modelo, origen)
+        except LLMNoDisponibleException as e:  # el motivo, en el log: un 401 se arregla; un 429, se espera
+            logger.warning("Sin clasificador de inyecciones (%s): %s pasa sin revisar", e, origen)
             return None
         except LLMException as e:
             logger.warning(

@@ -5,7 +5,8 @@
   que se dispara, el proveedor que cambia de condiciones). Se aplica al reiniciar los procesos, en segundos;
 - todos los modelos de la cadena con el circuito abierto (módulo 94): Groq no responde. Mejor un 503 inmediato que una
   pregunta que espera 30 s a que fallen todos;
-- un modelo de la cadena sin su clave (GROQ_API_KEY, o ANTHROPIC_API_KEY para los "claude-…"): si no, la
+- un modelo de la cadena, el auxiliar o el clasificador sin su clave (GROQ_API_KEY, o ANTHROPIC_API_KEY para los
+  "claude-…"): si no, la
   pregunta empezaría (el 200 ya enviado) y reventaría al crear el cliente. Quien usa la app ve "falta configuración";
   el log dice qué falta, para quien la opera."""
 
@@ -35,7 +36,12 @@ class EstadoDesdeAjustesYCircuitos(IEstadoDelAsistente):
         if not settings.ASISTENTE_ACTIVO or cache.get(APAGADO_HASTA):
             return EstadoDelAsistente(False, APAGADO)
         modelos = [settings.ASISTENTE_MODELO, *settings.ASISTENTE_MODELOS_RESERVA]
-        if faltan := {m: ajuste for m in modelos if (ajuste := self.falta(m))}:
+        # Y los que no contestan pero se usan en cada pregunta: el auxiliar (títulos, resúmenes) y el clasificador. Con
+        # Claude de principal siguen en Groq si no se cambian, y sin su clave fallarían a mitad de la pregunta
+        configurados = [*modelos, settings.ASISTENTE_MODELO_AUXILIAR]
+        if settings.ASISTENTE_DETECTOR_INYECCION:
+            configurados.append(settings.ASISTENTE_DETECTOR_INYECCION)
+        if faltan := {m: ajuste for m in configurados if (ajuste := self.falta(m))}:
             # El detalle, aquí, y una vez cada 5 minutos (cache.add: solo el primero lo consigue, en todos los procesos):
             # mientras no se arregle se sigue viendo, sin llenar el log con cada pregunta ni cada lectura de métricas
             if cache.add(AVISADO_SIN_CONFIGURAR, True, timeout=AVISO_CADA):

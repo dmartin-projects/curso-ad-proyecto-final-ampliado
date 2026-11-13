@@ -72,6 +72,24 @@ def test_sin_clave_503_con_un_mensaje_corto_y_el_detalle_solo_en_el_log(casa, cl
     assert caplog.text.count("Asistente sin configurar") == 1  # dos consultas del estado, un solo aviso (cada 5 min)
 
 
+def test_claude_de_principal_sin_clave_de_groq_es_sin_configurar_si_el_auxiliar_o_el_clasificador_son_de_groq(
+    casa, cliente, settings, caplog
+):
+    # Módulo 106: con Claude de principal y sin reserva, el auxiliar y el clasificador siguen en Groq si no se cambian
+    ana, hogar = casa
+    settings.GROQ_API_KEY, settings.ANTHROPIC_API_KEY = "", "clave"
+    settings.ASISTENTE_MODELO, settings.ASISTENTE_MODELOS_RESERVA = "claude-sonnet-5-5", []
+    settings.ASISTENTE_MODELO_AUXILIAR = "openai/gpt-oss-20b"
+    settings.ASISTENTE_DETECTOR_INYECCION = "meta-llama/llama-prompt-guard-2-86m"
+    assert cliente(ana).get(url(hogar, "estado")).json()["motivo"] == "sin_configurar"
+    assert "falta GROQ_API_KEY para openai/gpt-oss-20b" in caplog.text
+    assert "falta GROQ_API_KEY para meta-llama/llama-prompt-guard-2-86m" in caplog.text
+
+    # Todo en Claude y sin clasificador (una decisión explícita): ya no hace falta la de Groq
+    settings.ASISTENTE_MODELO_AUXILIAR, settings.ASISTENTE_DETECTOR_INYECCION = "claude-haiku-5-5", ""
+    assert cliente(ana).get(url(hogar, "estado")).json()["activo"] is True
+
+
 def conversacion_de(usuario, hogar, hace_dias: int, almacen: AlmacenDeArchivosFake) -> int:
     repo = ConversacionCommandRepositoryORM()
     c = Conversacion(usuario.pk, hogar.pk)

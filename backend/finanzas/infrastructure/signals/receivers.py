@@ -48,7 +48,9 @@ def antes_de_borrar_categoria(sender, instance, **kwargs):
 def al_borrar_categoria(sender, instance, **kwargs):
     if meses := getattr(instance, "_meses_afectados", None):
         hogar_id = instance.hogar_id
-        transaction.on_commit(lambda: movimientos_cambiados.send(sender=CategoriaModel, hogar_id=hogar_id, meses=meses))
+        transaction.on_commit(
+            lambda: movimientos_cambiados.send_robust(sender=CategoriaModel, hogar_id=hogar_id, meses=meses)
+        )
 
 
 # ── La alarma (módulo 88): lo que tiene eventos solo se escribe con un use case ──

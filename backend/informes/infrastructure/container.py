@@ -31,6 +31,7 @@ def generar_informe() -> IGenerarInformeUseCase:
         maquetador=MaquetadorWeasyPrint(),
         eventos=PublicadorEventosDjango(),
         uow=UnidadDeTrabajoDjango(),
+        reloj=RelojDjango(),
     )
 
 

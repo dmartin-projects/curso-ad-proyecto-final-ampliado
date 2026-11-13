@@ -44,7 +44,7 @@ def _tarea(nombre: str):
 
 
 def _avisar(senal, importacion_id: int) -> None:
-    senal.send(
+    senal.send_robust(
         sender=ImportacionModel,
         importacion=ImportacionModel.objects.select_related("hogar", "subido_por").get(pk=importacion_id),
     )

@@ -2,6 +2,7 @@
 from django.core.files.base import ContentFile
 
 from core.domain.vo.mes import Mes
+from hogares.models import Hogar as HogarModel
 from informes.domain.bo.informe import Informe
 from informes.domain.repositories.i_informe_command_repository import IInformeCommandRepository
 from informes.infrastructure.database.mappers.informe_mapper import informe_a_bo
@@ -10,7 +11,10 @@ from informes.infrastructure.database.models.informe_mensual_model import Inform
 
 class InformeCommandRepositoryORM(IInformeCommandRepository):
     def del_mes(self, hogar_id: int, mes: Mes) -> Informe | None:
-        fila = InformeMensualModel.objects.select_for_update().filter(hogar_id=hogar_id, mes=mes.inicio).first()
+        # Un SELECT … FOR UPDATE que no encuentra filas no bloquea nada: la primera vez, dos generaciones a la vez
+        # (Beat y un usuario) acabarían las dos en un INSERT y la segunda en un IntegrityError. Se bloquea el hogar
+        HogarModel.objects.select_for_update().filter(pk=hogar_id).exists()
+        fila = InformeMensualModel.objects.filter(hogar_id=hogar_id, mes=mes.inicio).first()
         if fila is None:
             return None
         return informe_a_bo(fila)
@@ -20,7 +24,7 @@ class InformeCommandRepositoryORM(IInformeCommandRepository):
             hogar_id=informe.hogar_id, mes=informe.mes.inicio
         )
         anterior = fila.archivo.name or None
-        fila.generado_por_id, fila.tamano = informe.generado_por_id, informe.tamano
+        fila.generado_por_id, fila.tamano, fila.enviado_en = informe.generado_por_id, informe.tamano, informe.enviado_en
         fila.archivo.save("informe.pdf", ContentFile(pdf), save=False)  # ruta_informe: un nombre nuevo cada vez
         fila.save()
         informe.id, informe.archivo = fila.pk, fila.archivo.name

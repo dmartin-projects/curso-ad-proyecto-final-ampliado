@@ -23,6 +23,7 @@ class InformeMensual(ModeloConFechas):
     generado_por = models.ForeignKey(  # null = generado automáticamente (Celery Beat)
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
+    enviado_en = models.DateTimeField(null=True, blank=True)  # el automático se manda una vez (Informe.mandar)
 
     class Meta:
         verbose_name = _("informe mensual")

@@ -22,6 +22,10 @@ from backoffice.infrastructure.api.v1.views.listado_soporte_mixin import Listado
 from core.infrastructure.api.views import consultas
 from core.infrastructure.database.auditoria_de_modelos import registrar
 from core.models import RegistroAuditoria as RegistroAuditoriaModel
+from usuarios.application.cerrar_todas_las_sesiones_use_case.dtos.cerrar_todas_las_sesiones_input_dto import (
+    CerrarTodasLasSesionesInputDTO,
+)
+from usuarios.infrastructure import container as cuentas
 
 
 class UsuarioSoporteViewSet(ListadoSoporteMixin, mixins.UpdateModelMixin, viewsets.ReadOnlyModelViewSet):
@@ -59,5 +63,8 @@ class UsuarioSoporteViewSet(ListadoSoporteMixin, mixins.UpdateModelMixin, viewse
         antes = model_to_dict(serializer.instance, fields=["is_active"])
         usuario = serializer.save()
         # un usuario desactivado deja de poder usar su access token en la siguiente petición:
-        # JWTAuthentication rechaza a los usuarios inactivos (módulo 35)
+        # JWTAuthentication rechaza a los usuarios inactivos (módulo 35). Pero el servicio de estadísticas y un
+        # WebSocket abierto no preguntan a Django en cada petición: sus sesiones, cerradas, se lo cuentan (módulo 92)
+        if antes["is_active"] and not usuario.is_active:
+            cuentas.cerrar_todas_las_sesiones().ejecutar(CerrarTodasLasSesionesInputDTO(usuario.pk))
         registrar(usuario, RegistroAuditoriaModel.Accion.MODIFICAR, self.request.user, antes=antes)

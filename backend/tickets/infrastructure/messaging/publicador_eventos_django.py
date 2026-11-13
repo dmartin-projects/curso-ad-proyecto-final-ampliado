@@ -24,7 +24,7 @@ def _encolar(ticket_id: int) -> None:
 
 def _avisar_terminado(ticket_id: int) -> None:
     ticket = TicketModel.objects.select_related("hogar", "subido_por").get(pk=ticket_id)
-    tickets_signals.ticket_terminado.send(sender=TicketModel, ticket=ticket)  # las notificaciones (módulo 76)
+    tickets_signals.ticket_terminado.send_robust(sender=TicketModel, ticket=ticket)  # las notificaciones (módulo 76)
 
 
 class PublicadorEventosDjango(IPublicadorEventos):

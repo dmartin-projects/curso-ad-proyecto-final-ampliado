@@ -26,7 +26,7 @@ from finanzas.infrastructure.signals import finanzas_signals
 def _al_confirmar_movimientos_cambiados(sender, hogar_id: int, meses) -> None:
     fechas = {mes.inicio for mes in meses}  # los receptores esperan date (día 1), como siempre
     transaction.on_commit(
-        lambda: finanzas_signals.movimientos_cambiados.send(sender=sender, hogar_id=hogar_id, meses=fechas)
+        lambda: finanzas_signals.movimientos_cambiados.send_robust(sender=sender, hogar_id=hogar_id, meses=fechas)
     )
 
 

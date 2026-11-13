@@ -5,6 +5,7 @@ from django.tasks import task
 from django.utils import translation
 from django.utils.translation import gettext as _
 
+from core.infrastructure.tasks.emails import enviar_con_reintentos
 from core.infrastructure.tasks.ruta_estable import ruta_estable
 from notificaciones.infrastructure.database.models.notificacion_model import Notificacion as NotificacionModel
 
@@ -17,4 +18,4 @@ def enviar_email_notificacion(notificacion_id: int) -> None:
     n = NotificacionModel.objects.select_related("usuario").get(pk=notificacion_id)
     with translation.override(n.usuario.idioma):
         cuerpo = f"{n.mensaje}\n\n{_('Ábrelo en la app')}: {settings.FRONTEND_URL}{n.enlace}"
-        send_mail(n.titulo, cuerpo, None, [n.usuario.email])
+        enviar_con_reintentos(lambda: send_mail(n.titulo, cuerpo, None, [n.usuario.email]))

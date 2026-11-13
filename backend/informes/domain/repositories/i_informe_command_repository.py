@@ -8,7 +8,8 @@ from informes.domain.bo.informe import Informe
 class IInformeCommandRepository(ABC):
     @abstractmethod
     def del_mes(self, hogar_id: int, mes: Mes) -> Informe | None:
-        """BLOQUEADO hasta el final de la transacción: dos generaciones a la vez no crean dos (uno por hogar y mes)."""
+        """Con el HOGAR bloqueado hasta el final de la transacción: dos generaciones a la vez van una detrás de otra y
+        no crean dos (uno por hogar y mes). Bloquear el informe no basta: la primera vez todavía no existe."""
 
     @abstractmethod
     def guardar(self, informe: Informe, pdf: bytes) -> str | None:

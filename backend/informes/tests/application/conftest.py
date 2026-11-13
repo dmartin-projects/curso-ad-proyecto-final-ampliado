@@ -17,5 +17,7 @@ def mundo():
     informes, eventos = InformeCommandRepositoryFake(), PublicadorEventosFake()
     uow = UnidadDeTrabajoFake(informes, eventos)
     pedir = PedirInformeUseCase(eventos=eventos, uow=uow, reloj=RelojFake(date(2026, 10, 15)))
-    generar = GenerarInformeUseCase(informes=informes, maquetador=MaquetadorFake(), eventos=eventos, uow=uow)
+    generar = GenerarInformeUseCase(
+        informes=informes, maquetador=MaquetadorFake(), eventos=eventos, uow=uow, reloj=RelojFake(date(2026, 11, 1))
+    )
     return pedir, generar, informes, eventos

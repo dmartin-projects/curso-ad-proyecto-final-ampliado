@@ -44,3 +44,15 @@ def test_las_tareas_programadas_existen():
     app.loader.import_default_modules()  # autodiscover_tasks es perezoso: importa los tasks.py como el worker
     for entrada in settings.CELERY_BEAT_SCHEDULE.values():
         assert entrada["task"] in app.tasks
+
+
+def test_relanzar_la_coordinadora_no_vuelve_a_encolar_lo_que_espera(hogar_con_datos, time_machine, mocker):
+    """ "Sin informe" son los YA generados; los que siguen en la cola los salta la reserva."""
+    from informes.infrastructure.tasks import generar_informes_mensuales_task as tarea
+
+    encolar = mocker.patch.object(tarea.generar_informe, "delay")
+    time_machine.move_to(datetime(2026, 11, 1, 7, 0, tzinfo=ZoneInfo("Europe/Madrid")))
+    assert generar_informes_mensuales() == 1
+    assert generar_informes_mensuales() == 0 and encolar.call_count == 1  # sigue en la cola: no se repite
+    time_machine.move_to(datetime(2026, 11, 1, 8, 0, tzinfo=ZoneInfo("Europe/Madrid")))
+    assert generar_informes_mensuales() == 1  # una hora después, si sigue sin informe, se vuelve a intentar

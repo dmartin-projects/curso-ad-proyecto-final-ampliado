@@ -15,6 +15,12 @@ from usuarios.application.cerrar_las_demas_use_case.cerrar_las_demas_use_case im
 from usuarios.application.cerrar_las_demas_use_case.i_cerrar_las_demas_use_case import ICerrarLasDemasUseCase
 from usuarios.application.cerrar_sesion_use_case.cerrar_sesion_use_case import CerrarSesionUseCase
 from usuarios.application.cerrar_sesion_use_case.i_cerrar_sesion_use_case import ICerrarSesionUseCase
+from usuarios.application.cerrar_todas_las_sesiones_use_case.cerrar_todas_las_sesiones_use_case import (
+    CerrarTodasLasSesionesUseCase,
+)
+from usuarios.application.cerrar_todas_las_sesiones_use_case.i_cerrar_todas_las_sesiones_use_case import (
+    ICerrarTodasLasSesionesUseCase,
+)
 from usuarios.application.completar_login_social_use_case.completar_login_social_use_case import (
     CompletarLoginSocialUseCase,
 )
@@ -304,6 +310,10 @@ def cerrar_sesion() -> ICerrarSesionUseCase:
 
 def cerrar_las_demas() -> ICerrarLasDemasUseCase:
     return CerrarLasDemasUseCase(sesiones=SesionesORM())
+
+
+def cerrar_todas_las_sesiones() -> ICerrarTodasLasSesionesUseCase:
+    return CerrarTodasLasSesionesUseCase(sesiones=SesionesORM())
 
 
 def listar_sesiones() -> IListarSesionesUseCase:

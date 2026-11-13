@@ -17,3 +17,11 @@ def test_regenerar_reutiliza_el_informe_y_devuelve_el_archivo_viejo(mundo):
         InformeGeneradoEvent(primero.id, False, None),
         InformeGeneradoEvent(primero.id, True, primero.archivo),
     ]
+
+
+def test_el_informe_automatico_se_manda_una_vez(mundo):
+    _, generar, _, eventos = mundo
+    primero = generar.ejecutar(GenerarInformeInputDTO(1, OCT))  # Beat
+    generar.ejecutar(GenerarInformeInputDTO(1, OCT))  # Beat, otra vez (relanzada o reentregada)
+    assert [e.enviar for e in eventos.publicados if isinstance(e, InformeGeneradoEvent)] == [True, False]
+    assert primero.id is not None

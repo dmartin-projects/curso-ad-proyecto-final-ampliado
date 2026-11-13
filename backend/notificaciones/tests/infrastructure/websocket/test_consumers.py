@@ -132,3 +132,20 @@ async def test_un_ticket_de_una_sesion_ya_cerrada_no_abre_el_socket():
     await sync_to_async(portatil.post)("/api/v1/auth/sesiones/cerrar-las-demas/")
     ws, _, _ = await conectar(ticket=ticket)
     assert await ws.receive_output() == {"type": "websocket.close", "code": 4401}
+
+
+async def test_desactivar_la_cuenta_cierra_sus_sockets(sesion_con_mfa):
+    """Soporte desactiva la cuenta: Django ya rechaza sus access (usuario inactivo), pero el socket no vuelve a
+    preguntar. Desactivar cierra sus sesiones, y cerrarlas, sus sockets."""
+    usuario = await sync_to_async(UsuarioFactory)()
+    navegador = await sync_to_async(_entrar)(usuario)
+    ws, conectado, _ = await conectar(ticket=await sync_to_async(_ticket)(navegador))
+    assert conectado
+    await ws.receive_json_from()
+
+    def desactivar():  # el backoffice exige al personal una sesión de dos factores (ejercicio 1 del módulo 92)
+        soporte = sesion_con_mfa(UsuarioFactory(is_staff=True, is_superuser=True))
+        return soporte.patch(f"/api/v1/backoffice/usuarios/{usuario.pk}/", {"is_active": False}).status_code
+
+    assert await sync_to_async(desactivar)() == 200
+    assert await ws.receive_output() == {"type": "websocket.close", "code": 4401}

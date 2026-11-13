@@ -11,5 +11,6 @@ def informe_a_bo(fila: InformeMensualModel) -> Informe:
         archivo=fila.archivo.name,
         tamano=fila.tamano,
         generado_por_id=fila.generado_por_id,
+        enviado_en=fila.enviado_en,
         id=fila.pk,
     )

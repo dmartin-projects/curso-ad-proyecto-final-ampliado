@@ -20,11 +20,11 @@ def _generado(e: InformeGeneradoEvent) -> None:
     if e.archivo_anterior:
         default_storage.delete(e.archivo_anterior)  # el PDF reemplazado, solo si el nuevo ya está guardado
     informe = InformeMensualModel.objects.select_related("hogar").get(pk=e.informe_id)
-    informes_signals.informe_generado.send(sender=InformeMensualModel, informe=informe, enviar=e.enviar)
+    informes_signals.informe_generado.send_robust(sender=InformeMensualModel, informe=informe, enviar=e.enviar)
     if e.enviar:
         for usuario_id in InformeQueryServiceORM().destinatarios(
             e.informe_id
-        ):  # un email por destinatario, con reintento independiente
+        ):  # un email por destinatario (cada uno con sus reintentos)
             import_string(ENVIAR).enqueue(e.informe_id, usuario_id)
 
 

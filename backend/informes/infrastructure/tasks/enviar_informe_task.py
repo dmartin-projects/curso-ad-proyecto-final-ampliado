@@ -10,6 +10,7 @@ from django.utils import translation
 from django.utils.translation import gettext as _
 
 from core.domain.vo.mes import Mes
+from core.infrastructure.tasks.emails import enviar_con_reintentos
 from core.infrastructure.tasks.ruta_estable import ruta_estable
 from finanzas.domain.repositories.queries.dashboard_query import DashboardQuery
 from finanzas.infrastructure.database.repositories.dashboard_query_service_orm import DashboardQueryServiceORM
@@ -18,7 +19,7 @@ from informes.infrastructure.database.models.informe_mensual_model import Inform
 
 # django.tasks guarda en la cola la RUTA de la función: ruta_estable() conserva la de siempre (informes.tasks…)
 # y informes/tasks.py la reexporta para que se pueda importar (core/infrastructure/tasks/ruta_estable.py)
-@task(queue_name="emails")  # django.tasks: un email por destinatario, con reintento independiente
+@task(queue_name="emails")  # django.tasks: un email por destinatario (y sus reintentos, emails.py)
 @ruta_estable("informes.tasks")
 def enviar_informe(informe_id: int, usuario_id: int) -> None:
     informe = InformeMensualModel.objects.select_related("hogar").get(pk=informe_id)
@@ -40,4 +41,4 @@ def enviar_informe(informe_id: int, usuario_id: int) -> None:
         mensaje.attach_alternative(render_to_string("informes/email_informe.html", contexto), "text/html")
     with informe.archivo.open("rb") as f:
         mensaje.attach(f"gastos-{informe.mes:%Y-%m}.pdf", f.read(), "application/pdf")
-    mensaje.send()
+    enviar_con_reintentos(mensaje.send)

@@ -47,3 +47,33 @@ def test_regenerar_reemplaza_el_archivo(hogar_con_datos, django_capture_on_commi
     assert segundo.pk == primero.pk and segundo.archivo.name != viejo
     assert not segundo.archivo.storage.exists(viejo)
     assert len(mail.outbox) == 0
+
+
+@pytest.mark.django_db(transaction=True)
+def test_dos_generaciones_a_la_vez_la_primera_vez_no_chocan(hogar_con_datos, mocker):
+    """El SELECT … FOR UPDATE del informe no bloquea nada cuando aún no existe: el repositorio bloquea el hogar."""
+    import threading
+
+    from django.db import connection
+
+    from informes.infrastructure.pdf.maquetador_weasyprint import MaquetadorWeasyPrint
+
+    hogar, _ = hogar_con_datos
+    mocker.patch.object(MaquetadorWeasyPrint, "pdf", return_value=b"%PDF-1.7 informe")
+    errores, barrera = [], threading.Barrier(2)
+
+    def generar():
+        try:
+            barrera.wait()
+            container.generar_informe().ejecutar(GenerarInformeInputDTO(hogar.pk, Mes.de(OCT), enviar=False))
+        except Exception as e:  # noqa: BLE001  (se comprueba abajo)
+            errores.append(e)
+        finally:
+            connection.close()
+
+    hilos = [threading.Thread(target=generar) for _ in range(2)]
+    for h in hilos:
+        h.start()
+    for h in hilos:
+        h.join()
+    assert errores == [] and InformeMensual.objects.filter(hogar=hogar, mes=OCT).count() == 1

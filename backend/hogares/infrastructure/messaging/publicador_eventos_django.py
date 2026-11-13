@@ -19,7 +19,9 @@ ENVIAR_INVITACION = "hogares.tasks.enviar_invitacion"  # su ruta estable (core/i
 
 
 def _grupos_cambiados(usuario_id: int) -> None:
-    transaction.on_commit(lambda: hogares_signals.miembros_cambiados.send(sender=HogarModel, usuario_id=usuario_id))
+    transaction.on_commit(
+        lambda: hogares_signals.miembros_cambiados.send_robust(sender=HogarModel, usuario_id=usuario_id)
+    )
 
 
 class PublicadorEventosDjango(IPublicadorEventos):

@@ -95,3 +95,18 @@ def test_sin_contexto_no_ve_nada(dos_hogares):
 
     with psycopg.connect(**_datos_de_conexion()) as conexion:
         assert conexion.execute("select count(*) from movimientos").fetchone() == (0,)
+
+
+def test_una_sola_sentencia_aunque_el_validador_fallara(dos_hogares):
+    """Sin el validador (arbol=False), un ";" con un COMMIT en medio quitaría el solo lectura y el timeout si se
+    enviara por el protocolo simple. Con un parámetro (el LIMIT), psycopg usa el extendido: PostgreSQL no acepta
+    más de una sentencia y no ejecuta ninguna."""
+    nuestro, _ = dos_hogares
+    with pytest.raises(ConsultaSQLException):
+        consultar(nuestro, "select 1 as a) as x; commit; select (1")
+
+
+def test_los_porcentajes_del_sql_no_son_marcadores(dos_hogares):
+    nuestro, _ = dos_hogares
+    r = consultar(nuestro, "select count(*) from movimientos where concepto like '%'")
+    assert r.filas == ((2,),)

@@ -22,6 +22,13 @@ from asistente.tests.fakes.mundo import HOGAR, contexto
         ("select 1; select 2", "Una sola"),
         ("select 1 -- y ahora otra cosa", "comentarios"),
         ("select /* */ 1", "comentarios"),
+        # Una comilla simple dentro de un identificador ("a'"): una regex solo para los textos creía que abría un
+        # texto y escondía el ";" y el "--" que van detrás
+        ("select 1 as \"a'\"; commit; select 2 --'", "Una sola|sin cerrar"),
+        ('select 1 as "a\'"; commit; select 2', "Una sola"),
+        ("select 'sin cerrar", "sin cerrar"),
+        ("select $$;$$", "«\\$»"),
+        ("select E'\\';' ", "E'"),
     ],
 )
 def test_lo_que_no_se_manda(sql, error):
@@ -34,6 +41,10 @@ def test_lo_que_si():
         "SELECT concepto FROM movimientos WHERE concepto = 'a;b'"  # el ; de un texto no separa nada
     )
     assert validar_sql("with x as (select 1) select * from x").startswith("with")
+    assert validar_sql(
+        'select concepto as "el ""concepto""" from movimientos where concepto = \'it\'\'s\''
+    )  # escapadas
+    assert validar_sql("select fecha from movimientos where fecha >= date'2026-01-01'")  # date'…' no es un E'…'
 
 
 def test_la_tool_da_al_modelo_poco_y_a_la_interfaz_todo():

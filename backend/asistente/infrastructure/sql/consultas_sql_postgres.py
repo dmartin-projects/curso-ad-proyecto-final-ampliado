@@ -62,14 +62,19 @@ class ConsultasSQLPostgres(IConsultasSQL):
                 pid = c.fetchone()[0]
                 _contexto(pid, hogar_id)
                 try:
-                    envuelta = f"SELECT * FROM ({sql}) AS consulta LIMIT {limite + 1}"  # noqa: S608 (es la idea)
-                    auditoria["coste"] = _coste(c, envuelta)  # ejercicio 2: lo que PostgreSQL calcula que costará
+                    # Con un parámetro (el LIMIT), psycopg usa el protocolo extendido, que solo admite UNA sentencia:
+                    # sin ninguno usaría el simple, que ejecuta "a; COMMIT; b" entero y el COMMIT quitaría el solo
+                    # lectura y el statement_timeout. Por eso los "%" del SQL se duplican (si no, serían
+                    # marcadores). Y la consulta va entre saltos de línea: un "--" al final no comentaría el LIMIT
+                    envuelta = "SELECT * FROM (\n" + sql.replace("%", "%%") + "\n) AS consulta LIMIT %s"
+                    parametros = [limite + 1]
+                    auditoria["coste"] = _coste(c, envuelta, parametros)  # ejercicio 2: lo que PostgreSQL calcula
                     if auditoria["coste"] > settings.ASISTENTE_SQL_COSTE_MAXIMO:
                         raise ConsultaSQLException(
                             f"La consulta es demasiado cara (coste estimado {auditoria['coste']:.0f}): agrupa y filtra "
                             "antes, y evita productos cartesianos."
                         )
-                    c.execute(envuelta)
+                    c.execute(envuelta, parametros)
                     columnas = tuple(d.name for d in c.description)
                     filas = c.fetchmany(limite + 1)
                 finally:
@@ -88,11 +93,11 @@ class ConsultasSQLPostgres(IConsultasSQL):
         )
 
 
-def _coste(c, sql: str) -> float:
+def _coste(c, sql: str, parametros: list) -> float:
     """EXPLAIN sin ejecutar: el coste estimado por el planificador (unidades arbitrarias: ~1 por página leída). Para
     lo absurdo (un producto cartesiano de millones de filas) se rechaza ANTES; lo lento de otra forma (pg_sleep), lo
     corta el statement_timeout."""
-    c.execute(f"EXPLAIN (FORMAT JSON) {sql}")
+    c.execute("EXPLAIN (FORMAT JSON) " + sql, parametros)
     return float(c.fetchone()[0][0]["Plan"]["Total Cost"])
 
 

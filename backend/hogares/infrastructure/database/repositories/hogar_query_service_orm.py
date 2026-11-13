@@ -26,8 +26,11 @@ class HogarQueryServiceORM(IHogarQueryService):
     def _mis_hogares(usuario_id: int):
         """Los hogares del usuario con su rol en cada uno y cuántos miembros tiene (una consulta)."""
         mi_rol = MembresiaModel.objects.filter(hogar=OuterRef("pk"), usuario_id=usuario_id).values("rol")[:1]
-        return HogarModel.objects.filter(membresias__usuario_id=usuario_id).annotate(
-            mi_rol=Subquery(mi_rol), num_miembros=Count("membresias", distinct=True)
+        # pk__in y no filter(membresias__usuario_id=…): filtrar por la relación que luego se cuenta
+        # deja en el JOIN solo MI membresía, y num_miembros saldría siempre 1 (módulo 71)
+        mios = MembresiaModel.objects.filter(usuario_id=usuario_id).values("hogar_id")
+        return HogarModel.objects.filter(pk__in=mios).annotate(
+            mi_rol=Subquery(mi_rol), num_miembros=Count("membresias")
         )
 
     def listar(self, query: HogaresQuery):

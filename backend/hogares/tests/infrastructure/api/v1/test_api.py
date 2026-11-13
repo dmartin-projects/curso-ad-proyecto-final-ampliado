@@ -79,3 +79,11 @@ def test_zona_horaria_del_hogar_validada(cliente, hogar_con_roles):
     r = c.patch(f"{URL}{hogar.pk}/", {"zona_horaria": "Europe/Narnia"})
     assert r.status_code == 400 and "zona_horaria" in r.json()["errors"]
     assert c.patch(f"{URL}{hogar.pk}/", {"zona_horaria": "America/Mexico_City"}).status_code == 200
+
+
+def test_num_miembros_cuenta_a_todos(cliente, hogar_con_roles):
+    """Con filter(membresias__usuario=…) antes del Count, solo contaba la membresía de quien pregunta."""
+    hogar, roles = hogar_con_roles  # admin, miembro y lector
+    for rol in ("admin", "lector"):
+        (mio,) = cliente(roles[rol]).get(URL).json()["results"]
+        assert mio["id"] == hogar.pk and mio["num_miembros"] == 3

@@ -48,6 +48,9 @@ jobs:
       - name: Instalar SOPS
         run: |
           curl -fsSLo /usr/local/bin/sops https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64
+          # Su suma, la de sops-v3.13.3.checksums.txt: este binario va a descifrar los secretos, y una descarga
+          # cambiada por el camino (o una release sustituida) no debe llegar a ejecutarse
+          echo "e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b  /usr/local/bin/sops" | sha256sum -c -
           chmod +x /usr/local/bin/sops
       - name: Generar el .env (configuración + secretos descifrados)
         env:
@@ -55,30 +58,33 @@ jobs:
         run: |
           umask 077
           { cat infra/entornos/produccion.env; sops decrypt infra/secretos/produccion.env; } > entorno.env
-      - name: Copiar al servidor
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.SERVIDOR_HOST }}
-          username: ${{ secrets.SERVIDOR_USUARIO }}
-          key: ${{ secrets.SERVIDOR_SSH_KEY }}
-          source: "entorno.env,compose.prod.yaml,compose.edge.yaml,infra/Caddyfile,infra/desplegar.sh,infra/backup.sh,infra/estadisticas-bd.sh,infra/observabilidad/otelcol.prod.yaml"
-          target: /opt/gastos/produccion
-      - name: Desplegar
-        uses: appleboy/ssh-action@v1
+      - name: Preparar SSH (sin actions de terceros, la clave no sale de este runner)
         env:
-          VERSION: ${{ github.ref_name }} # como variable: dentro del texto del script, una tag v1$(…) se ejecutaría en el servidor
-        with:
-          host: ${{ secrets.SERVIDOR_HOST }}
-          username: ${{ secrets.SERVIDOR_USUARIO }}
-          key: ${{ secrets.SERVIDOR_SSH_KEY }}
-          envs: VERSION
-          script: |
-            cd /opt/gastos/produccion
-            install -m 600 entorno.env .env && rm entorno.env
-            ./infra/desplegar.sh
-      - name: Borrar el .env del runner
+          SSH_KEY: ${{ secrets.SERVIDOR_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SERVIDOR_KNOWN_HOSTS }} # la huella de la VM: sin ella, ssh confiaría en quien conteste
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/despliegue && chmod 600 ~/.ssh/despliegue
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Copiar al servidor
+        env:
+          SERVIDOR: ${{ secrets.SERVIDOR_USUARIO }}@${{ secrets.SERVIDOR_HOST }}
+        run: |
+          tar -cf - entorno.env compose.prod.yaml compose.edge.yaml infra/Caddyfile infra/desplegar.sh infra/backup.sh \
+              infra/estadisticas-bd.sh infra/observabilidad/otelcol.prod.yaml \
+            | ssh -i ~/.ssh/despliegue -o StrictHostKeyChecking=yes "$SERVIDOR" "tar -xf - -C /opt/gastos/produccion"
+      - name: Desplegar
+        env:
+          SERVIDOR: ${{ secrets.SERVIDOR_USUARIO }}@${{ secrets.SERVIDOR_HOST }}
+          VERSION: ${{ github.ref_name }} # como variable: dentro del texto del script, una tag v1$(…) se ejecutaría
+        run: |
+          # La orden remota es TEXTO que interpreta el shell del servidor: solo una versión con el formato esperado
+          [[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Versión no válida: $VERSION"; exit 1; }
+          ssh -i ~/.ssh/despliegue -o StrictHostKeyChecking=yes "$SERVIDOR" \
+            "cd /opt/gastos/produccion && install -m 600 entorno.env .env && rm entorno.env && VERSION=$VERSION ./infra/desplegar.sh"
+      - name: Borrar el .env y la clave del runner
         if: always()
-        run: rm -f entorno.env
+        run: rm -f entorno.env ~/.ssh/despliegue
 
   frontend:
     needs: backend

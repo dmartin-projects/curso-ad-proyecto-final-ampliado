@@ -91,7 +91,11 @@ jobs:
         run: uv run python manage.py check --deploy --fail-level WARNING
 
       - name: Auditoría de dependencias
-        run: uvx pip-audit --strict
+        # Las del PROYECTO, las de uv.lock: sin -r, pip-audit audita el entorno donde corre, que con uvx es el suyo
+        # propio (pip-audit y sus dependencias) y saldría limpio aunque Django tuviera un CVE
+        run: |
+          uv export --frozen --no-emit-project --quiet -o requisitos.txt
+          uvx pip-audit --strict --disable-pip -r requisitos.txt
         continue-on-error: true                 # informa sin bloquear (decide tu política)
 
   arquitectura: # módulos 87 y 88: las capas de la arquitectura hexagonal. Sin PostgreSQL, sin Redis: no los necesita
@@ -203,6 +207,9 @@ jobs:
       - name: Los secretos están cifrados
         run: |
           curl -fsSLo /usr/local/bin/sops https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64
+          # Su suma, la de sops-v3.13.3.checksums.txt: este binario va a descifrar los secretos, y una descarga
+          # cambiada por el camino (o una release sustituida) no debe llegar a ejecutarse
+          echo "e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b  /usr/local/bin/sops" | sha256sum -c -
           chmod +x /usr/local/bin/sops
           for f in infra/secretos/produccion.env infra/secretos/staging.env; do
             [ -f "$f" ] || continue                          # aún sin crear: nada que comprobar

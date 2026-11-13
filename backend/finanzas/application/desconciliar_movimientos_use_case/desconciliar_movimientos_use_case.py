@@ -21,7 +21,8 @@ class DesconciliarMovimientosUseCase(IDesconciliarMovimientosUseCase):
     def ejecutar(self, entrada: DesconciliarMovimientosInputDTO) -> int:
         entrada.actor.exigir(self.rol_minimo)
         with self.uow:
-            conciliados = [m for m in self.movimientos.obtener_varios(entrada.hogar_id, entrada.ids) if m.conciliado]
+            leidos = self.movimientos.obtener_varios(entrada.hogar_id, entrada.ids, bloquear=True)  # como al conciliar
+            conciliados = [m for m in leidos if m.conciliado]
             for m in conciliados:
                 m.desconciliar()
             self.movimientos.guardar_huellas(conciliados)

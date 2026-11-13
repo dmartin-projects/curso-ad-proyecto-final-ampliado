@@ -16,8 +16,11 @@ class IMovimientoCommandRepository(ABC):
         """El movimiento de ESE hogar. Si no existe o es de otro: MovimientoNoEncontradoException."""
 
     @abstractmethod
-    def obtener_varios(self, hogar_id: int, ids: Iterable[int]) -> list[Movimiento]:
-        """Los de `ids` que sean de ESE hogar, ordenados por id. Los demás no existen para quien pregunta."""
+    def obtener_varios(self, hogar_id: int, ids: Iterable[int], *, bloquear: bool = False) -> list[Movimiento]:
+        """Los de `ids` que sean de ESE hogar, ordenados por id. Los demás no existen para quien pregunta.
+
+        `bloquear` (dentro de una transacción): SELECT … FOR UPDATE, en orden de id. Para los use cases que deciden con
+        lo leído (los libres, las propuestas) y escriben después: sin él, otra petición puede cambiarlos en medio."""
 
     @abstractmethod
     def guardar(self, movimiento: Movimiento) -> None:
@@ -42,4 +45,5 @@ class IMovimientoCommandRepository(ABC):
 
     @abstractmethod
     def guardar_huellas(self, movimientos: list[Movimiento]) -> None:
-        """Solo la huella: conciliar no cambia ningún otro dato del movimiento."""
+        """Solo la huella (conciliar no cambia ningún otro dato del movimiento), y sube la versión: un If-Match leído
+        antes de conciliar ya no vale."""

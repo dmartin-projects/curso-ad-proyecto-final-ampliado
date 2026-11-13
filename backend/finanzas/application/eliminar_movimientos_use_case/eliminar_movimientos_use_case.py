@@ -33,7 +33,7 @@ class EliminarMovimientosUseCase(IEliminarMovimientosUseCase):
     def ejecutar(self, entrada: EliminarMovimientosInputDTO) -> list[int]:
         entrada.actor.exigir(self.rol_minimo)
         with self.uow:
-            borrar = self.movimientos.obtener_varios(entrada.hogar_id, entrada.ids)
+            borrar = self.movimientos.obtener_varios(entrada.hogar_id, entrada.ids, bloquear=True)
             if not borrar:
                 return []
             ids = tuple(m.id for m in borrar)

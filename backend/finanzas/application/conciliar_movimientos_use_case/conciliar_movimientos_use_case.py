@@ -25,7 +25,10 @@ class ConciliarMovimientosUseCase(IConciliarMovimientosUseCase):
     def ejecutar(self, entrada: ConciliarMovimientosInputDTO) -> list[int]:
         entrada.actor.exigir(self.rol_minimo)
         with self.uow:
-            libres = [m for m in self.movimientos.obtener_varios(entrada.hogar_id, entrada.huellas) if not m.conciliado]
+            # Bloqueados hasta el commit: otro extracto solapado, a la vez, no puede conciliar el mismo gasto con otra
+            # huella (la UniqueConstraint no lo para: son huellas distintas) ni pisar la nuestra
+            leidos = self.movimientos.obtener_varios(entrada.hogar_id, entrada.huellas, bloquear=True)
+            libres = [m for m in leidos if not m.conciliado]
             for m in libres:
                 m.conciliar(entrada.huellas[m.id])
             self.movimientos.guardar_huellas(libres)

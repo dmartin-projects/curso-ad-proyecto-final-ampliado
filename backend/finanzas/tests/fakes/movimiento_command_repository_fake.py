@@ -12,7 +12,7 @@ class MovimientoCommandRepositoryFake(AlmacenEnMemoria, IMovimientoCommandReposi
             raise MovimientoNoEncontradoException()
         return copia(m)
 
-    def obtener_varios(self, hogar_id, ids):
+    def obtener_varios(self, hogar_id, ids, *, bloquear=False):  # en memoria no hay otra petición a la vez
         return [
             copia(self._datos[i]) for i in sorted(set(ids)) if i in self._datos and self._datos[i].hogar_id == hogar_id
         ]
@@ -53,3 +53,4 @@ class MovimientoCommandRepositoryFake(AlmacenEnMemoria, IMovimientoCommandReposi
     def guardar_huellas(self, movimientos):
         for m in movimientos:
             self._datos[m.id].huella = m.huella
+            self._datos[m.id].version += 1

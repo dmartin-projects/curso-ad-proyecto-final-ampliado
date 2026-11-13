@@ -41,9 +41,9 @@ class MovimientoCommandRepositoryORM(IMovimientoCommandRepository):
             raise MovimientoNoEncontradoException()
         return movimiento_a_bo(fila)
 
-    def obtener_varios(self, hogar_id, ids):
+    def obtener_varios(self, hogar_id, ids, *, bloquear=False):
         filas = MovimientoModel.objects.filter(hogar_id=hogar_id, pk__in=list(ids)).order_by("pk")
-        return [movimiento_a_bo(f) for f in filas]
+        return [movimiento_a_bo(f) for f in (filas.select_for_update() if bloquear else filas)]
 
     def guardar(self, movimiento: Movimiento) -> None:
         fila = publicados_por_caso_de_uso(movimiento_a_modelo(movimiento))  # sus eventos, del use case
@@ -88,3 +88,5 @@ class MovimientoCommandRepositoryORM(IMovimientoCommandRepository):
     def guardar_huellas(self, movimientos):
         filas = [MovimientoModel(pk=m.id, huella=m.huella) for m in movimientos]
         MovimientoModel.objects.bulk_update(filas, ["huella"], batch_size=1000)  # un UPDATE … CASE, sin señales
+        # Y la versión, como actualizar_en_bloque: quien editaba con un If-Match de antes recibe un 412
+        MovimientoModel.objects.filter(pk__in=[m.id for m in movimientos]).update(version=F("version") + 1)

@@ -36,7 +36,9 @@ class DescartarPropuestosUseCase(IDescartarPropuestosUseCase):
     def ejecutar(self, entrada: DescartarPropuestosInputDTO) -> list[int]:
         entrada.actor.exigir(self.rol_minimo)
         with self.uow:
-            borrar = [m for m in self.movimientos.obtener_varios(entrada.hogar_id, entrada.ids) if m.es_propuesta]
+            # Bloqueados: si otra persona confirma el ticket en medio, ese gasto ya no es una propuesta y no se borra
+            leidos = self.movimientos.obtener_varios(entrada.hogar_id, entrada.ids, bloquear=True)
+            borrar = [m for m in leidos if m.es_propuesta]
             if not borrar:
                 return []
             ids = tuple(m.id for m in borrar)

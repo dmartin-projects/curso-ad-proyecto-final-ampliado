@@ -15,7 +15,8 @@ class IMembresiaCommandRepository(ABC):
 
     @abstractmethod
     def admins(self, hogar_id: int) -> int:
-        """Cuántos administradores tiene, con sus filas BLOQUEADAS hasta el final de la transacción."""
+        """Cuántos administradores tiene, con sus filas BLOQUEADAS hasta el final de la transacción. Se llama ANTES de
+        bloquear ninguna otra membresía del hogar: así todas las peticiones bloquean en el mismo orden."""
 
     @abstractmethod
     def es_miembro(self, hogar_id: int, *, usuario_id: int | None = None, email: str | None = None) -> bool: ...

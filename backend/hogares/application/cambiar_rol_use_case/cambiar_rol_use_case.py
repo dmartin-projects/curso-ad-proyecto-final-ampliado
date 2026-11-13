@@ -32,9 +32,11 @@ class CambiarRolUseCase(ICambiarRolUseCase):
     def ejecutar(self, entrada: CambiarRolInputDTO) -> MembresiaOutputDTO:
         entrada.actor.exigir(self.rol_minimo)
         with self.uow:
+            # Quitarle el rol a alguien: primero los administradores, el orden de bloqueo de todos (sin deadlocks)
+            admins = self.miembros.admins(entrada.hogar_id) if Rol(entrada.rol) != Rol.ADMIN else None
             membresia = self.miembros.obtener(entrada.hogar_id, entrada.membresia_id, bloquear=True)
-            if Rol(entrada.rol) != Rol.ADMIN:
-                exigir_otro_admin(membresia, self.miembros.admins(entrada.hogar_id))
+            if admins is not None:
+                exigir_otro_admin(membresia, admins)
             antes = replace(membresia)
             membresia.rol = Rol(entrada.rol)
             self.miembros.guardar(membresia)

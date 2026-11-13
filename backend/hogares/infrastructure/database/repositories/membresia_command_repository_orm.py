@@ -31,10 +31,11 @@ class MembresiaCommandRepositoryORM(IMembresiaCommandRepository):
 
     def admins(self, hogar_id: int) -> int:
         # FOR UPDATE de los administradores (como el módulo 71): dos peticiones a la vez no pueden quitar cada una a
-        # uno de los dos últimos. (list(): PostgreSQL no admite FOR UPDATE con COUNT)
-        return len(
-            list(MembresiaModel.objects.select_for_update().filter(hogar_id=hogar_id, rol=Rol.ADMIN).values("pk"))
-        )
+        # uno de los dos últimos. En orden de pk, y ANTES que cualquier otra membresía (los use cases lo llaman
+        # primero): si A bloqueara a X y luego pidiera a todos, y B a Y y luego a todos, cada una esperaría a la otra
+        # (deadlock: PostgreSQL aborta una y es un 500). (list(): PostgreSQL no admite FOR UPDATE con COUNT)
+        filas = MembresiaModel.objects.select_for_update().filter(hogar_id=hogar_id, rol=Rol.ADMIN).order_by("pk")
+        return len(list(filas.values("pk")))
 
     def es_miembro(self, hogar_id, *, usuario_id=None, email=None):
         filtro = {"usuario_id": usuario_id} if usuario_id is not None else {"usuario__email__iexact": email}

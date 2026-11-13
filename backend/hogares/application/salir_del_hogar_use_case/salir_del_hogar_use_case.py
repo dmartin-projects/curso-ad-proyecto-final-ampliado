@@ -30,8 +30,9 @@ class SalirDelHogarUseCase(ISalirDelHogarUseCase):
     def ejecutar(self, entrada: SalirDelHogarInputDTO) -> None:
         entrada.actor.exigir(self.rol_minimo)
         with self.uow:
+            admins = self.miembros.admins(entrada.hogar_id)  # primero los administradores: el orden de bloqueo de todos
             membresia = self.miembros.del_usuario(entrada.hogar_id, entrada.actor.usuario_id, bloquear=True)
-            exigir_otro_admin(membresia, self.miembros.admins(entrada.hogar_id))
+            exigir_otro_admin(membresia, admins)
             self.miembros.eliminar(membresia)
             self.auditoria.registrar(Accion.BORRAR, membresia, entrada.actor.usuario_id)
             self.eventos.publicar(MiembroExpulsadoEvent(entrada.hogar_id, membresia.usuario_id))

@@ -31,8 +31,9 @@ class ExpulsarMiembroUseCase(IExpulsarMiembroUseCase):
     def ejecutar(self, entrada: ExpulsarMiembroInputDTO) -> None:
         entrada.actor.exigir(self.rol_minimo)
         with self.uow:
+            admins = self.miembros.admins(entrada.hogar_id)  # primero los administradores: el orden de bloqueo de todos
             membresia = self.miembros.obtener(entrada.hogar_id, entrada.membresia_id, bloquear=True)
-            exigir_otro_admin(membresia, self.miembros.admins(entrada.hogar_id))
+            exigir_otro_admin(membresia, admins)
             self.miembros.eliminar(membresia)
             self.auditoria.registrar(Accion.BORRAR, membresia, entrada.actor.usuario_id)
             self.eventos.publicar(MiembroExpulsadoEvent(entrada.hogar_id, membresia.usuario_id))

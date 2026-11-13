@@ -418,10 +418,14 @@ SPECTACULAR_SETTINGS = {
     },
 }
 
+ACCESS_LOG = {"handlers": ["consola"], "filters": ["sin_sondas"], "propagate": False}
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "filters": {"request_id": {"()": "core.infrastructure.logging.request_id.RequestIdFilter"}},
+    "filters": {
+        "request_id": {"()": "core.infrastructure.logging.request_id.RequestIdFilter"},
+        "sin_sondas": {"()": "core.infrastructure.logging.sin_sondas_de_salud.SinSondasDeSalud"},
+    },
     "formatters": {
         "texto": {"format": "{asctime} {levelname} {name} [{request_id}] [{traza}] {message}", "style": "{"},
         "json": {
@@ -443,6 +447,14 @@ LOGGING = {
         "httpx2": {"level": "WARNING"},  # el fork de httpx que usa el SDK de OpenAI (Parte 7): una línea por petición
         "weasyprint": {"level": "WARNING"},  # registra cada paso de cada PDF en INFO
         "fontTools": {"level": "WARNING"},
+        # Una línea por petición, sin las sondas de salud que van bien (módulos 30 y 83). Con el handler y
+        # propagate explícitos: dictConfig QUITA los handlers que el logger ya tuviera (los que pone
+        # uvicorn o runserver) y, sin ellos, el access log desaparece entero. Así, además, sale con el
+        # mismo formato que el resto (JSON en producción)
+        "django.server": ACCESS_LOG,
+        "django.channels.server": ACCESS_LOG,
+        "uvicorn.access": ACCESS_LOG,
+        "gunicorn.access": ACCESS_LOG,
     },
 }
 

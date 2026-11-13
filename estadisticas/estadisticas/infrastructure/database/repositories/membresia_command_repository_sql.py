@@ -2,12 +2,13 @@
 # con SQLAlchemy y PostgreSQL (módulo 89; las sentencias, del módulo 85)
 from dataclasses import asdict
 
-from sqlalchemy import delete, text
+from sqlalchemy import delete, literal, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from estadisticas.domain.bo.membresia import Membresia
 from estadisticas.domain.repositories.i_membresia_command_repository import IMembresiaCommandRepository
+from estadisticas.infrastructure.database import versiones_borradas
 from estadisticas.infrastructure.database.guardado import ejecutar_escritura
 from estadisticas.infrastructure.database.models.membresia_model import MembresiaModel
 
@@ -17,7 +18,13 @@ class MembresiaCommandRepositorySQL(IMembresiaCommandRepository):
         self.sesion = sesion
 
     def guardar(self, membresia: Membresia) -> bool:
-        sentencia = insert(MembresiaModel).values(asdict(membresia))
+        fila = asdict(membresia)
+        clave = f"{membresia.hogar_id}:{membresia.usuario_id}"
+        columnas = [getattr(MembresiaModel, k) for k in fila]
+        valores = select(*(literal(v, c.type) for v, c in zip(fila.values(), columnas, strict=True))).where(
+            versiones_borradas.sin_borrar_despues("membresia", clave, membresia.version)  # como los movimientos
+        )
+        sentencia = insert(MembresiaModel).from_select(list(fila), valores)
         sentencia = sentencia.on_conflict_do_update(
             index_elements=[MembresiaModel.hogar_id, MembresiaModel.usuario_id],
             set_={"rol": sentencia.excluded.rol, "version": sentencia.excluded.version},
@@ -31,7 +38,10 @@ class MembresiaCommandRepositorySQL(IMembresiaCommandRepository):
             MembresiaModel.usuario_id == usuario_id,
             MembresiaModel.version < version,
         )
-        return ejecutar_escritura(self.sesion, sentencia).rowcount > 0
+        borrada = ejecutar_escritura(self.sesion, sentencia).rowcount > 0
+        versiones_borradas.anotar(self.sesion, "membresia", f"{hogar_id}:{usuario_id}", version)
+        return borrada
 
     def vaciar(self) -> None:
         self.sesion.execute(text("TRUNCATE membresias"))
+        versiones_borradas.vaciar(self.sesion, "membresia")

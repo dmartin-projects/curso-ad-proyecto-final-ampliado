@@ -7,7 +7,15 @@ from estadisticas.infrastructure.database.models.membresia_model import Membresi
 from estadisticas.infrastructure.database.models.movimiento_model import MovimientoModel
 from estadisticas.infrastructure.database.models.progreso_model import ProgresoModel
 from estadisticas.infrastructure.database.models.sesion_cerrada_model import SesionCerradaModel
+from estadisticas.infrastructure.database.models.version_borrada_model import VersionBorradaModel
 
 metadata = Base.metadata
 
-__all__ = ["metadata", "MembresiaModel", "MovimientoModel", "ProgresoModel", "SesionCerradaModel"]
+__all__ = [
+    "metadata",
+    "MembresiaModel",
+    "MovimientoModel",
+    "ProgresoModel",
+    "SesionCerradaModel",
+    "VersionBorradaModel",
+]

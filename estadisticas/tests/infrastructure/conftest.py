@@ -94,7 +94,7 @@ def tablas_vacias():
     from estadisticas.infrastructure.database.sesiones import motor
 
     with motor().begin() as c:
-        c.execute(text("TRUNCATE movimientos, membresias, progreso, sesiones_cerradas"))
+        c.execute(text("TRUNCATE movimientos, membresias, progreso, sesiones_cerradas, versiones_borradas"))
     yield
 
 

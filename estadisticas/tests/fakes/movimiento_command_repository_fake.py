@@ -22,10 +22,14 @@ class MovimientoCommandRepositoryFake(IMovimientoCommandRepository):
         actual = self.memoria.movimientos.get(movimiento.id)
         if actual is not None and actual.version >= movimiento.version:
             return False
+        if self.memoria.borrados.get(("movimiento", movimiento.id), 0) >= movimiento.version:
+            return False  # llega tarde: ya se borró en esa versión o después
         self.memoria.movimientos[movimiento.id] = movimiento
         return True
 
     def eliminar(self, movimiento_id: int, version: int) -> bool:
+        clave = ("movimiento", movimiento_id)
+        self.memoria.borrados[clave] = max(self.memoria.borrados.get(clave, 0), version)
         actual = self.memoria.movimientos.get(movimiento_id)
         if actual is None or actual.version >= version:
             return False
@@ -34,3 +38,4 @@ class MovimientoCommandRepositoryFake(IMovimientoCommandRepository):
 
     def vaciar(self) -> None:
         self.memoria.movimientos.clear()
+        self.memoria.borrados = {k: v for k, v in self.memoria.borrados.items() if k[0] != "movimiento"}

@@ -20,6 +20,8 @@ from estadisticas.domain.exceptions.esquema_desconocido_exception import Esquema
 from estadisticas.domain.exceptions.evento_invalido_exception import EventoInvalidoException
 
 ESQUEMAS = {"1"}  # versiones del formato que este servicio entiende
+# La cabecera que pone el adapter de entrada a un mensaje con la clave o una cabecera que no son UTF-8: mal formado
+ILEGIBLE = "x-ilegible"
 # Lo que lanza Python al leer un mensaje mal formado: JSON roto (ValueError), falta un campo (KeyError), un
 # importe "abc" (decimal.InvalidOperation, un ArithmeticError), un null donde va un texto (TypeError)…
 ERRORES_DE_FORMATO = (ValueError, KeyError, TypeError, ArithmeticError)
@@ -31,6 +33,8 @@ def interpretar(topic: Topic | None, clave: str, valor: bytes | None, cabeceras:
     EsquemaDesconocidoException si el formato es de una versión que aún no se entiende; EventoInvalidoException
     si el mensaje está mal formado (no se podrá aplicar nunca).
     """
+    if cabeceras.get(ILEGIBLE):  # antes que el esquema: una cabecera ilegible no es un formato nuevo
+        raise EventoInvalidoException(ValueError(f"{topic} {clave!r}: la clave o una cabecera no son UTF-8"))
     if cabeceras.get("esquema") not in ESQUEMAS:
         raise EsquemaDesconocidoException(f"{topic} {clave}: esquema {cabeceras.get('esquema')!r}")
     try:

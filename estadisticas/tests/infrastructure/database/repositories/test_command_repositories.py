@@ -100,6 +100,20 @@ def test_borrar_solo_con_una_version_mas_nueva(e):
     assert e.importes() == {}
 
 
+def test_un_mensaje_anterior_que_llega_despues_de_su_tombstone_no_resucita_nada(e):
+    """El borrado recuerda su versión: v3 llega tarde (dos relays, una reconstrucción a medias) y se ignora."""
+    with e.uow:
+        e.movimientos.guardar(mov(version=1))
+        assert e.movimientos.eliminar(7, version=5) is True
+        assert e.movimientos.guardar(mov(importe="-99.00", version=3)) is False
+        assert e.movimientos.eliminar(8, version=4) is False  # el tombstone de algo que aún no ha llegado…
+        assert e.movimientos.guardar(mov(8, version=2)) is False  # …también cuenta
+        assert e.membresias.eliminar(1, 5, version=6) is False
+        assert e.membresias.guardar(Membresia(1, 5, "admin", 4)) is False
+        assert e.membresias.guardar(Membresia(1, 5, "lector", 7)) is True  # una versión posterior, sí
+    assert e.importes() == {} and e.roles() == {(1, 5): "lector"}
+
+
 def test_membresias(e):
     with e.uow:
         assert e.membresias.guardar(Membresia(1, 5, "lector", 1)) is True

@@ -20,7 +20,8 @@ class IMovimientoCommandRepository(ABC):
 
     @abstractmethod
     def eliminar(self, movimiento_id: int, version: int) -> bool:
-        """Lo borra si la versión guardada es más vieja que `version`. True si lo ha borrado."""
+        """Lo borra si la versión guardada es más vieja que `version`, y recuerda que se borró en esa versión: un
+        guardar() anterior que llegue después no lo resucita. True si lo ha borrado."""
 
     @abstractmethod
     def vaciar(self) -> None: ...

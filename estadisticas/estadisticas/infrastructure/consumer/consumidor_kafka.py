@@ -14,12 +14,13 @@ import signal
 import threading
 from datetime import UTC, datetime
 
-from confluent_kafka import Consumer, KafkaError, Message, TopicPartition
+from confluent_kafka import Consumer, KafkaError, KafkaException, Message, TopicPartition
 
 from estadisticas.ajustes import ajustes
 from estadisticas.application.procesar_lote_use_case.dtos.procesar_lote_input_dto import ProcesarLoteInputDTO
 from estadisticas.application.shared.dtos.mensaje_input_dto import MensajeInputDTO
 from estadisticas.domain.exceptions.esquema_desconocido_exception import EsquemaDesconocidoException
+from estadisticas.domain.services.interpretacion import ILEGIBLE
 from estadisticas.infrastructure import container
 from estadisticas.infrastructure.messaging.aparcados_kafka import asegurar_topic
 from estadisticas.infrastructure.telemetry import telemetria
@@ -45,17 +46,36 @@ def crear_consumidor() -> Consumer:
     )
 
 
+def _texto(valor: bytes | None) -> tuple[str, bool]:
+    """Bytes de Kafka → texto, y si se ha podido leer. Sin lanzar: un mensaje que no se puede traducir aquí nunca
+    llegaría al use case ni a la dead letter queue, y se repetiría sin fin (bloquearía su partición)."""
+    if valor is None:
+        return "", True
+    try:
+        return valor.decode(), True
+    except UnicodeDecodeError:
+        return valor.decode(errors="replace"), False
+
+
 def a_mensaje(msg: Message) -> MensajeInputDTO:
-    """De confluent_kafka.Message al InputDTO del use case."""
+    """De confluent_kafka.Message al InputDTO del use case. Una clave o una cabecera que no son UTF-8 se marcan
+    (ILEGIBLE): interpretar() las trata como un mensaje mal formado y el use case lo aparca."""
     _tipo, marca_ms = msg.timestamp()
+    clave, legible = _texto(msg.key())
+    cabeceras = {}
+    for k, v in msg.headers() or []:
+        cabeceras[k], ok = _texto(v)
+        legible = legible and ok
+    if not legible:
+        cabeceras[ILEGIBLE] = "1"
     return MensajeInputDTO(
         topic=msg.topic(),
         particion=msg.partition(),
         offset=msg.offset(),
-        clave=msg.key().decode(),
+        clave=clave,
         valor=msg.value(),
         marca=datetime.fromtimestamp(marca_ms / 1000, UTC),
-        cabeceras={k: v.decode() for k, v in (msg.headers() or [])},
+        cabeceras=cabeceras,
     )
 
 
@@ -86,8 +106,11 @@ def ejecutar(parar: threading.Event, consumidor: Consumer | None = None) -> None
             for m in mensajes:
                 if m.error() and m.error().code() != KafkaError._PARTITION_EOF:
                     logger.error("Error de Kafka: %s", m.error())
+            validos = [m for m in mensajes if not m.error()]
+            if not validos:  # solo errores (el broker no responde): nada que aplicar ni que confirmar
+                continue
             try:
-                n = procesar.ejecutar(ProcesarLoteInputDTO(mensajes=[a_mensaje(m) for m in mensajes if not m.error()]))
+                n = procesar.ejecutar(ProcesarLoteInputDTO(mensajes=[a_mensaje(m) for m in validos]))
             except EsquemaDesconocidoException:
                 # Un formato nuevo que este servicio no entiende: parar en vez de saltárselo en silencio.
                 # Se actualiza el servicio y, al volver, sigue por aquí (el offset no se ha confirmado).
@@ -100,7 +123,13 @@ def ejecutar(parar: threading.Event, consumidor: Consumer | None = None) -> None
                 espera = min(espera * 2, 30)
                 continue
             espera = 1.0
-            consumidor.commit(asynchronous=False)  # DESPUÉS de confirmar en PostgreSQL
+            try:
+                consumidor.commit(asynchronous=False)  # DESPUÉS de confirmar en PostgreSQL
+            except KafkaException as e:
+                # Un rebalance a mitad, el broker caído… El lote ya está en PostgreSQL: si alguien lo relee (este
+                # consumidor tras reiniciar, u otro que recibe la partición), la proyección es idempotente. No
+                # hay que parar: el siguiente commit confirma también estos offsets.
+                logger.warning("No se pudo confirmar el offset en Kafka: %s", e)
             logger.info("Aplicados %s eventos", n)
     finally:
         consumidor.close()  # avisa al grupo: sus particiones pasan a otro consumidor sin esperar

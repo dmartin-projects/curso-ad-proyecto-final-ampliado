@@ -41,16 +41,17 @@ def topics(monkeypatch):
 
     admin = AdminClient(KAFKA)
     sufijo = uuid.uuid4().hex[:8]
-    movs, membs = f"test.movimientos.{sufijo}", f"test.membresias.{sufijo}"
-    for f in admin.create_topics([NewTopic(movs, 3, 1), NewTopic(membs, 1, 1)]).values():
+    movs, membs, ses = f"test.movimientos.{sufijo}", f"test.membresias.{sufijo}", f"test.sesiones.{sufijo}"
+    for f in admin.create_topics([NewTopic(movs, 3, 1), NewTopic(membs, 1, 1), NewTopic(ses, 1, 1)]).values():
         f.result()
     a = ajustes()
     monkeypatch.setattr(a, "topic_movimientos", movs)
     monkeypatch.setattr(a, "topic_membresias", membs)
+    monkeypatch.setattr(a, "topic_sesiones", ses)  # módulo 92: tampoco se lee el de desarrollo
     monkeypatch.setattr(a, "kafka_grupo", f"test-{sufijo}")
     monkeypatch.setattr(a, "topic_dlq", f"test.aparcados.{sufijo}")
     yield movs
-    for f in admin.delete_topics([movs, membs, a.topic_dlq]).values():
+    for f in admin.delete_topics([movs, membs, ses, a.topic_dlq]).values():
         try:
             f.result()
         except Exception:  # noqa: BLE001  (el de aparcados solo existe si ha arrancado un consumidor)
@@ -216,6 +217,36 @@ def test_un_mensaje_venenoso_se_aparca_y_no_bloquea_la_particion(topics):
     c.close()
     assert [h["error"].decode().split("(")[0] for h in aparcados] == ["JSONDecodeError", "KeyError"]
     assert all(h["origen"].decode().startswith(topics) for h in aparcados)  # topic/partición/offset de origen
+
+
+def test_una_clave_o_una_cabecera_que_no_son_utf8_se_aparcan(topics):
+    """Antes se rompían al traducir el mensaje, ANTES del use case: ni se aplicaban ni se aparcaban, y el lote se
+    repetía sin fin. Ahora son un mensaje mal formado más."""
+    from confluent_kafka import Consumer, Producer
+
+    p = Producer(KAFKA)
+    bueno = json.dumps({"id": 1, "hogar_id": 1, "cuenta_id": 1, "fecha": "2026-10-01", "importe": "-3.00",
+                        "categoria_id": None, "comercio_id": None, "origen": "manual"}).encode()  # fmt: skip
+    p.produce(topics, partition=0, key=b"\xff\xfe", value=bueno, headers=[("version", "1"), ("esquema", "1")])
+    p.produce(topics, partition=0, key=b"1", value=bueno, headers=[("version", b"\xff"), ("esquema", "1")])
+    p.produce(topics, partition=0, key=b"1", value=bueno, headers=[("version", "2"), ("esquema", "1")])  # detrás
+    p.flush(10)
+
+    parar = en_marcha()
+    try:
+        assert esperar(lambda: str(filas().get(1)) == "-3.00")  # la partición sigue
+    finally:
+        parar()
+
+    c = Consumer(KAFKA | {"group.id": f"lector-{uuid.uuid4()}", "auto.offset.reset": "earliest"})
+    c.subscribe([ajustes().topic_dlq])
+    aparcados, limite = [], time.monotonic() + 20
+    while len(aparcados) < 2 and time.monotonic() < limite:
+        m = c.poll(1)
+        if m is not None and not m.error():
+            aparcados.append(dict(m.headers()))
+    c.close()
+    assert len(aparcados) == 2 and all("UTF-8" in h["error"].decode() for h in aparcados)
 
 
 # ── Módulo 85, ejercicio 4: reconstruir para recuperar un dato que antes se ignoraba ──

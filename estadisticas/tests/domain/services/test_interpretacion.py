@@ -89,3 +89,11 @@ def test_un_mensaje_mal_formado_es_un_evento_invalido(topic, clave, valor, cabec
 
 def test_un_topic_que_no_es_de_este_servicio():
     assert interpretar(None, "x", datos(), CAB) is None
+
+
+def test_un_mensaje_ilegible_es_un_evento_invalido_no_un_esquema_desconocido():
+    """El adapter marca la clave o una cabecera que no son UTF-8: se aparca (no para el consumidor)."""
+    from estadisticas.domain.services.interpretacion import ILEGIBLE
+
+    with pytest.raises(EventoInvalidoException):
+        interpretar(Topic.MOVIMIENTOS, "�", datos(), {"version": "�", "esquema": "1", ILEGIBLE: "1"})

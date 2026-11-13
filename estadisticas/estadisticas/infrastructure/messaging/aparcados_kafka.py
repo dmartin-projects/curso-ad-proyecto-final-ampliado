@@ -30,6 +30,7 @@ class AparcadosKafka(IAparcados):
         self.servidores = servidores
         self.topic = topic
         self._productor: Producer | None = None  # se crea al aparcar el primero: casi nunca hace falta
+        self._fallos: list[KafkaError] = []  # las entregas que han fallado desde el último confirmar()
 
     def _producir(self) -> Producer:
         if self._productor is None:
@@ -41,9 +42,19 @@ class AparcadosKafka(IAparcados):
             ("error", repr(error)[:500].encode()),
             ("origen", f"{mensaje.topic}/{mensaje.particion}/{mensaje.offset}".encode()),
         ]
-        self._producir().produce(self.topic, key=mensaje.clave.encode(), value=mensaje.valor, headers=cabeceras)
+        self._producir().produce(
+            self.topic, key=mensaje.clave.encode(), value=mensaje.valor, headers=cabeceras, on_delivery=self._entregado
+        )
         logger.error("Mensaje aparcado %s/%s/%s: %r", mensaje.topic, mensaje.particion, mensaje.offset, error)
 
+    def _entregado(self, error: KafkaError | None, _mensaje) -> None:
+        if error is not None:  # demasiado grande, sin permiso, el topic borrado…
+            self._fallos.append(error)
+
     def confirmar(self) -> None:
-        if self._producir().flush(10):  # flush devuelve cuántos quedan sin entregar
-            raise RuntimeError("No se pudieron guardar los mensajes aparcados")
+        # flush() devuelve cuántos quedan EN COLA. Un mensaje cuya entrega termina con error sale de la cola y no
+        # cuenta: solo lo dice su on_delivery. Sin mirarlo, un aparcado perdido se daría por guardado
+        pendientes = self._producir().flush(10)
+        fallos, self._fallos = self._fallos, []
+        if pendientes or fallos:
+            raise RuntimeError(f"No se pudieron guardar los mensajes aparcados: {pendientes} sin entregar, {fallos}")

@@ -25,6 +25,20 @@ def test_la_tarea_de_beat_genera_el_mes_anterior_una_sola_vez(hogar_con_datos, t
     assert generar_informes_mensuales() == 0  # relanzarla no duplica nada
 
 
+def test_cada_hogar_recibe_el_informe_a_las_7_de_su_zona(hogar_con_datos, time_machine):
+    # A las 7:00 de Madrid, en Los Ángeles aún es 31 de octubre: su octubre no ha terminado
+    hogar, _ = hogar_con_datos
+    hogar.zona_horaria = "America/Los_Angeles"
+    hogar.save(update_fields=["zona_horaria"])
+    time_machine.move_to(datetime(2026, 11, 1, 7, 0, tzinfo=ZoneInfo("Europe/Madrid")))
+    assert generar_informes_mensuales() == 0
+    time_machine.move_to(datetime(2026, 11, 1, 6, 59, tzinfo=ZoneInfo("America/Los_Angeles")))
+    assert generar_informes_mensuales() == 0
+    time_machine.move_to(datetime(2026, 11, 1, 7, 0, tzinfo=ZoneInfo("America/Los_Angeles")))
+    assert generar_informes_mensuales() == 1
+    assert InformeMensual.objects.get().mes == OCT
+
+
 def test_las_tareas_programadas_existen():
     """Un error tipográfico en CELERY_BEAT_SCHEDULE solo se notaría el día 1 a las 7:00…"""
     app.loader.import_default_modules()  # autodiscover_tasks es perezoso: importa los tasks.py como el worker

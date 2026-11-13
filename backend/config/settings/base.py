@@ -190,9 +190,9 @@ CELERY_BEAT_SCHEDULE = {
         "task": "core.tasks.purgar_claves_idempotencia",
         "schedule": crontab(minute=0, hour=3),
     },
-    "informes-mensuales": {
+    "informes-mensuales": {  # cada hora: la tarea decide en qué zonas horarias son ya las 7:00 del día 1
         "task": "informes.tasks.generar_informes_mensuales",
-        "schedule": crontab(minute=0, hour=7, day_of_month=1),
+        "schedule": crontab(minute=0),
     },
     "limpiar-resultados-de-tareas": {
         "task": "core.tasks.limpiar_resultados_de_tareas",

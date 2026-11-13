@@ -18,10 +18,15 @@ class InformeQueryServiceORM(IInformeQueryService):
         fila = InformeMensualModel.objects.filter(hogar_id=hogar_id, mes=mes.inicio).first()
         return None if fila is None else _a_read_model(fila)
 
-    def hogares_sin_informe(self, mes):
+    def zonas_horarias(self):
+        return list(HogarModel.objects.order_by().values_list("zona_horaria", flat=True).distinct())
+
+    def hogares_sin_informe(self, mes, zona):
         con_movimientos = MovimientoModel.objects.del_mes(mes.inicio).values("hogar_id").distinct()
-        # si Beat se reinicia y la lanza dos veces, no se repite nada
-        sin_informe = HogarModel.objects.filter(pk__in=con_movimientos).exclude(informes__mes=mes.inicio)
+        # si Beat la lanza otra vez en la hora siguiente (o se reinicia), no se repite nada
+        sin_informe = HogarModel.objects.filter(zona_horaria=zona, pk__in=con_movimientos).exclude(
+            informes__mes=mes.inicio
+        )
         return list(sin_informe.values_list("pk", flat=True))
 
     def destinatarios(self, informe_id):

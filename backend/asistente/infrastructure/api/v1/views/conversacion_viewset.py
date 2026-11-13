@@ -1,9 +1,8 @@
 # asistente/infrastructure/api/v1/views/conversacion_viewset.py — las conversaciones de quien pregunta (módulo 97)
 from django.http import HttpResponse
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -26,6 +25,7 @@ from asistente.infrastructure import container
 from asistente.infrastructure.api.v1.presenters.conversacion_en_markdown import en_markdown
 from asistente.infrastructure.api.v1.serializers.conversacion_detalle_serializer import ConversacionDetalleSerializer
 from asistente.infrastructure.api.v1.serializers.conversacion_serializer import ConversacionSerializer
+from asistente.infrastructure.api.v1.serializers.conversaciones_query_serializer import ConversacionesQuerySerializer
 from asistente.infrastructure.database.models.conversacion_model import Conversacion as ConversacionModel
 from core.infrastructure.api.views import consultas
 from hogares.infrastructure.api.base.hogar_desde_url_mixin import HogarDesdeUrlMixin
@@ -52,18 +52,14 @@ class ConversacionViewSet(HogarDesdeUrlMixin, viewsets.ViewSet):
         return leida
 
     @extend_schema(
-        parameters=[
-            OpenApiParameter("carpeta", int, description="Solo las de esa carpeta"),
-            OpenApiParameter("q", str, description="En el título o en los mensajes, sin tildes ni mayúsculas"),
-        ],
+        parameters=[ConversacionesQuerySerializer],
         responses=ConversacionSerializer(many=True),
     )
     def list(self, request, *args, **kwargs):
-        carpeta = request.query_params.get("carpeta")
-        if carpeta is not None and not carpeta.isdigit():
-            raise ValidationError({"carpeta": ["Un número entero."]})
-        busqueda = request.query_params.get("q", "").strip()[:100] or None  # ejercicio 2
-        entrada = ListarConversacionesInputDTO(self.hogar.pk, self.actor, int(carpeta) if carpeta else None, busqueda)
+        consulta = ConversacionesQuerySerializer(data=request.query_params)
+        consulta.is_valid(raise_exception=True)
+        filtros = consulta.validated_data
+        entrada = ListarConversacionesInputDTO(self.hogar.pk, self.actor, filtros.get("carpeta"), filtros.get("q"))
         return Response(ConversacionSerializer(container.listar_conversaciones().ejecutar(entrada), many=True).data)
 
     @extend_schema(request=ConversacionSerializer, responses={201: ConversacionDetalleSerializer})

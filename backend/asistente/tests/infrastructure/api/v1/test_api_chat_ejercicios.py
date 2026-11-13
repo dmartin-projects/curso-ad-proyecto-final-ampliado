@@ -46,6 +46,13 @@ def test_buscar_en_el_titulo_y_en_los_mensajes_sin_tildes(casa, cliente, llm):
     assert sorted(buscar("  ")) == sorted([luz, cafe])  # vacía: todas
 
 
+@pytest.mark.parametrize("carpeta", ["abc", "0", "-1"])
+def test_una_carpeta_que_no_es_un_numero_es_un_400(casa, cliente, carpeta):
+    ana, hogar = casa
+    r = cliente(ana).get(url(hogar), {"carpeta": carpeta})
+    assert r.status_code == 400 and "carpeta" in r.json()["errors"]  # y no un 500 (módulo 39)
+
+
 def test_descargar_una_conversacion_en_markdown(casa, cliente, llm):
     ana, hogar = casa
     c = cliente(ana)

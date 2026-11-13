@@ -193,6 +193,13 @@ def test_presupuesto_con_gastado_incluye_subcategorias(cliente, escenario):
     assert r.json()[0]["gastado"] == "-50.00" and r.json()[0]["porcentaje"] == 50
 
 
+@pytest.mark.parametrize("mes", ["octubre", "2026-13", "2026-10-01"])
+def test_un_mes_mal_escrito_en_la_url_es_un_400(cliente, escenario, mes):
+    hogar, roles, *_ = escenario
+    r = cliente(roles["lector"]).get(url(hogar, "presupuestos"), {"mes": mes})
+    assert r.status_code == 400 and "mes" in errores(r)  # el serializer de los query params (módulo 39)
+
+
 def test_saldo_de_cuentas_y_reordenar_categorias(cliente, escenario):
     hogar, roles, cuenta, comida, super_ = escenario
     MovimientoFactory(cuenta=cuenta, importe=Decimal("1000"))

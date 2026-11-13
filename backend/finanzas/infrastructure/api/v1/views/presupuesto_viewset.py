@@ -1,6 +1,5 @@
 # finanzas/infrastructure/api/v1/views/presupuesto_viewset.py — adapter de entrada HTTP (módulos 33-38, 76, 87 y 88)
-from drf_spectacular.utils import OpenApiParameter, extend_schema
-from rest_framework.exceptions import ValidationError
+from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 
 from core.domain.vo.mes import Mes
@@ -28,6 +27,7 @@ from finanzas.application.obtener_presupuesto_use_case.dtos.obtener_presupuesto_
 )
 from finanzas.infrastructure import container
 from finanzas.infrastructure.api.v1.presenters.presupuesto_presenter import presentar
+from finanzas.infrastructure.api.v1.serializers.mes_query_serializer import MesQuerySerializer
 from finanzas.infrastructure.api.v1.serializers.presupuesto_serializer import PresupuestoSerializer
 from finanzas.infrastructure.database.models.presupuesto_model import Presupuesto as PresupuestoModel
 from hogares.infrastructure.api.base.del_hogar_viewset import DelHogarViewSet
@@ -48,13 +48,12 @@ class PresupuestoViewSet(DelHogarViewSet):
             raise consultas.no_encontrado(PresupuestoModel)
         return presentar(leido)  # con `gastado`, como en el listado
 
-    @extend_schema(parameters=[OpenApiParameter("mes", str, description="Mes en formato AAAA-MM")])
+    @extend_schema(parameters=[MesQuerySerializer])
     def list(self, request, *args, **kwargs):
-        texto = request.query_params.get("mes")
-        try:
-            mes = Mes.desde_texto(texto) if texto else None
-        except ValueError:
-            raise ValidationError({"mes": ["Mes en formato AAAA-MM."]}) from None
+        consulta = MesQuerySerializer(data=request.query_params)  # ?mes=octubre → 400 (módulo 39)
+        consulta.is_valid(raise_exception=True)
+        fecha = consulta.validated_data.get("mes")
+        mes = Mes.de(fecha) if fecha else None
         orden = consultas.orden(self, request, PresupuestoModel)
         presupuestos = container.listar_presupuestos().ejecutar(
             ListarPresupuestosInputDTO(self.hogar.pk, self.actor, mes, orden)

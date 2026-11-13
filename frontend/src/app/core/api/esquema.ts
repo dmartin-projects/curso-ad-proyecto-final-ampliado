@@ -6622,7 +6622,7 @@ export interface operations {
     hogares_presupuestos_list: {
         parameters: {
             query?: {
-                /** @description Mes en formato AAAA-MM */
+                /** @description AAAA-MM (por defecto, el actual) */
                 mes?: string;
                 /** @description Qué campo usar para ordenar los resultados. */
                 ordering?: string;

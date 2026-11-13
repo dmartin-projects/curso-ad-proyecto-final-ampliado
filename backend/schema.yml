@@ -1819,6 +1819,7 @@ paths:
         name: carpeta
         schema:
           type: integer
+          minimum: 1
         description: Solo las de esa carpeta
       - in: path
         name: hogar_pk
@@ -3983,7 +3984,8 @@ paths:
         name: mes
         schema:
           type: string
-        description: Mes en formato AAAA-MM
+          format: date
+        description: AAAA-MM (por defecto, el actual)
       - name: ordering
         required: false
         in: query

@@ -1,7 +1,15 @@
 import { computed, inject } from '@angular/core';
-import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals';
+import {
+  patchState,
+  signalStore,
+  withComputed,
+  withHooks,
+  withMethods,
+  withState,
+} from '@ngrx/signals';
 import { firstValueFrom } from 'rxjs';
 
+import { FinDeSesion } from '../auth/fin-de-sesion';
 import { Hogar, HogarNuevo, Rol } from '../api/tipos';
 import { HogaresApi } from './hogares-api';
 
@@ -45,4 +53,11 @@ export const HogarStore = signalStore(
       patchState(store, { hogares: [], activoId: null, cargado: false });
     },
   })),
+  withHooks({
+    // Al cerrar la sesión: el siguiente usuario de esta pestaña no ve los hogares del anterior,
+    // y hogarGuard vuelve a pedirlos (cargado = false) en vez de dar por buenos los viejos
+    onInit(store, finDeSesion = inject(FinDeSesion)) {
+      finDeSesion.cerrada$.subscribe(() => store.reiniciar());
+    },
+  }),
 );

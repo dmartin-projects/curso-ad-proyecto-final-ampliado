@@ -121,6 +121,49 @@ def test_el_pool_reutiliza_el_cliente_y_el_servidor_caido_es_un_error_que_el_mod
         roto.tools()
 
 
+def _pool_que_cuenta(app):
+    creados = []
+
+    def crear_http(url, token):
+        creados.append(url)
+        return httpx2.AsyncClient(transport=httpx2.ASGITransport(app=app))
+
+    return PoolMCP(crear_http), creados
+
+
+def test_el_pool_se_cierra_sin_errores_y_conserva_el_error_de_la_operacion():
+    # El Client se abre y se cierra en la misma tarea: antes, cerrar() lanzaba el RuntimeError del cancel scope de
+    # anyio, y ese error tapaba el de la operación
+    pool, creados = _pool_que_cuenta(PorPeticion(servidor_calendario()))
+    url = "http://calendario.test/mcp"
+    assert pool.ejecutar(url, "x", lambda c: c.list_tools(), 10).tools
+
+    async def falla(cliente):
+        raise ValueError("la operación")
+
+    with pytest.raises(ValueError, match="la operación"):
+        pool.ejecutar(url, "x", falla, 10)
+    assert pool.ejecutar(url, "x", lambda c: c.list_tools(), 10).tools  # con un cliente nuevo
+    assert len(creados) == 2
+    pool.cerrar()
+    assert pool._clientes == {}
+
+
+def test_el_pool_abre_un_solo_cliente_aunque_lleguen_varias_llamadas_a_la_vez():
+    # El chat corre en hilos: tras un despliegue, varias preguntas a la vez encuentran el pool vacío
+    from concurrent.futures import ThreadPoolExecutor
+
+    pool, creados = _pool_que_cuenta(PorPeticion(servidor_calendario()))
+    with ThreadPoolExecutor(8) as hilos:
+        listas = list(
+            hilos.map(
+                lambda _: pool.ejecutar("http://calendario.test/mcp", "x", lambda c: c.list_tools(), 10), range(8)
+            )
+        )
+    assert all(r.tools for r in listas) and len(creados) == 1
+    pool.cerrar()
+
+
 def test_el_agente_contra_el_servidor_mcp_de_gastos(casa, cliente_cli, settings, transactional_db):
     """De punta a punta: el agente, con el cliente MCP y un token de Gastos para el recurso /api/mcp, usa las tools
     del servidor MCP de Gastos (que monta las del propio asistente con la intersección rol ∩ scope)."""

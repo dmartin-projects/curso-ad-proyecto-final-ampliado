@@ -1,5 +1,6 @@
 # asistente/application/ports/i_almacen_de_archivos.py — dónde se guardan adjuntos y exportaciones (módulo 97)
 from abc import ABC, abstractmethod
+from datetime import datetime
 
 
 class IAlmacenDeArchivos(ABC):
@@ -20,3 +21,8 @@ class IAlmacenDeArchivos(ABC):
     @abstractmethod
     def borrar(self, ruta: str) -> None:
         """Si no existe, nada: borrar dos veces no es un error."""
+
+    @abstractmethod
+    def listar(self, carpeta: str) -> list[tuple[str, datetime]]:
+        """Módulo 107: todos los archivos bajo `carpeta` (en sus subcarpetas también), con su última modificación. Para
+        el barrido de lo que ya no señala ninguna fila (BarrerArchivosUseCase)."""

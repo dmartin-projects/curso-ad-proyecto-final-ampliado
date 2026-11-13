@@ -119,9 +119,68 @@ def test_la_retencion_borra_las_que_nadie_toca_con_sus_archivos(casa):
     assert vieja not in ConversacionModel.objects.values_list("pk", flat=True)
 
 
+def test_el_barrido_borra_lo_que_dejan_un_hogar_y_una_cuenta_borrados(casa):
+    """La cascada se lleva las filas, no los archivos. El barrido borra lo que ya no señala nada (y nada más)."""
+    from asistente.application.barrer_archivos_use_case.barrer_archivos_use_case import BarrerArchivosUseCase
+    from asistente.infrastructure.database.models.documento_del_hogar_model import DocumentoDelHogar
+    from asistente.infrastructure.database.repositories.archivos_en_uso_orm import ArchivosEnUsoORM
+    from conftest import MembresiaFactory, UsuarioFactory
+
+    ana, hogar = casa
+    almacen = AlmacenDeArchivosFake()
+    conversacion_de(ana, hogar, 0, almacen)  # la foto de Ana: en uso
+    contrato = almacen.guardar(f"documentos/{hogar.pk}", b"%PDF")  # un documento del hogar: en uso
+    DocumentoDelHogar.objects.create(
+        hogar=hogar,
+        nombre="contrato.pdf",
+        tipo="contrato",
+        formato="pdf",
+        visibilidad="hogar",
+        ruta=contrato,
+        huella="0" * 64,
+        tamano=4,
+        estado="indexado",
+        creado=timezone.now(),
+    )
+    de_ana = set(almacen.archivos)
+    luis = UsuarioFactory(email="luis@example.com")
+    MembresiaFactory(hogar=hogar, usuario=luis, rol="miembro")
+    conversacion_de(luis, hogar, 0, almacen)
+    (foto_de_luis,) = set(almacen.archivos) - de_ana
+    luis.delete()  # se da de baja: su conversación, en cascada; su foto se queda
+    de_otro_hogar = almacen.guardar("asistente/999999/exportaciones", b"csv")  # un hogar ya borrado
+    recien_subido = almacen.guardar(f"asistente/{hogar.pk}", b"jpg")  # aún sin su mensaje: no se toca
+    almacen.modificados[recien_subido] = timezone.now()
+    ajeno = almacen.guardar("asistente/plantillas", b"?")  # no es de un hogar: tampoco
+
+    barrer = BarrerArchivosUseCase(almacen=almacen, en_uso=ArchivosEnUsoORM(), reloj=RelojDjango())
+
+    assert barrer.ejecutar() == 2
+    assert foto_de_luis not in almacen.archivos and de_otro_hogar not in almacen.archivos
+    assert set(almacen.archivos) == de_ana | {recien_subido, ajeno}
+    assert barrer.ejecutar() == 0
+
+
+def test_el_almacen_lista_las_subcarpetas_con_su_fecha():
+    from django.core.files.base import ContentFile
+    from django.core.files.storage import default_storage
+
+    from asistente.infrastructure.storage.almacen_django import AlmacenDjango
+
+    carpeta = f"asistente/{uuid.uuid4().int % 10**9}"
+    foto = AlmacenDjango().guardar(carpeta, b"jpg")
+    csv = AlmacenDjango().guardar(f"{carpeta}/exportaciones", b"csv")
+    default_storage.save("tickets/1/otro.jpg", ContentFile(b"x"))  # otra carpeta: fuera
+    listado = dict(AlmacenDjango().listar(carpeta))
+    assert set(listado) == {foto, csv} and all(f <= timezone.now() for f in listado.values())
+    assert AlmacenDjango().listar("asistente/no-existe") == []
+
+
 def test_la_retencion_se_programa_cada_noche_en_la_cola_del_asistente(settings):
     tarea = settings.CELERY_BEAT_SCHEDULE["purgar-conversaciones"]["task"]
     assert tarea == "asistente.tasks.purgar_conversaciones"
+    barrido = settings.CELERY_BEAT_SCHEDULE["barrer-archivos-del-asistente"]
+    assert barrido["task"] == "asistente.tasks.barrer_archivos"
     assert settings.CELERY_TASK_ROUTES["asistente.tasks.*"] == {"queue": "asistente"}
 
 

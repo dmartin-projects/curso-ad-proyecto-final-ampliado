@@ -23,3 +23,14 @@ class AlmacenDjango(IAlmacenDeArchivos):
 
     def borrar(self, ruta):
         default_storage.delete(ruta)  # en S3 y en disco, sin error si ya no está
+
+    def listar(self, carpeta):
+        # listdir de Django: (carpetas, archivos) de UN nivel, en disco, en S3 (django-storages) y en memoria (tests)
+        try:
+            carpetas, archivos = default_storage.listdir(carpeta)
+        except FileNotFoundError:  # en disco, si nunca se ha guardado nada ahí
+            return []
+        encontrados = [(f"{carpeta}/{a}", default_storage.get_modified_time(f"{carpeta}/{a}")) for a in archivos]
+        for sub in carpetas:
+            encontrados += self.listar(f"{carpeta}/{sub}")
+        return encontrados

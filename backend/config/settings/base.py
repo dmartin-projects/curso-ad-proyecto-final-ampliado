@@ -206,6 +206,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "asistente.tasks.purgar_conversaciones",
         "schedule": crontab(minute=15, hour=4),
     },
+    "barrer-archivos-del-asistente": {  # módulo 107: lo que dejan en S3 un hogar o una cuenta borrados
+        "task": "asistente.tasks.barrer_archivos",
+        "schedule": crontab(minute=45, hour=4),
+    },
 }
 
 # core/infrastructure/tasks/agrupar.py: debounce de tareas repetidas (módulo 76). Solo se desactiva en E2E.

@@ -17,6 +17,7 @@ from asistente.application.analizar_mes_use_case.i_analizar_mes_use_case import 
 from asistente.application.asignar_plan_use_case.asignar_plan_use_case import AsignarPlanUseCase
 from asistente.application.asignar_plan_use_case.i_asignar_plan_use_case import IAsignarPlanUseCase
 from asistente.application.ayuda.buscador_de_ayuda import BuscadorDeAyuda
+from asistente.application.barrer_archivos_use_case.barrer_archivos_use_case import BarrerArchivosUseCase
 from asistente.application.borrar_documento_use_case.borrar_documento_use_case import BorrarDocumentoUseCase
 from asistente.application.borrar_documento_use_case.i_borrar_documento_use_case import IBorrarDocumentoUseCase
 from asistente.application.cambiar_documento_use_case.cambiar_documento_use_case import CambiarDocumentoUseCase
@@ -176,6 +177,7 @@ from asistente.domain.services.tokens import estimar_tokens_de_tool
 from asistente.domain.vo.precio import Precio
 from asistente.infrastructure.ayuda.fuente_de_ayuda_en_disco import FuenteDeAyudaEnDisco
 from asistente.infrastructure.cache.control_de_analisis_en_cache import ControlDeAnalisisEnCache
+from asistente.infrastructure.database.repositories.archivos_en_uso_orm import ArchivosEnUsoORM
 from asistente.infrastructure.database.repositories.carpeta_command_repository_orm import CarpetaCommandRepositoryORM
 from asistente.infrastructure.database.repositories.consumo_query_service_orm import ConsumoQueryServiceORM
 from asistente.infrastructure.database.repositories.consumo_repository_orm import ConsumoRepositoryORM
@@ -823,6 +825,10 @@ def purgar_conversaciones() -> PurgarConversacionesUseCase:
         uow=UnidadDeTrabajoDjango(),
         dias=settings.ASISTENTE_RETENCION_DIAS,
     )
+
+
+def barrer_archivos() -> BarrerArchivosUseCase:
+    return BarrerArchivosUseCase(almacen=AlmacenDjango(), en_uso=ArchivosEnUsoORM(), reloj=RelojDjango())
 
 
 def exportar_mis_datos() -> ExportarMisDatosUseCase:  # ejercicio 2

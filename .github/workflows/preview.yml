@@ -1,6 +1,13 @@
 # .github/workflows/preview.yml — una preview de Vercel por cada pull request (módulo 86)
 # El frontend del PR, contra la API de STAGING (las variables "preview" de Vercel). El backend del PR no se
 # despliega: si el PR cambia la API, la preview no lo verá hasta que llegue a main (y a staging).
+#
+# Tres jobs, para que el código del PR nunca se ejecute con VERCEL_TOKEN delante. Ese token es de la cuenta (o
+# del equipo) de Vercel, no de un entorno: con él se publica también producción. Y "construir" ejecuta código
+# del PR: los scripts de instalación de sus dependencias, el build de Angular, infra/csp.mjs.
+#   preparar  (token, sin el código del PR): vercel pull → la configuración del proyecto
+#   construir (sin token):                   vercel build con el código del PR → .vercel/output
+#   publicar  (token, sin el código del PR): vercel deploy --prebuilt de esa salida y el comentario
 name: Preview
 
 on:
@@ -8,24 +15,41 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write # para comentar el enlace
 
 concurrency: # un push nuevo al PR cancela la preview anterior a medio hacer
   group: preview-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+env:
+  VERCEL_CLI: vercel@65.1.0 # versión fija, como cualquier dependencia
+  VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+
 jobs:
-  vercel:
+  preparar:
     # Los PR desde un fork no reciben secretos: sin VERCEL_TOKEN no hay preview
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    environment:
-      name: preview
-      url: ${{ steps.desplegar.outputs.url }}
-    env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+    environment: preview
+    steps:
+      # Sin checkout: en un directorio vacío no hay .npmrc ni package.json del PR que cambien qué ejecuta npx
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: vercel pull (las variables "sensitive", como ORIGEN_SECRETO, no las devuelve)
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx --yes "$VERCEL_CLI" pull --yes --environment=preview --token="$VERCEL_TOKEN"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vercel-proyecto
+          path: .vercel
+          include-hidden-files: true
+          retention-days: 1
+
+  construir:
+    needs: preparar
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,13 +57,55 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: vercel-proyecto
+          path: .vercel
+      - name: vercel build (sin token)
+        run: |
+          npx --yes "$VERCEL_CLI" build
+          node infra/csp.mjs .vercel/output # la CSP, con los hashes de ESTE index.html (autoCsp)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vercel-salida
+          path: |
+            .vercel/project.json
+            .vercel/output
+          include-hidden-files: true
+          retention-days: 1
+
+  publicar:
+    needs: construir
+    runs-on: ubuntu-latest
+    environment:
+      name: preview
+      url: ${{ steps.desplegar.outputs.url }}
+    permissions:
+      contents: read
+      pull-requests: write # para comentar el enlace
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: vercel-salida
+          path: .vercel
       - id: desplegar
-        run: echo "url=$(infra/vercel-desplegar.sh preview)" >> "$GITHUB_OUTPUT"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          RAMA: ${{ github.head_ref }}
+        run: |
+          # githubCommitRef: el despliegue "es de la rama" (vercel.tf); --prebuilt: lo que se sube es la salida
+          url=$(npx --yes "$VERCEL_CLI" deploy --prebuilt --archive=tgz --token="$VERCEL_TOKEN" \
+            --meta githubDeployment=1 --meta "githubCommitRef=$RAMA")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
       - name: Comentar el enlace en el PR
         env:
           GH_TOKEN: ${{ github.token }}
           URL: ${{ steps.desplegar.outputs.url }}
           PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
         run: |
           texto="🔍 Preview: $URL (API de staging · commit ${GITHUB_SHA::7})"
-          gh pr comment "$PR" --edit-last --body "$texto" || gh pr comment "$PR" --body "$texto"
+          gh pr comment "$PR" -R "$REPO" --edit-last --body "$texto" || gh pr comment "$PR" -R "$REPO" --body "$texto"

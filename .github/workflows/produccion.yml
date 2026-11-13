@@ -35,7 +35,8 @@ jobs:
             # Sin la imagen del commit, el commit no pasó por staging (o falló el CI): no se despliega
             docker buildx imagetools inspect "$img:$origen" > /dev/null \
               || { echo "::error::$img:$origen no existe: ¿ese commit pasó por staging?"; exit 1; }
-            docker buildx imagetools create -t "$img:$version" -t "$img:latest" "$img:$origen"
+            # Sin "latest": este job corre ANTES de la aprobación, y una etiqueta que se mueve sola no la aprueba nadie
+            docker buildx imagetools create -t "$img:$version" "$img:$origen"
           done
 
   backend:
@@ -64,14 +65,17 @@ jobs:
           target: /opt/gastos/produccion
       - name: Desplegar
         uses: appleboy/ssh-action@v1
+        env:
+          VERSION: ${{ github.ref_name }} # como variable: dentro del texto del script, una tag v1$(…) se ejecutaría en el servidor
         with:
           host: ${{ secrets.SERVIDOR_HOST }}
           username: ${{ secrets.SERVIDOR_USUARIO }}
           key: ${{ secrets.SERVIDOR_SSH_KEY }}
+          envs: VERSION
           script: |
             cd /opt/gastos/produccion
             install -m 600 entorno.env .env && rm entorno.env
-            VERSION=${{ github.ref_name }} ./infra/desplegar.sh
+            ./infra/desplegar.sh
       - name: Borrar el .env del runner
         if: always()
         run: rm -f entorno.env

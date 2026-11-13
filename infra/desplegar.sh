@@ -7,6 +7,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."                         # /opt/gastos/<entorno>
 NUEVA="${VERSION:?Indica la versión: VERSION=v1.4.0 $0}"
+# La versión viene del nombre de una tag (o del commit): solo con el formato esperado, que acaba en el .env,
+# en un sed y en el nombre de la imagen
+[[ $NUEVA =~ ^(v?[0-9]+\.[0-9]+\.[0-9]+|sha-[0-9a-f]{7})$ ]] || { echo "❌ Versión no válida: '$NUEVA'"; exit 1; }
 
 # Del .env, solo lo que necesita el script (sin "source": un valor con espacios lo rompería)
 valor() { grep -E "^$1=" .env | tail -n 1 | cut -d= -f2- | sed -E 's/[[:space:]]+#.*$//; s/^"(.*)"$/\1/'; }

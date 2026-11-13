@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # infra/vercel-desplegar.sh — construye el frontend y lo publica en Vercel con su CLI (módulo 86).
-# Lo usan los workflows (preview.yml, staging.yml, produccion.yml), desde la raíz del repositorio:
+# Lo usan staging.yml y produccion.yml (código de main o de una tag), desde la raíz del repositorio. preview.yml
+# no: el código de un PR no se ejecuta con VERCEL_TOKEN delante (lo hace en tres jobs, módulo 86).
 #   infra/vercel-desplegar.sh preview                                 → una preview; imprime su URL
 #   infra/vercel-desplegar.sh preview staging.gastos.tudominio.com    → y además le asigna ese dominio
 #   infra/vercel-desplegar.sh production                              → gastos.tudominio.com

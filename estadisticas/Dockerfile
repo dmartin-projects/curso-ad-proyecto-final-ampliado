@@ -8,13 +8,14 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     uv sync --locked --no-install-project --no-dev
-COPY . .
 
 FROM python:3.13-slim AS runtime
 RUN groupadd --system app && useradd --system --gid app --home /app app
 WORKDIR /app
-COPY --from=builder --chown=app:app /app /app
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+# Por capas, como el backend (módulo 64): las dependencias, que casi nunca cambian, y después el código
+COPY --from=builder --chown=app:app /app/.venv /app/.venv
+COPY --chown=app:app . /app
 USER app
 EXPOSE 8000
 # Por defecto, la API. El consumidor y las migraciones usan la misma imagen con otro command (compose.prod.yaml)

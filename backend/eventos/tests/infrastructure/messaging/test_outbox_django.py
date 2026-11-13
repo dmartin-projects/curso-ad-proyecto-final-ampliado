@@ -4,7 +4,8 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
-from django.db import transaction
+from django.db import connection, transaction
+from django.test.utils import CaptureQueriesContext
 
 from conftest import CategoriaFactory, CuentaFactory, MembresiaFactory, MovimientoFactory
 from core.domain.enums.rol import Rol
@@ -186,3 +187,12 @@ def test_instantanea(escenario):
         n = instantanea(hogar_id=hogar.pk, lote=2)  # lote pequeño: prueba el corte por lotes
     assert n == 5 + 3  # 5 movimientos + 3 membresías del hogar (admin, miembro y lector)
     assert {e.tipo for e in EventoPendiente.objects.all()} == {"instantanea"}
+
+
+def test_la_instantanea_bloquea_cada_lote_hasta_escribir_sus_eventos(escenario):
+    # Sin el FOR UPDATE, un cambio entre la lectura y el INSERT dejaría el evento viejo con la versión más alta
+    hogar, *_ = escenario
+    with CaptureQueriesContext(connection) as consultas:
+        instantanea(hogar_id=hogar.pk)
+    lecturas = [q["sql"] for q in consultas.captured_queries if q["sql"].startswith("SELECT")]
+    assert lecturas and all("FOR UPDATE" in sql for sql in lecturas)

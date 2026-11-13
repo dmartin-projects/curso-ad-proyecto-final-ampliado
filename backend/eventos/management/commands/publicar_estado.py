@@ -5,7 +5,6 @@ una proyección desviada. Repetirlo es inofensivo: los consumidores se quedan co
 """
 
 from django.core.management.base import BaseCommand
-from django.db import transaction
 
 from eventos.infrastructure.messaging.instantanea import instantanea
 
@@ -17,6 +16,5 @@ class Command(BaseCommand):
         parser.add_argument("--hogar", type=int, help="Solo este hogar")
 
     def handle(self, *args, hogar, **opciones):
-        with transaction.atomic():
-            n = instantanea(hogar_id=hogar)
+        n = instantanea(hogar_id=hogar)  # cada lote, en su transacción (y con sus filas bloqueadas)
         self.stdout.write(self.style.SUCCESS(f"{n} eventos al outbox; el relay los publicará"))

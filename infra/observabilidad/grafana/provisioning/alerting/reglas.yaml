@@ -222,3 +222,24 @@ groups:
           - refId: C
             datasourceUid: __expr__
             model: { type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+      # El vigilante (módulo 102): lo que NO ha podido revisar también es un riesgo, aunque nadie se queje
+      - uid: asistente-sin-revisar
+        title: El clasificador del asistente deja contenido sin revisar
+        condition: C
+        for: 15m
+        annotations:
+          summary: "{{ $values.A }} textos de terceros han pasado sin revisar en la última hora (el modelo clasificador no contesta)"
+          description: "El asistente sigue funcionando, pero sin la segunda línea de defensa. Panel 'Llamadas al modelo que fallan'; la etiqueta origen de la métrica dice qué tool, y el log del backend el motivo (un 401 se arregla; un 429, se espera)"
+        labels: { severidad: aviso }
+        noDataState: OK
+        execErrState: Error
+        data:
+          - refId: A
+            relativeTimeRange: { from: 3600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              expr: sum(increase(gastos_asistente_clasificador_no_revisados_total{resultado="sin_revisar"}[1h])) or vector(0)
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model: { type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [0] } }] }

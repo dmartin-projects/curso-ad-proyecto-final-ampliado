@@ -623,12 +623,22 @@ def vigilante() -> Vigilante | None:
         )
     cliente = cliente_del_proceso(settings.ASISTENTE_BASE_URL, settings.GROQ_API_KEY, settings.ASISTENTE_TIMEOUT)
     detector = DetectorPromptGuard(cliente=cliente, modelo=settings.ASISTENTE_DETECTOR_INYECCION)
-    return Vigilante(detector, umbral=settings.ASISTENTE_UMBRAL_INYECCION, al_detectar=_contar_inyeccion)
+    return Vigilante(
+        detector,
+        umbral=settings.ASISTENTE_UMBRAL_INYECCION,
+        al_detectar=_contar_inyeccion,
+        al_no_revisar=_contar_no_revisado,
+    )
 
 
 def _contar_inyeccion(origen: str, puntuacion: float) -> None:
     """Ejercicio 1 del 102: la métrica. Por origen (pocos valores: las tools, "adjunto", "pregunta"), sin hogares."""
     instrumentos.inyecciones.add(1, {"origen": origen})
+
+
+def _contar_no_revisado(origen: str, resultado: str) -> None:
+    """Módulo 102: lo que pasa sin revisar (o se retira sin saber si era una inyección), por origen y resultado."""
+    instrumentos.sin_revisar.add(1, {"origen": origen, "resultado": resultado})
 
 
 def detector_con_politica() -> DetectorConPolitica:

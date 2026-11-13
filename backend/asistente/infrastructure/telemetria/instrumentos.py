@@ -76,6 +76,14 @@ inyecciones = _medidor.create_counter(  # ejercicio 1 del 102
     unit="{texto}",
     description="Textos que el clasificador ha tomado por prompt injection, por origen (una tool, adjunto o pregunta)",
 )
+sin_revisar = _medidor.create_counter(  # módulo 102: el fail open y el fail closed del clasificador
+    "gastos.asistente.clasificador.no_revisados",
+    unit="{texto}",
+    description=(
+        "Textos que el clasificador no ha podido revisar: resultado=sin_revisar (no disponible: pasan, fail open) o "
+        "retirado_por_error (falla con esa entrada: se retiran, fail closed)"
+    ),
+)
 llamadas_mcp = _medidor.create_counter(  # ejercicio 3 del 104
     "gastos.asistente.mcp.llamadas",
     unit="{llamada}",

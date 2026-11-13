@@ -82,7 +82,11 @@ class ComprobarFactor:
         passkey = self.passkeys.por_credencial(credencial_id)
         if challenge is None or passkey is None or passkey.usuario_id != usuario_id:
             raise PasskeyNoValidaException()
-        firma = self.webauthn.comprobar_entrada(respuesta, challenge, passkey, exigir_verificacion=False)
+        # Tras la contraseña, la passkey es el segundo factor y basta con tenerla. En el step-up no hay contraseña
+        # delante: quien coge el portátil con la sesión abierta solo tendría que tocar la llave. Ahí, huella o PIN.
+        firma = self.webauthn.comprobar_entrada(
+            respuesta, challenge, passkey, exigir_verificacion=ambito.startswith("reautenticar:")
+        )
         passkey.contador, passkey.sincronizada = firma.contador, firma.sincronizada
         self.passkeys.guardar(passkey)
         return firma.sincronizada

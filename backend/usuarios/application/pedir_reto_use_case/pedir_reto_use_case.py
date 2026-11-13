@@ -18,7 +18,9 @@ class PedirRetoUseCase(IPedirRetoUseCase):
 
     def ejecutar(self, entrada: PedirRetoInputDTO) -> dict:
         permitir = self.passkeys.de_usuario(entrada.usuario_id) if entrada.usuario_id is not None else []
-        # Sin contraseña, la passkey es los dos factores: la verificación del usuario (huella, PIN) es obligatoria
-        reto = self.webauthn.opciones_de_entrada(permitir=permitir, exigir_verificacion=entrada.usuario_id is None)
+        # Sin contraseña (entrar con passkey, el step-up), la passkey es lo único que se comprueba: la verificación del
+        # usuario (huella, PIN) es obligatoria. En el segundo paso, tras la contraseña, basta con tenerla.
+        exigir = entrada.usuario_id is None or entrada.ambito.startswith("reautenticar:")
+        reto = self.webauthn.opciones_de_entrada(permitir=permitir, exigir_verificacion=exigir)
         self.retos.guardar(entrada.ambito, reto.challenge)
         return reto.opciones

@@ -489,6 +489,8 @@ ASISTENTE_SEGUNDOS_POR_PREGUNTA = env.float("ASISTENTE_SEGUNDOS_POR_PREGUNTA", d
 # Ejercicio 1 del 94: tokens (entrada + salida) por pregunta; pasados, la siguiente vuelta es la última. Con la capa
 # gratuita de Groq (8.000 por minuto), una pregunta que pasa de aquí deja sin cuota a las demás de ese minuto.
 ASISTENTE_TOKENS_POR_PREGUNTA = env.int("ASISTENTE_TOKENS_POR_PREGUNTA", default=10000)
+# Lo que puede escribir el modelo en cada vuelta, razonamiento incluido (Limites.max_tokens_por_vuelta)
+ASISTENTE_TOKENS_POR_VUELTA = env.int("ASISTENTE_TOKENS_POR_VUELTA", default=4096)
 # Módulo 95: los servicios externos de las tools (sin clave). Configurables para los tests y por si cambian de sitio
 ASISTENTE_FRANKFURTER_URL = env("ASISTENTE_FRANKFURTER_URL", default="https://api.frankfurter.dev/v1/")
 ASISTENTE_EUROSTAT_URL = env(

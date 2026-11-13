@@ -11,6 +11,8 @@ from asistente.domain.enums.esfuerzo_de_razonamiento import EsfuerzoDeRazonamien
 from asistente.domain.enums.motivo_fin import MotivoFin
 from asistente.domain.exceptions.llm_no_disponible_exception import LLMNoDisponibleException
 from asistente.domain.exceptions.peticion_llm_exception import PeticionLLMException
+from asistente.domain.exceptions.respuesta_mal_formada_exception import RespuestaMalFormadaException
+from asistente.domain.exceptions.tool_no_permitida_exception import ToolNoPermitidaException
 from asistente.domain.vo.declaracion_tool import DeclaracionTool
 from asistente.domain.vo.esquema_respuesta import EsquemaRespuesta
 from asistente.domain.vo.llamada_tool import LlamadaTool
@@ -202,9 +204,20 @@ def test_una_tool_call_mal_formada_se_reintenta_aunque_sea_un_400():
     }
     servidor = Servidor((400, error, {}), (400, error, {}))
 
-    with pytest.raises(LLMNoDisponibleException, match="400 tool_use_failed Failed to call a function"):
+    with pytest.raises(RespuestaMalFormadaException, match="400 tool_use_failed Failed to call a function"):
         adapter(servidor).generar(peticion(tools=(RESUMEN,)))
-    assert len(servidor.peticiones) == 2
+    assert len(servidor.peticiones) == 2  # y no cuenta para el circuit breaker (LLMConReserva)
+
+
+def test_en_la_ultima_vuelta_una_tool_call_no_se_reintenta():
+    """Con tool_choice "none" el modelo insiste en una tool y Groq responde 400 tool_use_failed: el agente lo trata
+    como "pidió tools sin poder". Reintentarlo gastaba otra llamada y acababa en "no disponible"."""
+    error = {"error": {"message": "Tool choice is none, but model called a tool", "code": "tool_use_failed"}}
+    servidor = Servidor((400, error, {}), (400, error, {}))
+
+    with pytest.raises(ToolNoPermitidaException):
+        adapter(servidor).generar(peticion(tools=(RESUMEN,), usar_tools=False))
+    assert len(servidor.peticiones) == 1
 
 
 @pytest.mark.parametrize("status", [400, 401, 404, 413])

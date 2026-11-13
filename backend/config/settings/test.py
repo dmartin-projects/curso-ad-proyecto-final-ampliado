@@ -33,6 +33,9 @@ ASISTENTE_DETECTOR_INYECCION = ""
 ASISTENTE_MCP_URL = "http://testserver/api/mcp"
 # Módulo 101: el rol del text-to-SQL (la contraseña la pone un fixture de sesión con ALTER ROLE)
 ASISTENTE_SQL_PASSWORD = "gastos-asistente-sql-test"
+# Los cassettes del chat se grabaron sin tope por vuelta, y el body de la petición tiene que coincidir: al volver a
+# grabarlos con Groq, quitar esta línea (el test del Agente con fakes ya comprueba que el tope viaja)
+ASISTENTE_TOKENS_POR_VUELTA = None
 
 # Módulo 85: una clave RSA nueva en cada ejecución (cada worker de xdist, la suya); nada que configurar
 SIMPLE_JWT["SIGNING_KEY"] = nueva_clave_privada()

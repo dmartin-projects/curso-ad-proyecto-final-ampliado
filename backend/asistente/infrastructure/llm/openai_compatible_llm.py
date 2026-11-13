@@ -22,6 +22,8 @@ from asistente.domain.enums.motivo_fin import MotivoFin
 from asistente.domain.enums.rol_mensaje import RolMensaje
 from asistente.domain.exceptions.llm_no_disponible_exception import LLMNoDisponibleException
 from asistente.domain.exceptions.peticion_llm_exception import PeticionLLMException
+from asistente.domain.exceptions.respuesta_mal_formada_exception import RespuestaMalFormadaException
+from asistente.domain.exceptions.tool_no_permitida_exception import ToolNoPermitidaException
 from asistente.domain.vo.llamada_tool import LlamadaTool
 from asistente.domain.vo.mensaje import Mensaje
 from asistente.domain.vo.peticion_llm import PeticionLLM
@@ -65,7 +67,7 @@ class OpenAICompatibleLLM(ILLM):
                 stop=stop_after_attempt(self._intentos),
                 # 0,5 s, 1 s, 2 s… más un azar (jitter): mil clientes que fallan a la vez no reintentan a la vez
                 wait=wait_exponential_jitter(multiplier=self._pausa, max=4, jitter=self._pausa),
-                retry=retry_if_exception(_reintentable),
+                retry=retry_if_exception(lambda e: _reintentable(e) and not _tool_no_permitida(e, peticion)),
                 before_sleep=lambda estado: logger.warning(
                     "LLM %s: %s; reintento", self._modelo, _describir(estado.outcome.exception())
                 ),
@@ -76,9 +78,7 @@ class OpenAICompatibleLLM(ILLM):
         except openai.RateLimitError as e:
             raise LLMNoDisponibleException(f"{self._modelo}: {_describir(e)}", _retry_after(e.response)) from e
         except openai.APIStatusError as e:
-            if _reintentable(e):
-                raise LLMNoDisponibleException(f"{self._modelo}: {_describir(e)}") from e
-            raise PeticionLLMException(f"{self._modelo}: {_describir(e)}") from e
+            raise _traducir(e, peticion, self._modelo) from e
         except openai.APIConnectionError as e:  # también APITimeoutError: sin respuesta del servidor
             raise LLMNoDisponibleException(f"{self._modelo}: {_describir(e)}") from e
         return _respuesta(completion, self._modelo, int((time.perf_counter() - inicio) * 1000))
@@ -103,7 +103,9 @@ class OpenAICompatibleLLM(ILLM):
             for intento in Retrying(
                 stop=stop_after_attempt(self._intentos),
                 wait=wait_exponential_jitter(multiplier=self._pausa, max=4, jitter=self._pausa),
-                retry=retry_if_exception(lambda e: not emitido and _reintentable(e)),
+                retry=retry_if_exception(
+                    lambda e: not emitido and _reintentable(e) and not _tool_no_permitida(e, peticion)
+                ),
                 reraise=True,
             ):
                 with intento:
@@ -112,9 +114,7 @@ class OpenAICompatibleLLM(ILLM):
         except openai.RateLimitError as e:
             raise LLMNoDisponibleException(f"{self._modelo}: {_describir(e)}", _retry_after(e.response)) from e
         except openai.APIStatusError as e:
-            if _reintentable(e):
-                raise LLMNoDisponibleException(f"{self._modelo}: {_describir(e)}") from e
-            raise PeticionLLMException(f"{self._modelo}: {_describir(e)}") from e
+            raise _traducir(e, peticion, self._modelo) from e
         except openai.APIConnectionError as e:  # también un corte a mitad del stream
             raise LLMNoDisponibleException(f"{self._modelo}: {_describir(e)}") from e
         raise AssertionError("inalcanzable")  # pragma: no cover
@@ -161,6 +161,28 @@ def _juntar(trozos, modelo: str, emitir: Callable[[str], None], inicio: float) -
         modelo=servido,
         duracion_ms=int((time.perf_counter() - inicio) * 1000),
         razonamiento="".join(razonamiento),
+    )
+
+
+def _traducir(e: openai.APIStatusError, peticion: PeticionLLM, modelo: str) -> Exception:
+    """Un error HTTP del proveedor, en el idioma del dominio."""
+    if _tool_no_permitida(e, peticion):  # la última vuelta: lo mismo que pedir tools sin poder (el agente lo sabe)
+        return ToolNoPermitidaException(f"{modelo}: {_describir(e)}")
+    if _error(e).get("code") in CODIGOS_REINTENTABLES:  # reintentado y otra vez mal: culpa del texto, no del servicio
+        return RespuestaMalFormadaException(f"{modelo}: {_describir(e)}")
+    if _reintentable(e):
+        return LLMNoDisponibleException(f"{modelo}: {_describir(e)}")
+    return PeticionLLMException(f"{modelo}: {_describir(e)}")
+
+
+def _tool_no_permitida(e: BaseException, peticion: PeticionLLM) -> bool:
+    """Groq, con tool_choice "none": si el modelo intenta una tool igual, 400 tool_use_failed. Reintentarlo no sirve
+    de nada (el modelo quiere seguir buscando) y lo dejaba "no disponible" tras gastar dos llamadas."""
+    return (
+        isinstance(e, openai.APIStatusError)
+        and _error(e).get("code") == "tool_use_failed"
+        and bool(peticion.tools)
+        and not peticion.usar_tools
     )
 
 

@@ -73,6 +73,20 @@ def test_un_error_de_la_peticion_no_pasa_al_siguiente_ni_abre_el_circuito():
     assert segundo.peticiones == [] and not circuito.abierto
 
 
+def test_una_respuesta_mal_formada_prueba_el_siguiente_sin_abrir_el_circuito():
+    """El modelo escribe una tool call que el proveedor no acepta: otro modelo puede hacerlo bien, pero el servicio
+    no está caído. Su circuito lo comparten todos los hogares: tres preguntas así no lo dejan fuera para todos."""
+    from asistente.domain.exceptions.respuesta_mal_formada_exception import RespuestaMalFormadaException
+
+    llm, principal, _, circuito = reserva(
+        [RespuestaMalFormadaException("grande: 400 tool_use_failed")] * 3,
+        [LLMFake.responder(str(i), modelo="pequeño") for i in range(3)],
+    )
+    for _ in range(3):
+        assert llm.generar(PETICION).modelo == "pequeño"
+    assert not circuito.abierto and len(principal.peticiones) == 3  # se sigue intentando: no estaba caído
+
+
 def test_si_ninguno_esta_disponible_el_ultimo_error():
     llm, *_ = reserva([LLMNoDisponibleException("grande: 503")], [LLMNoDisponibleException("pequeño: 429", 30)])
     with pytest.raises(LLMNoDisponibleException, match="pequeño: 429"):

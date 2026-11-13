@@ -11,6 +11,8 @@ Es un decorator del port (como la caché del dashboard, módulo 87): el agent lo
   cuota, así que el de reserva suele estar libre.
 - Una PeticionLLMException no pasa al siguiente ni abre nada: si la petición está mal, está mal para todos, y no es
   culpa del modelo.
+- Una RespuestaMalFormadaException (el modelo escribe una tool call que el proveedor no acepta, reintento incluido)
+  pasa al siguiente, pero no cuenta para el circuito: el proveedor no está caído, y su circuito lo comparten todos.
 - Con streaming (módulo 97), se pasa al siguiente solo si el que falla aún no ha escrito nada: una respuesta que la
   persona ya está leyendo no se puede continuar con otro modelo. Y si quien escucha corta el stream (ha cancelado),
   no es un fallo del modelo: ni abre el circuito ni prueba el siguiente.
@@ -22,6 +24,7 @@ from collections.abc import Callable
 from asistente.application.ports.i_llm import ILLM
 from asistente.domain.exceptions.llm_no_disponible_exception import LLMNoDisponibleException
 from asistente.domain.exceptions.peticion_llm_exception import PeticionLLMException
+from asistente.domain.exceptions.respuesta_mal_formada_exception import RespuestaMalFormadaException
 from asistente.domain.vo.peticion_llm import PeticionLLM
 from asistente.domain.vo.respuesta_llm import RespuestaLLM
 from core.infrastructure.cache.circuit_breaker import CircuitBreaker
@@ -58,6 +61,10 @@ class LLMConReserva(ILLM):
                     circuito.abrir(min(max(e.reintentar_en, 1), MAXIMA_ESPERA))
                 logger.warning("LLM no disponible (%s); %s", e, siguiente)
                 continue
+            if isinstance(respuesta, RespuestaMalFormadaException):  # el modelo, no el servicio: otro, sin abrir nada
+                ultimo = respuesta
+                logger.warning("LLM %s: respuesta mal formada; %s", llm.modelo, siguiente)
+                continue
             if isinstance(respuesta, PeticionLLMException):
                 raise respuesta
             return respuesta
@@ -93,18 +100,24 @@ class LLMConReserva(ILLM):
                 continue
             if isinstance(respuesta, _Interrumpido):
                 raise respuesta.original
+            if isinstance(respuesta, RespuestaMalFormadaException):
+                if emitido:
+                    raise respuesta
+                ultimo = respuesta
+                logger.warning("LLM %s: respuesta mal formada; %s", llm.modelo, siguiente)
+                continue
             if isinstance(respuesta, PeticionLLMException):
                 raise respuesta
             return respuesta
         raise ultimo
 
 
-def _sin_culpa(llm: ILLM, peticion: PeticionLLM) -> RespuestaLLM | PeticionLLMException:
-    """Solo los fallos TRANSITORIOS salen como excepción, y cuentan para el circuit breaker. Un error de la petición
-    se devuelve como valor: es culpa nuestra, no del modelo, y no debe dejarlo fuera a él."""
+def _sin_culpa(llm: ILLM, peticion: PeticionLLM) -> RespuestaLLM | PeticionLLMException | RespuestaMalFormadaException:
+    """Solo los fallos TRANSITORIOS del servicio salen como excepción, y cuentan para el circuit breaker. Un error de la
+    petición, o un texto mal formado del modelo, se devuelven como valor: no deben dejar fuera al modelo para todos."""
     try:
         return llm.generar(peticion)
-    except PeticionLLMException as e:
+    except (PeticionLLMException, RespuestaMalFormadaException) as e:
         return e
 
 
@@ -119,8 +132,8 @@ class _Interrumpido(Exception):
 
 def _sin_culpa_en_streaming(
     llm: ILLM, peticion: PeticionLLM, al_texto: Callable[[str], None]
-) -> RespuestaLLM | PeticionLLMException | _Interrumpido:
+) -> RespuestaLLM | PeticionLLMException | RespuestaMalFormadaException | _Interrumpido:
     try:
         return llm.generar_en_streaming(peticion, al_texto)
-    except (PeticionLLMException, _Interrumpido) as e:
+    except (PeticionLLMException, RespuestaMalFormadaException, _Interrumpido) as e:
         return e

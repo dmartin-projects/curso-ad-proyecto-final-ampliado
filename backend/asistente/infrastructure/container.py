@@ -381,7 +381,9 @@ def _festivos(base_url: str) -> FestivosNager:
 
 def agente(observador: IObservadorAgente | None = None, modelo: str | None = None, chat: bool = False) -> Agente:
     limites = Limites(
-        segundos=settings.ASISTENTE_SEGUNDOS_POR_PREGUNTA, max_tokens=settings.ASISTENTE_TOKENS_POR_PREGUNTA
+        segundos=settings.ASISTENTE_SEGUNDOS_POR_PREGUNTA,
+        max_tokens=settings.ASISTENTE_TOKENS_POR_PREGUNTA,
+        max_tokens_por_vuelta=settings.ASISTENTE_TOKENS_POR_VUELTA,
     )
     return Agente(
         llm=llm(modelo),

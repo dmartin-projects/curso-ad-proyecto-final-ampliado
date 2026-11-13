@@ -19,6 +19,10 @@ class Limites:
     # Módulo 99: tokens (estimados) de los resultados de tools de ESTA pregunta; pasados, los más antiguos se retiran
     # (aligerar.py). None: nunca. Por encima de lo que ocupan las preguntas normales: es para las que encadenan muchas
     max_tokens_resultados: int | None = 4000
+    # Lo que puede ESCRIBIR el modelo en cada vuelta (razonamiento incluido). Sin él, el tope es el del proveedor
+    # (65.536 en los gpt-oss): las demás guardas se miran entre vueltas, y una sola vuelta podría costar y durar sin
+    # límite. Si se alcanza, la respuesta llega cortada (RESPUESTA_CORTADA). None: el del proveedor
+    max_tokens_por_vuelta: int | None = None
 
     def __post_init__(self):
         if self.max_iteraciones < 2:  # una para pedir tools y otra para contestar con sus resultados

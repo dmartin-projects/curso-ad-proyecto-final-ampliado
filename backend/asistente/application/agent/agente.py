@@ -56,6 +56,7 @@ from asistente.application.tools.tool import Tool
 from asistente.domain.enums.motivo_fin import MotivoFin
 from asistente.domain.enums.motivo_parada import MotivoParada
 from asistente.domain.exceptions.tool_exception import ToolException
+from asistente.domain.exceptions.tool_no_permitida_exception import ToolNoPermitidaException
 from asistente.domain.services.tokens import estimar_tokens
 from asistente.domain.vo.artefacto import Artefacto
 from asistente.domain.vo.contenido_retirado import ContenidoRetirado
@@ -180,8 +181,15 @@ class Agente:
                 mensajes=tuple(mensajes),
                 tools=declaraciones,
                 usar_tools=not ultima,  # la última: ve las tools (el historial habla de ellas), no puede pedirlas
+                max_tokens=self.limites.max_tokens_por_vuelta,
             )
-            r = self.llm.generar_en_streaming(peticion, al_texto) if al_texto else self.llm.generar(peticion)
+            try:
+                r = self.llm.generar_en_streaming(peticion, al_texto) if al_texto else self.llm.generar(peticion)
+            except ToolNoPermitidaException:  # Groq: la última vuelta, y el modelo intenta otra tool igual
+                logger.warning("Agente: sin respuesta tras %s iteraciones (pidió una tool sin poder)", iteracion)
+                modelos.append(self.llm.modelo)  # la vuelta cuenta: se hizo la llamada (y el proveedor la rechazó)
+                nuevos.append(Mensaje.modelo(texto=SIN_TERMINAR))
+                return terminar(SIN_TERMINAR, MotivoParada.LIMITE_ITERACIONES)
             self.observador.respuesta(r)
             uso += r.uso
             modelos.append(r.modelo)

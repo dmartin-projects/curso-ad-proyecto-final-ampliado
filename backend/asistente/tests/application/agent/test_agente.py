@@ -221,6 +221,29 @@ def test_la_ultima_vuelta_va_sin_tools_y_si_aun_asi_las_pide_no_se_ejecutan(mund
     assert len(r.llamadas) == 3  # pero quedan apuntadas (métricas)
 
 
+def test_cada_vuelta_lleva_su_tope_de_salida(mundo):
+    """Las demás guardas se miran ENTRE vueltas: lo que escribe el modelo en una la acota max_tokens."""
+    agente, llm = mundo.agente(
+        [LLMFake.llamar("resumen_mes"), LLMFake.responder("0 €.")], limites=Limites(max_tokens_por_vuelta=4096)
+    )
+    agente.responder(PREGUNTA, contexto())
+    assert [p.max_tokens for p in llm.peticiones] == [4096, 4096]
+
+
+def test_si_en_la_ultima_vuelta_el_proveedor_rechaza_la_tool_es_sin_terminar(mundo):
+    """Groq no deja escribir una tool call con tool_choice "none": responde un 400 (ToolNoPermitidaException). Es la
+    misma situación que la de arriba, y termina igual."""
+    from asistente.domain.exceptions.tool_no_permitida_exception import ToolNoPermitidaException
+
+    agente, llm = mundo.agente(
+        [LLMFake.llamar("resumen_mes", mes="2026-05"), ToolNoPermitidaException("400 tool_use_failed")],
+        limites=Limites(max_iteraciones=2),
+    )
+    r = agente.responder(PREGUNTA, contexto())
+    assert (r.motivo, r.texto, r.iteraciones) == (MotivoParada.LIMITE_ITERACIONES, SIN_TERMINAR, 2)
+    assert r.nuevos[-1] == Mensaje.modelo(texto=SIN_TERMINAR)
+
+
 def test_si_se_acaba_el_tiempo_la_siguiente_vuelta_es_la_ultima(mundo):
     agente, llm = mundo.agente(
         [LLMFake.llamar("resumen_mes"), LLMFake.responder("Con lo que tengo: 0 €.")], limites=Limites(segundos=60)

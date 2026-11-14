@@ -10,8 +10,13 @@ from rest_framework.filters import OrderingFilter, SearchFilter
 
 
 def orden(view, request, modelo) -> tuple[str, ...]:
-    """?ordering=… con los campos que la view permite; sin él (o si ninguno vale), el `ordering` de la view."""
-    return tuple(OrderingFilter().get_ordering(request, modelo.objects.none(), view) or ())
+    """?ordering=… con los campos que la view permite; sin él (o si ninguno vale), el `ordering` de la view. Y al final,
+    siempre -id si no está: con ?ordering=importe y diez suscripciones de 13 €, PostgreSQL no garantiza el orden de
+    los empates, y con la paginación por número una fila saldría en dos páginas o en ninguna."""
+    campos = tuple(OrderingFilter().get_ordering(request, modelo.objects.none(), view) or ())
+    if campos and not any(c.lstrip("-") in ("id", "pk") for c in campos):
+        campos = (*campos, "-id")
+    return campos
 
 
 def busqueda(request) -> tuple[str, ...]:

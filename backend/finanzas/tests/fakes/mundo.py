@@ -109,7 +109,7 @@ class Mundo:
         cats = {"categorias": self.categorias, **comun}
         self.crear_categoria = CrearCategoriaUseCase(**cats)
         self.modificar_categoria = ModificarCategoriaUseCase(**cats)
-        self.eliminar_categoria = EliminarCategoriaUseCase(**cats)
+        self.eliminar_categoria = EliminarCategoriaUseCase(**cats, auditoria=self.auditoria)
         self.reordenar = ReordenarCategoriasUseCase(**cats)
         self.por_defecto = CrearCategoriasPorDefectoUseCase(categorias=self.categorias, uow=self.uow)
         pres = {"presupuestos": self.presupuestos, "categorias": self.categorias, **comun}

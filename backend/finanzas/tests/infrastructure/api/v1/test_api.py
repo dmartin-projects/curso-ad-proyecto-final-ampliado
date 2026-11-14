@@ -320,3 +320,19 @@ def test_crear_un_presupuesto_devuelve_lo_gastado(cliente, escenario):
     )
     assert r.status_code == 201
     assert (r.json()["mes"], r.json()["gastado"], r.json()["porcentaje"]) == ("2026-10-01", "-25.00", 25)
+
+
+def test_ordenar_por_importe_desempata_por_id(cliente, escenario):
+    """Diez suscripciones de 13 €: sin desempate, con paginación por número, una saldría en dos páginas o en ninguna."""
+    hogar, roles, cuenta, *_ = escenario
+    ids = [MovimientoFactory(cuenta=cuenta, importe=Decimal("-13.00")).pk for _ in range(10)]
+    r = cliente(roles["lector"]).get(url(hogar), {"ordering": "importe", "page_size": 4}).json()
+    assert [m["id"] for m in r["results"]] == sorted(ids, reverse=True)[:4]  # el desempate: -id, como por defecto
+
+
+def test_borrar_una_categoria_es_del_administrador(cliente, escenario):
+    hogar, roles, *_ = escenario
+    categoria = CategoriaFactory(hogar=hogar, nombre="Mascota")
+    ruta = f"/api/v1/hogares/{hogar.pk}/categorias/{categoria.pk}/"
+    assert cliente(roles["miembro"]).delete(ruta).status_code == 403
+    assert cliente(roles["admin"]).delete(ruta).status_code == 204

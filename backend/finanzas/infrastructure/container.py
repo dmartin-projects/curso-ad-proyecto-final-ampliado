@@ -228,7 +228,9 @@ def modificar_categoria() -> IModificarCategoriaUseCase:
 
 
 def eliminar_categoria() -> IEliminarCategoriaUseCase:
-    return EliminarCategoriaUseCase(categorias=CategoriaCommandRepositoryORM(), **_transaccion_y_eventos())
+    return EliminarCategoriaUseCase(
+        categorias=CategoriaCommandRepositoryORM(), auditoria=AuditoriaDjango(), **_transaccion_y_eventos()
+    )
 
 
 def reordenar_categorias() -> IReordenarCategoriasUseCase:

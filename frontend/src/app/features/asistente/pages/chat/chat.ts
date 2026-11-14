@@ -157,9 +157,8 @@ export default class Chat {
   /** Módulo 105: el informe del análisis es una conversación más; se abre, y la lista y la cuota se refrescan. */
   protected async analizar() {
     const conversacion = await this.analisis.analizar(this.hogarId());
-    if (conversacion === null) return;
-    await this.router.navigate([], { queryParams: { conversacion } });
-    await this.invalidar();
+    if (conversacion !== null) await this.router.navigate([], { queryParams: { conversacion } });
+    await this.invalidar(); // también sin resultado: si el informe llegó y su aviso no, la lista lo enseña
   }
 
   protected async nueva() {

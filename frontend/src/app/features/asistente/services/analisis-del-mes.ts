@@ -1,5 +1,5 @@
 import { inject, Service, signal } from '@angular/core';
-import { filter, lastValueFrom, map, Subscription } from 'rxjs';
+import { filter, lastValueFrom, map, Subscription, timeout } from 'rxjs';
 
 import { ErrorApi } from '../../../core/http/errores';
 import { TiempoReal } from '../../../core/tiempo-real/tiempo-real';
@@ -10,7 +10,16 @@ import { AsistenteApi } from './asistente-api';
  * El análisis del mes (módulo 105): un trabajo de un minuto que hace Celery. El id de la tarea lo genera el
  * navegador, y sus avisos se escuchan ANTES de pedirlo: así no se pierde ninguno, ni siquiera si el worker es más
  * rápido que la respuesta HTTP. Al terminar, el informe es una conversación más (`analizar` devuelve su id).
+ *
+ * Y un tope: el aviso final puede no llegar nunca (Redis caído, el WebSocket que se reconecta justo entonces, el
+ * worker que muere o el time_limit duro, que lo mata sin pasar por el except que avisa). Sin él, el botón se quedaría
+ * bloqueado hasta recargar. SIN_AVISOS_MS sin ningún aviso (el time_limit de la tarea, 300 s, y un margen): se da por
+ * perdido, y la lista de conversaciones dirá si el informe llegó.
  */
+export const SIN_AVISOS_MS = 330_000;
+export const SIN_RESULTADO =
+  'No ha llegado el resultado del análisis. Si ha terminado, estará en la lista de conversaciones.';
+
 @Service()
 export class AnalisisDelMesStore {
   private readonly api = inject(AsistenteApi);
@@ -34,11 +43,15 @@ export class AnalisisDelMesStore {
         .pipe(
           map((m) => m.datos as unknown as AvisoDeAnalisis),
           filter((d) => d.tarea === tarea),
+          timeout({ each: SIN_AVISOS_MS }), // cada aviso reinicia la cuenta: un análisis largo que avanza, no
         )
-        .subscribe((d) => {
-          if (d.estado === 'en_curso') this.pasos.update((p) => [...p, d.paso]);
-          else
-            resolver(this.terminar(d.estado === 'fallido' ? d.paso : '', d.conversacion ?? null));
+        .subscribe({
+          next: (d) => {
+            if (d.estado === 'en_curso') this.pasos.update((p) => [...p, d.paso]);
+            else
+              resolver(this.terminar(d.estado === 'fallido' ? d.paso : '', d.conversacion ?? null));
+          },
+          error: () => resolver(this.terminar(SIN_RESULTADO, null)),
         });
       lastValueFrom(this.api.analizar(hogarId, tarea)).catch((e: unknown) =>
         resolver(

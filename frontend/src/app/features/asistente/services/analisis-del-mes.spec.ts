@@ -6,7 +6,7 @@ import { MensajeWs } from '../../../core/tiempo-real/interfaces/tiempo-real.mode
 import { TiempoReal } from '../../../core/tiempo-real/tiempo-real';
 import { proveedoresDeTest } from '../../../testing/proveedores';
 import { AnalisisDelMes } from '../components/analisis-del-mes/analisis-del-mes';
-import { AnalisisDelMesStore } from './analisis-del-mes';
+import { AnalisisDelMesStore, SIN_AVISOS_MS, SIN_RESULTADO } from './analisis-del-mes';
 
 const TAREA = '0b6f2c1e-8d1a-4f7e-9c3b-2a5d6e7f8a9b';
 
@@ -45,6 +45,27 @@ describe('AnalisisDelMesStore (módulo 105)', () => {
     avisar({ tarea: TAREA, estado: 'terminado', paso: 'Análisis listo', conversacion: 41 });
     expect(await fin).toBe(41);
     expect(store.enCurso()).toBe(false);
+  });
+
+  it('si el aviso final no llega, no se queda bloqueado: al rato sin avisos, lo dice', async () => {
+    vi.useFakeTimers();
+    try {
+      const { store, avisar, http } = montar();
+      const fin = store.analizar(3);
+      http
+        .expectOne(() => true)
+        .flush({ tarea: TAREA, mes: '2026-10' }, { status: 202, statusText: 'Accepted' });
+      vi.advanceTimersByTime(SIN_AVISOS_MS - 1000);
+      avisar({ tarea: TAREA, estado: 'en_curso', paso: 'Analizando el gasto' }); // reinicia la cuenta
+      vi.advanceTimersByTime(SIN_AVISOS_MS - 1000);
+      expect(store.enCurso()).toBe(true);
+
+      vi.advanceTimersByTime(2000); // y el final no llega nunca (Redis, el worker, el time_limit)
+      expect(await fin).toBeNull();
+      expect([store.enCurso(), store.error()]).toEqual([false, SIN_RESULTADO]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('si falla el trabajo o la petición, lo dice y se puede volver a pedir', async () => {

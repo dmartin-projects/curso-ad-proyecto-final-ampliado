@@ -8,6 +8,7 @@ import pytest
 from core.infrastructure.cache.circuit_breaker import CircuitBreaker
 from core.infrastructure.cache.circuito_abierto_exception import CircuitoAbiertoException
 from tickets.infrastructure.ia.cliente_ia import ClienteIA
+from tickets.infrastructure.ia.configuracion_ia_exception import ConfiguracionIAException
 from tickets.infrastructure.ia.respuesta_ia_exception import RespuestaIAException
 from tickets.infrastructure.ia.transitorio_ia_exception import TransitorioIAException
 from tickets.tests.conftest import URL_IA, datos_ia, respuesta_ia
@@ -54,7 +55,8 @@ def test_normaliza_lo_que_devuelve_la_ia(cliente, respx_mock):
         (httpx.Response(429), TransitorioIAException),
         (httpx.Response(503), TransitorioIAException),
         (httpx.ConnectTimeout("lento"), TransitorioIAException),
-        (httpx.Response(401, json={"error": "clave"}), RespuestaIAException),
+        (httpx.Response(401, json={"error": "clave"}), ConfiguracionIAException),
+        (httpx.Response(400, json={"error": "schema"}), RespuestaIAException),
         (httpx.Response(200, json={"choices": [{"message": {"content": "no es json"}}]}), RespuestaIAException),
         (respuesta_ia(datos_ia(total=-3)), RespuestaIAException),  # el total no puede ser negativo
         (respuesta_ia(datos_ia(confianza=7)), RespuestaIAException),

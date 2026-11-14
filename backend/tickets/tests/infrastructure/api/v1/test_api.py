@@ -126,6 +126,15 @@ def test_confirmar_no_da_de_alta_comercios_con_el_texto_del_usuario(escenario, s
     assert Movimiento.objects.get(pk=r.data["movimiento"]["id"]).comercio is None
 
 
+def test_ia_mal_configurada_va_a_error_sin_ensenar_su_respuesta(escenario, subir, respx_mock):
+    """Una clave caducada no es un ticket ilegible: a `error` (reprocesable), y el cuerpo del 401 se queda en el
+    log: el usuario ve `error` en la API, y algunos proveedores ponen ahí parte de la clave."""
+    hogar, roles, cuenta, _ = escenario
+    respx_mock.post(URL_IA).mock(return_value=httpx.Response(401, json={"error": "API key sk-…a1b2 no válida"}))
+    ticket = Ticket.objects.get(pk=subir(hogar, roles["miembro"], cuenta).data["id"])
+    assert ticket.estado == E.ERROR and "sk-" not in ticket.error and "no está disponible" in ticket.error
+
+
 def test_respuesta_inservible_de_la_ia_pasa_a_revision_sin_reintentar(escenario, subir, respx_mock):
     hogar, roles, cuenta, _ = escenario
     ruta = respx_mock.post(URL_IA).mock(

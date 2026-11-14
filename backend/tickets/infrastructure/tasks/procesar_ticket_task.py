@@ -9,6 +9,7 @@ from tickets.application.procesar_ticket_use_case.dtos.procesar_ticket_input_dto
 from tickets.application.terminar_sin_gasto_use_case.dtos.terminar_sin_gasto_input_dto import TerminarSinGastoInputDTO
 from tickets.domain.enums.estado_ticket import EstadoTicket
 from tickets.infrastructure import container
+from tickets.infrastructure.ia.configuracion_ia_exception import ConfiguracionIAException
 from tickets.infrastructure.ia.transitorio_ia_exception import TransitorioIAException
 from tickets.infrastructure.messaging.publicador_eventos_django import PROCESAR_TICKET
 
@@ -48,7 +49,11 @@ class TareaTicket(Task):
     rate_limit="30/m",  # por worker: no saturar la cuota del proveedor de IA
 )
 def procesar_ticket(self, ticket_id: int) -> str:
-    estado = container.procesar_ticket().ejecutar(ProcesarTicketInputDTO(ticket_id))
+    try:
+        estado = container.procesar_ticket().ejecutar(ProcesarTicketInputDTO(ticket_id))
+    except ConfiguracionIAException as e:  # todos los tickets fallarían: a `error`, reprocesable, con un mensaje neutro
+        container.terminar_sin_gasto().ejecutar(TerminarSinGastoInputDTO(ticket_id, str(e)))
+        estado = EstadoTicket.ERROR
     if estado is None:
         return "omitido"
     procesados.add(1, {"estado": estado})

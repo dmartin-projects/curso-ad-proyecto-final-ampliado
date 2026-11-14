@@ -9,6 +9,7 @@
 import base64
 import functools
 import json
+import logging
 import time
 
 import httpx
@@ -16,9 +17,12 @@ from django.conf import settings
 from opentelemetry import metrics, trace
 
 from core.infrastructure.cache.circuit_breaker import CircuitBreaker
+from tickets.infrastructure.ia.configuracion_ia_exception import ConfiguracionIAException
 from tickets.infrastructure.ia.datos_ticket_serializer import validar
 from tickets.infrastructure.ia.respuesta_ia_exception import RespuestaIAException
 from tickets.infrastructure.ia.transitorio_ia_exception import TransitorioIAException
+
+logger = logging.getLogger(__name__)
 
 # Solo cuenta lo transitorio: un RespuestaIAException (un ticket que el modelo no entiende) es culpa del ticket
 breaker_ia = CircuitBreaker("ia", umbral=5, enfriamiento=120, cuentan=(TransitorioIAException,))
@@ -134,8 +138,14 @@ class ClienteIA:
         self._anotar_span(r)
         if r.status_code == 429 or r.status_code >= 500:
             raise TransitorioIAException(f"HTTP {r.status_code}")
-        if r.is_error:  # 400/401/403/404: petición o configuración incorrectas
-            raise RespuestaIAException(f"HTTP {r.status_code}: {r.text[:300]}")
+        # El cuerpo del error, al log y no al ticket: el usuario lo vería (Ticket.error), y algunos proveedores ponen
+        # ahí parte de la clave enmascarada, el proyecto o el modelo
+        if r.status_code in (401, 403, 404):
+            logger.error("IA mal configurada (HTTP %s): %s", r.status_code, r.text[:300])
+            raise ConfiguracionIAException()
+        if r.is_error:  # un 400: la petición no le vale (un JSON Schema que no admite, por ejemplo)
+            logger.warning("La IA rechaza la petición (HTTP %s): %s", r.status_code, r.text[:300])
+            raise RespuestaIAException(f"HTTP {r.status_code}")
         try:
             return json.loads(r.json()["choices"][0]["message"]["content"])
         except (KeyError, IndexError, TypeError, ValueError) as e:

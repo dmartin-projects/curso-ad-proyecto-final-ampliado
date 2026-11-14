@@ -1,5 +1,7 @@
 # asistente/infrastructure/api/v1/serializers/documento_serializer.py (módulo 100b)
+import codecs
 import io
+import re
 import zipfile
 
 from rest_framework import serializers
@@ -11,6 +13,7 @@ from asistente.domain.enums.visibilidad_de_documento import VisibilidadDeDocumen
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 TIPOS = [t.value for t in TipoDeDocumento]  # con nombre propio en el esquema (ENUM_NAME_OVERRIDES)
 VISIBILIDADES = [v.value for v in VisibilidadDeDocumento]
+ETIQUETAS_HTML = re.compile(r"<(!doctype\s+html|html|head|body|div|p|span|table|script|style|iframe)\b", re.IGNORECASE)
 
 
 def detectar_tipo(contenido: bytes) -> str | None:
@@ -24,13 +27,16 @@ def detectar_tipo(contenido: bytes) -> str | None:
         except zipfile.BadZipFile:
             return None
     try:
-        texto = contenido[:4096].decode("utf-8")
+        # Los primeros 4 KB, con un decodificador incremental: si el byte 4096 cae en mitad de una "ñ", el carácter a
+        # medias se queda esperando y no es un error (con .decode() lo sería: un texto bueno rechazado)
+        texto = codecs.getincrementaldecoder("utf-8")().decode(contenido[:4096])
     except UnicodeDecodeError:
         return None
     if "\x00" in texto:
         return None
-    inicio = texto.lstrip().lower()
-    return "text/html" if inicio.startswith(("<!doctype html", "<html")) else "text/plain"
+    # HTML si hay etiquetas de HTML en cualquier sitio del principio, no solo si empieza por <html: con un BOM, un
+    # comentario delante o un fragmento (<div>…) también lo es, y como texto se indexarían sus <script> y lo oculto
+    return "text/html" if ETIQUETAS_HTML.search(texto) else "text/plain"
 
 
 class DocumentoSerializer(serializers.Serializer):

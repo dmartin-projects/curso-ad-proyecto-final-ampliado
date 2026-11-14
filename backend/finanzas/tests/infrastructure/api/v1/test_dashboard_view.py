@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from finanzas.infrastructure.cache import dashboard_cache
 from finanzas.models import Presupuesto
 
 pytestmark = pytest.mark.django_db
@@ -72,3 +73,16 @@ def test_borrar_un_presupuesto_invalida(datos, cliente, django_capture_on_commit
     with django_capture_on_commit_callbacks(execute=True):
         assert c.delete(f"/api/v1/hogares/{hogar.pk}/presupuestos/{presupuesto.pk}/").status_code == 204
     assert c.get(url(hogar), {"mes": "2026-10"}).data["presupuestos"] == []
+
+
+def test_el_etag_cambia_con_el_formato(datos, cliente, monkeypatch):
+    """FORMATO entra en la clave y en el ETag: tras un despliegue que cambia la forma del read model, ni la caché ni
+    el navegador (con su 304) siguen sirviendo la vieja."""
+    hogar, roles, _, _ = datos
+    c = cliente(roles["miembro"])
+    etag = c.get(url(hogar), {"mes": "2026-10"}).headers["ETag"]
+    assert c.get(url(hogar), {"mes": "2026-10"}, HTTP_IF_NONE_MATCH=etag).status_code == 304
+
+    monkeypatch.setattr(dashboard_cache, "FORMATO", dashboard_cache.FORMATO + 1)  # el despliegue que cambia la forma
+    r = c.get(url(hogar), {"mes": "2026-10"}, HTTP_IF_NONE_MATCH=etag)
+    assert r.status_code == 200 and r.headers["ETag"] != etag

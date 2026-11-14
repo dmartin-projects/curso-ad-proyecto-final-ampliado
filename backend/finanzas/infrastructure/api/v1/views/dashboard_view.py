@@ -38,8 +38,12 @@ class DashboardView(AceptaOAuth, HogarDesdeUrlMixin, APIView):
         fecha = consulta.validated_data.get("mes")
         mes = Mes.de(fecha) if fecha else mes_actual(self.hogar)
 
-        # ETag barato: no hace falta calcular nada para saber si el cliente ya lo tiene (módulo 23)
-        etag = f'"dashboard-{self.hogar.pk}-v{dashboard_cache.version(self.hogar.pk)}-{mes}"'
+        # ETag barato: no hace falta calcular nada para saber si el cliente ya lo tiene (módulo 23). Con FORMATO, como
+        # la clave de la caché: tras un despliegue que cambia la forma, el navegador no recibe un 304 con la vieja
+        # La caché, detrás del use case, la vuelve a leer: si se invalida entre las dos lecturas, el cuerpo es más nuevo
+        # que el ETag y la siguiente visita lo pide entero (inofensivo; el módulo 77 la lee una vez y la pasa)
+        v = dashboard_cache.version(self.hogar.pk)
+        etag = f'"dashboard-f{dashboard_cache.FORMATO}-{self.hogar.pk}-v{v}-{mes}"'
         cabeceras = {"ETag": etag, "Cache-Control": "private, no-cache"}  # el navegador guarda, pero pregunta
         if etag in request.headers.get("If-None-Match", ""):
             return Response(status=status.HTTP_304_NOT_MODIFIED, headers=cabeceras)

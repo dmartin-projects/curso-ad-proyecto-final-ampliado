@@ -50,13 +50,25 @@ Las migraciones **no** se deshacen: el código anterior debe tolerar el esquema 
 Las copias se hacen a las 03:15 (`crontab -l`) en `r2:gastos-backups/postgres/` (30 días).
 
 ```bash
+APP="web worker worker-ocr worker-asistente beat tasks-worker relay estadisticas-api estadisticas-consumidor"
 rclone ls r2:gastos-backups/postgres/ | sort -k2 | tail -5
 rclone copy r2:gastos-backups/postgres/gastos-2026-10-18-0315.dump /tmp/
-dc stop web worker worker-ocr beat tasks-worker           # que nadie escriba mientras tanto
+dc stop $APP                                              # que nadie escriba ni publique mientras tanto
 dc exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' \
   < /tmp/gastos-2026-10-18-0315.dump
-dc up -d web worker worker-ocr beat tasks-worker
 rm /tmp/gastos-2026-10-18-0315.dump
+```
+
+**Kafka y el servicio de estadísticas van por delante de la copia** (módulo 85): la secuencia del *outbox* vuelve a su valor de entonces, así que los cambios nuevos nacerían con versiones **más bajas** que las que ya tiene el *consumer* (y las ignoraría), y los movimientos creados después de la copia seguirían en sus totales. Se rehacen desde lo restaurado, como en *staging* (`infra/staging-desde-produccion.sh`):
+
+```bash
+K="docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092"  # (un alias no vale dentro de una variable)
+for topic in gastos.movimientos gastos.membresias; do $K --delete --if-exists --topic "$topic"; done
+until ! $K --list | grep -qx 'gastos.movimientos\|gastos.membresias'; do sleep 1; done   # el borrado es asíncrono
+dc run --rm topics
+dc run --rm estadisticas-api python -m estadisticas.reconstruir --si
+dc up -d --no-deps $APP
+dc exec -T web python manage.py publicar_estado      # un evento por cada movimiento y membresía que hay ahora
 ```
 
 Ensayo (una vez al trimestre, fuera de producción): restaurar la última copia en un PostgreSQL vacío y comparar recuentos (`select count(*) from finanzas_movimiento`) con producción.

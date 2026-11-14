@@ -1,8 +1,11 @@
 # estadisticas/domain/vo/mes.py — value object (módulo 89)
+import re
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import MAXYEAR, MINYEAR, date
 
 from estadisticas.domain.exceptions.mes_mal_formado_exception import MesMalFormadoException
+
+AAAA_MM = re.compile(r"([0-9]{4})-([0-9]{2})")  # [0-9], no \d (que acepta "２０２６"); "2026-1" no vale
 
 
 @dataclass(frozen=True, order=True, slots=True)
@@ -15,6 +18,8 @@ class Mes:
     def __post_init__(self):
         if not 1 <= self.numero <= 12:
             raise MesMalFormadoException(f"Mes {self.numero} fuera de 1-12")
+        if not MINYEAR <= self.anio <= MAXYEAR:  # los de date: más allá, primer_dia sería un ValueError (un 500)
+            raise MesMalFormadoException(f"Año {self.anio} fuera de {MINYEAR}-{MAXYEAR}")
 
     @classmethod
     def de(cls, fecha: date) -> "Mes":
@@ -23,10 +28,9 @@ class Mes:
     @classmethod
     def desde_texto(cls, texto: str) -> "Mes":
         """Del texto "2026-10" a Mes(2026, 10)."""
-        try:
-            return cls.de(datetime.strptime(texto, "%Y-%m"))
-        except ValueError as e:
-            raise MesMalFormadoException(f"{texto!r} no es un mes AAAA-MM") from e
+        if (partes := AAAA_MM.fullmatch(texto)) is None:
+            raise MesMalFormadoException(f"{texto!r} no es un mes AAAA-MM")
+        return cls(int(partes[1]), int(partes[2]))  # el mes y el año, comprobados en __post_init__
 
     def mas(self, meses: int) -> "Mes":
         """Este mes más (o menos, si es negativo) `meses` meses."""

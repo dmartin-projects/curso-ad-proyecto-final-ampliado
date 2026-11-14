@@ -15,7 +15,15 @@ def test_mes():
     assert Mes(2026, 2) < Mes(2026, 10)
 
 
-@pytest.mark.parametrize("texto", ["octubre", "2026-13", "2026/10", ""])
+@pytest.mark.parametrize("texto", ["octubre", "2026-13", "2026/10", "", "2026-1", "0000-01", "2026-10 "])
 def test_mes_mal_formado(texto):
     with pytest.raises(MesMalFormadoException):
         Mes.desde_texto(texto)
+
+
+def test_los_extremos_son_mes_mal_formado_no_un_500():
+    # 9999-12 + 1 y 0001-01 − 1 se salen de date: el error del dominio (un 422), no un ValueError de datetime
+    with pytest.raises(MesMalFormadoException):
+        Mes(9999, 12).mas(1)
+    with pytest.raises(MesMalFormadoException):
+        Mes.desde_texto("0001-01").mas(-11)

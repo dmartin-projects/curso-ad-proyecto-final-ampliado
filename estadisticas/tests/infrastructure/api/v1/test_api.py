@@ -220,9 +220,18 @@ def test_hoy_es_una_dependencia(token, el_15_de_octubre):
     assert get(f"{URL}/tendencia", token(5), meses=1).json()["meses"][0]["mes"] == "2026-10"
 
 
-def test_hasta_mal_formado(token):
+@pytest.mark.parametrize(
+    "ruta, params",
+    [
+        ("tendencia", {"hasta": "octubre"}),
+        ("tendencia", {"hasta": "2026-1"}),  # el mes, con dos dígitos
+        ("tendencia", {"hasta": "9999-12"}),  # el mes siguiente ya no cabe en date: antes, un 500
+        ("dias-semana", {"hasta": "0001-01", "meses": 12}),  # el primero del periodo, tampoco
+    ],
+)
+def test_hasta_mal_formado(token, ruta, params):
     miembro()
-    assert get(f"{URL}/tendencia", token(5), hasta="octubre").status_code == 422
+    assert get(f"{URL}/{ruta}", token(5), **params).status_code == 422
 
 
 def test_salud():

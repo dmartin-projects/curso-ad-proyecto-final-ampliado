@@ -105,6 +105,29 @@ def test_django_rota_la_clave_y_el_jwks_se_vuelve_a_pedir(token, jwks, par_de_cl
     assert len(jwks.pedidas) == pedidas + 1  # se acaba de pedir: no se pregunta otra vez todavía
 
 
+def test_con_django_caido_valen_las_ultimas_claves_conocidas(token, jwks):
+    """Caducada la caché y sin respuesta de Django: un token válido sigue valiendo (stale-if-error), y no se le
+    vuelve a preguntar en cada petición."""
+    from estadisticas.infrastructure import container
+
+    miembro()
+    assert get(f"{URL}/tendencia", token(5)).status_code == 200
+    container.claves_jwt().jwk_set_cache.jwk_set_with_timestamp.timestamp -= 301  # han pasado los 5 minutos
+    jwks.caido = True
+    pedidas = len(jwks.pedidas)
+    assert get(f"{URL}/tendencia", token(5)).status_code == 200
+    assert get(f"{URL}/tendencia", token(5)).status_code == 200
+    assert len(jwks.pedidas) == pedidas + 1  # lo intentó una vez; la siguiente, de la caché
+
+
+def test_sin_claves_conocidas_y_django_caido_es_un_503_no_un_401(token, jwks):
+    """401 dice "el token no vale" (y la SPA cerraría la sesión); aquí lo que pasa es que no se puede comprobar."""
+    miembro()
+    jwks.caido = True
+    r = get(f"{URL}/tendencia", token(5))
+    assert r.status_code == 503 and "comprobar" in r.json()["detail"]
+
+
 def test_el_access_de_una_sesion_cerrada_ya_no_vale(token):
     """Módulo 92: Django publica en gastos.sesiones las sesiones que se cierran; el token aún no ha caducado, pero
     su sesión ya no existe."""

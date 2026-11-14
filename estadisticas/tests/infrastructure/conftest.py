@@ -4,9 +4,12 @@ Dónde están: POSTGRES_TESTS (usuario:clave@host:puerto, por defecto el del com
 KAFKA_BOOTSTRAP_SERVERS (la variable del propio servicio, por defecto localhost:9092).
 """
 
+import io
+import json
 import os
 import time
 from types import SimpleNamespace
+from urllib.error import URLError
 
 import jwt
 import psycopg
@@ -55,20 +58,25 @@ def jwks(monkeypatch):
     from jwt.algorithms import RSAAlgorithm
 
     from estadisticas.infrastructure import container
-    from estadisticas.infrastructure.security.claves_de_django import ClavesDeDjango
 
     def jwk(publica: str, kid: str) -> dict:
         clave = RSAAlgorithm.to_jwk(serialization.load_pem_public_key(publica.encode()), as_dict=True)
         return {**clave, "kid": kid, "alg": "RS256", "use": "sig"}
 
-    estado = SimpleNamespace(keys=[jwk(PUBLICA, "clave-1")], pedidas=[])
+    estado = SimpleNamespace(keys=[jwk(PUBLICA, "clave-1")], pedidas=[], caido=False)
     estado.publicar = lambda publica, kid: estado.keys.append(jwk(publica, kid))
 
-    def fetch_data(self):
-        estado.pedidas.append(1)
-        return {"keys": list(estado.keys)}
+    class Abridor:
+        """Lo que PyJWKClient usa para la petición HTTP (urllib): se sustituye solo eso, así su fetch_data (y lo que
+        anota de cada descarga) es el de verdad."""
 
-    monkeypatch.setattr(ClavesDeDjango, "fetch_data", fetch_data)
+        def open(self, peticion, timeout):
+            estado.pedidas.append(1)
+            if estado.caido:
+                raise URLError("Django no contesta")
+            return io.BytesIO(json.dumps({"keys": list(estado.keys)}).encode())
+
+    monkeypatch.setattr("jwt.jwks_client.urllib.request.build_opener", lambda *handlers: Abridor())
     container.claves_jwt.cache_clear()  # una caché del JWKS nueva en cada test
     yield estado
     container.claves_jwt.cache_clear()

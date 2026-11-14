@@ -11,14 +11,13 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from estadisticas.domain.repositories.i_sesion_cerrada_query_service import ISesionCerradaQueryService
 from estadisticas.infrastructure import container
-from estadisticas.infrastructure.security.claves_de_django import ClavesDeDjango
 
 bearer = HTTPBearer(auto_error=False)
 
 
 def usuario_actual(
     credenciales: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
-    claves: Annotated[ClavesDeDjango, Depends(container.claves_jwt)],
+    claves: Annotated[jwt.PyJWKClient, Depends(container.claves_jwt)],
     emisor: Annotated[str, Depends(container.emisor_jwt)],
     sesiones: Annotated[ISesionCerradaQueryService, Depends(container.sesion_cerrada_query_service)],
 ) -> int:
@@ -38,6 +37,8 @@ def usuario_actual(
             issuer=emisor,
             options={"require": ["exp", "iss", "aud", "user_id", "token_type"]},
         )
+    except jwt.PyJWKClientConnectionError as e:  # Django no contesta y no hay claves conocidas: no se sabe
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "No se pueden comprobar las credenciales ahora") from e
     except jwt.PyJWTError as e:  # firma mala, caducado, mal formado, kid que el JWKS no tiene…
         raise no_autenticado from e
     if datos["token_type"] != "access":  # un refresh token no sirve para llamar a la API

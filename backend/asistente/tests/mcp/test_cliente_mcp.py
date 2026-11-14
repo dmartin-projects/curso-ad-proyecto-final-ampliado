@@ -121,6 +121,27 @@ def test_el_pool_reutiliza_el_cliente_y_el_servidor_caido_es_un_error_que_el_mod
         roto.tools()
 
 
+def test_con_el_servidor_caido_las_preguntas_de_mientras_no_esperan_otra_vez():
+    """Caché negativa: la lista que no llegó se recuerda unos segundos; sin ella, cada pregunta esperaría su timeout."""
+    peticiones = []
+
+    def caido(url, token):
+        def responder(r):
+            peticiones.append(r)
+            return httpx2.Response(503)
+
+        return httpx2.AsyncClient(transport=httpx2.MockTransport(responder))
+
+    roto = ServidorMCPRemoto(nombre="roto2", url="http://roto.test/mcp", token="x", aprobadas={}, pool=PoolMCP(caido))
+    with pytest.raises(ServicioExternoNoDisponibleException):
+        roto.tools()
+    primera = len(peticiones)
+    for _ in range(3):  # las preguntas que llegan mientras: el mismo error, sin ir a la red
+        with pytest.raises(ServicioExternoNoDisponibleException):
+            roto.tools()
+    assert primera > 0 and len(peticiones) == primera
+
+
 def _pool_que_cuenta(app):
     creados = []
 

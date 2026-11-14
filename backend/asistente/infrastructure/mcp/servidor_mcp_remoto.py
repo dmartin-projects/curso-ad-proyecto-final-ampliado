@@ -33,6 +33,7 @@ MAX_DESCRIPCION = 1024  # una descripción larga son tokens en cada llamada (y e
 # El nombre que verá el modelo ("servidor__tool") tiene que valer para TODOS los proveedores: Chat Completions y la
 # Messages API aceptan letras, cifras, "_" y "-", hasta 64. Uno que no, rompería todas las preguntas del chat
 NOMBRE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
+SIN_RESPUESTA = 30  # segundos que se recuerda que la lista no llegó: las preguntas de mientras no esperan otra vez
 
 
 def huella(tool: types.Tool) -> str:
@@ -55,7 +56,16 @@ class ServidorMCPRemoto(IServidorMCP):
         clave = f"asistente:mcp:{self.nombre}:tools"
         if (guardadas := cache.get(clave)) is not None:
             return tuple(DeclaracionTool(*t) for t in guardadas)
-        todas = self._pedir(lambda c: c.list_tools()).tools
+        # Caché negativa: sin ella, con el servidor caído, CADA pregunta del chat esperaría su timeout (hasta 10 s) al
+        # montar el agente, hasta que el circuito se abre; y luego, una de cada 60 s, otra vez
+        fallo = f"asistente:mcp:{self.nombre}:sin_respuesta"
+        if cache.get(fallo):
+            raise ServicioExternoNoDisponibleException(self.nombre)
+        try:
+            todas = self._pedir(lambda c: c.list_tools()).tools
+        except ServicioExternoNoDisponibleException:
+            cache.set(fallo, True, SIN_RESPUESTA)
+            raise
         buenas = []
         for t in todas:
             esperada = self.aprobadas.get(t.name)

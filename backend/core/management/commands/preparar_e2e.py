@@ -12,7 +12,7 @@ class Command(BaseCommand):
         if settings.ROOT_URLCONF != "config.urls_e2e":
             raise CommandError("Solo con DJANGO_SETTINGS_MODULE=config.settings.e2e: borra todos los datos.")
         call_command("flush", interactive=False, verbosity=0)  # vacía las tablas; post_migrate recrea los grupos
-        call_command("seed", movimientos=300, verbosity=0)  # demo@example.com / demo12345-demo
+        call_command("seed", movimientos=300, forzar=True, verbosity=0)  # demo@example.com / demo12345-demo
         soporte = Usuario.objects.create_user("soporte@example.com", "soporte12345", nombre="Soporte", is_staff=True)
         soporte.groups.add(Group.objects.get(name="Soporte"))
         # Módulo 92, ejercicio 1: el personal, con MFA (el secreto que usa e2e/soporte.spec.ts para calcular el código)

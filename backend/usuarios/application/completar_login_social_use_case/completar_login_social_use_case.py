@@ -1,5 +1,6 @@
 # usuarios/application/completar_login_social_use_case/completar_login_social_use_case.py — la vuelta del proveedor (módulos 91 y 92)
 import hmac
+import logging
 
 from core.application.ports.i_publicador_eventos import IPublicadorEventos
 from core.application.ports.i_reloj import IReloj
@@ -26,6 +27,7 @@ from usuarios.domain.exceptions.cuenta_ya_existe_exception import CuentaYaExiste
 from usuarios.domain.exceptions.email_ya_registrado_exception import EmailYaRegistradoException
 from usuarios.domain.exceptions.estado_no_valido_exception import EstadoNoValidoException
 from usuarios.domain.exceptions.identidad_de_otra_cuenta_exception import IdentidadDeOtraCuentaException
+from usuarios.domain.exceptions.login_social_no_valido_exception import LoginSocialNoValidoException
 from usuarios.domain.exceptions.sesion_cerrada_exception import SesionCerradaException
 from usuarios.domain.repositories.i_cuenta_command_repository import ICuentaCommandRepository
 from usuarios.domain.repositories.i_identidad_command_repository import IIdentidadCommandRepository
@@ -36,6 +38,10 @@ from usuarios.domain.vo.crear_cuenta import CrearCuenta
 from usuarios.domain.vo.entrar import Entrar
 from usuarios.domain.vo.perfil_externo import PerfilExterno
 from usuarios.domain.vo.transaccion_social import TransaccionSocial
+
+logger = logging.getLogger(__name__)
+# Lo que el proveedor dice cuando la PERSONA ha dicho que no (RFC 6749 §4.1.2.1; Apple, el suyo). El resto, un fallo
+CANCELACIONES = frozenset({"access_denied", "user_cancelled_authorize"})
 
 
 class CompletarLoginSocialUseCase(ICompletarLoginSocialUseCase):
@@ -59,8 +65,18 @@ class CompletarLoginSocialUseCase(ICompletarLoginSocialUseCase):
     def ejecutar(self, entrada: CompletarLoginSocialInputDTO) -> LoginSocialCompletadoOutputDTO:
         transaccion = self._transaccion(entrada)
         try:
-            if "error" in entrada.parametros:  # la persona ha cancelado en el proveedor (o el proveedor no quiere)
-                raise AccesoCanceladoException()
+            if (error := entrada.parametros.get("error")) is not None:
+                if error in CANCELACIONES:  # la persona ha dicho que no en el proveedor
+                    raise AccesoCanceladoException()
+                # server_error, invalid_scope, un redirect_uri_mismatch de configuración…: no es la persona. Al log
+                # el error y su descripción (nunca el state ni el code), y a ella, "no se ha podido"
+                logger.warning(
+                    "%s devuelve error=%r: %s",
+                    transaccion.proveedor,
+                    error,
+                    entrada.parametros.get("error_description", ""),
+                )
+                raise LoginSocialNoValidoException()
             perfil = self.proveedores.de(transaccion.proveedor).completar(transaccion, entrada.parametros)
             with self.uow:
                 if transaccion.proposito is Proposito.VINCULAR:

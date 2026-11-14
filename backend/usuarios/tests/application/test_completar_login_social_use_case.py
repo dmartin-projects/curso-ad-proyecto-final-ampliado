@@ -119,6 +119,17 @@ def test_si_cancela_o_el_proveedor_falla_no_hay_cuenta_y_se_sabe_para_que_era():
     assert mundo.cuentas.usuarios == {} and mundo.identidades.filas == {}
 
 
+@pytest.mark.parametrize("error", ["server_error", "temporarily_unavailable", "invalid_scope"])
+def test_un_error_del_proveedor_no_es_que_la_persona_haya_cancelado(error, caplog):
+    # Solo access_denied (y el de Apple) es "Has cancelado"; lo demás es un fallo, y queda en el log con su descripción
+    mundo = Mundo()
+    with pytest.raises(LoginSocialNoValidoException):
+        vuelta(mundo, ida(mundo), error=error, error_description="Algo de la consola", code=None)
+    assert f"error='{error}': Algo de la consola" in caplog.text and "state" not in caplog.text
+    with pytest.raises(AccesoCanceladoException):
+        vuelta(mundo, ida(mundo, Proveedor.GITHUB), Proveedor.GITHUB, error="access_denied", code=None)
+
+
 def con_contrasena(mundo: Mundo, email: str) -> int:
     """Una cuenta con contraseña: registrada y completada."""
     pk = mundo.cuentas.crear_pendiente(email=email, nombre="", apellidos="")

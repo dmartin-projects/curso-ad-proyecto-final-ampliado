@@ -154,6 +154,26 @@ def test_un_bug_en_una_tool_va_al_log_y_al_modelo_sin_detalles(mundo, caplog):
     assert 'return {"media": 1 / 0}' in caplog.text  # y dónde: las líneas del traceback
 
 
+def test_lo_que_el_container_pide_propagar_sale_del_bucle_y_no_es_un_error_de_la_tool():
+    """Módulo 105: el soft time limit de Celery, dentro de un especialista, tiene que parar el análisis (la aplicación
+    no conoce Celery: el container pasa la clase). Sin `propagar`, sería "Error interno en …" y el bucle seguiría."""
+
+    class Tiempo(Exception):
+        pass
+
+    class Lenta(Tool):
+        nombre, descripcion = "lenta", "Tarda."
+
+        def ejecutar(self, contexto, args):
+            raise Tiempo()
+
+    guion = [LLMFake.llamar("lenta"), LLMFake.responder("Sigo.")]
+    with pytest.raises(Tiempo):
+        Agente(llm=LLMFake(list(guion)), tools=[Lenta()], propagar=(Tiempo,)).responder(PREGUNTA, contexto())
+    r = Agente(llm=LLMFake(list(guion)), tools=[Lenta()]).responder(PREGUNTA, contexto())
+    assert contenido(r.nuevos[1].resultados[0])["error"].startswith("Error interno en lenta")
+
+
 def test_al_log_no_van_los_argumentos_ni_el_mensaje_del_error(mundo, caplog):
     """Los argumentos son datos del hogar (un concepto, un importe), y el mensaje de una excepción los puede citar."""
 

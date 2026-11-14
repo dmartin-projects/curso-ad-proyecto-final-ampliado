@@ -6,6 +6,7 @@ import functools
 import logging
 from collections.abc import Callable
 
+from celery.exceptions import SoftTimeLimitExceeded
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
@@ -778,6 +779,7 @@ def _especialista(subagente: Subagente, observador: IObservadorAgente | None) ->
         telemetria=TelemetriaOTel(),
         vigilante=vigilante(),
         sistema=instrucciones_de(subagente.instrucciones),
+        propagar=(SoftTimeLimitExceeded,),  # el soft time limit de la tarea: que pare el análisis, no una tool
     )
 
 
@@ -794,6 +796,7 @@ def orquestador(observador: IObservadorAgente | None = None) -> Agente:
         observador=observador,
         telemetria=TelemetriaOTel(),
         sistema=instrucciones_de(ORQUESTADOR),
+        propagar=(SoftTimeLimitExceeded,),
     )
 
 

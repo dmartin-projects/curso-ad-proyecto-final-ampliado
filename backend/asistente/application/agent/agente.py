@@ -100,6 +100,10 @@ class Agente:
         cronometro: Callable[[], float] = time.monotonic,  # segundos; en los tests, uno que avanza a mano
         vigilante: Vigilante | None = None,  # módulo 102: el clasificador de inyecciones (None: sin clasificador)
         sistema: Callable[[ContextoPregunta], str] | None = None,  # módulo 105: otro system prompt (un especialista)
+        # Las excepciones que NO son "un error de la tool" y tienen que salir del bucle: el soft time limit de Celery
+        # (módulo 105), que si no se convertiría en "Error interno en especialista_…" y el bucle seguiría. Las pone el
+        # container: la aplicación no conoce Celery
+        propagar: tuple[type[BaseException], ...] = (),
     ):
         self.llm = llm
         self.tools = {t.nombre: t for t in tools}
@@ -110,6 +114,7 @@ class Agente:
         self.cronometro = cronometro
         self.vigilante = vigilante
         self.sistema = sistema or instrucciones
+        self.propagar = propagar
 
     def responder(
         self,
@@ -299,6 +304,8 @@ class Agente:
         except DominioException as e:  # una regla de la app (un permiso, un dato que no existe): su mensaje es público
             return self._vigilado(tool, error(e.mensaje), procedencia)
         except Exception as e:  # un bug nuestro: al modelo, un mensaje sin detalles internos
+            if isinstance(e, self.propagar):
+                raise
             # Al log, la tool, el tipo de error y DÓNDE (las líneas del traceback); ni los argumentos ni el mensaje de
             # la excepción: llevan datos del hogar (un concepto, un importe), y el log lo lee más gente que el chat
             logger.error(

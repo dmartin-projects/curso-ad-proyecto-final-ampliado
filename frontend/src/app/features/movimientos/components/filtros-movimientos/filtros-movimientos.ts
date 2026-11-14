@@ -1,5 +1,6 @@
-import { Component, DestroyRef, inject, input, output } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -18,16 +19,26 @@ import { Categoria, ConsultaMovimientos } from '../../interfaces/movimientos.mod
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    MatButtonModule,
     MatButtonToggleModule,
     MatChipsModule,
     MatIconModule,
   ],
   templateUrl: './filtros-movimientos.html',
+  styleUrl: './filtros-movimientos.css',
 })
 export class FiltrosMovimientos {
   readonly valor = input.required<ConsultaMovimientos>();
   readonly categorias = input<Categoria[]>([]);
   readonly cambio = output<Partial<ConsultaMovimientos>>();
+
+  /** Solo en el móvil: si se ven la categoría y las fechas */
+  protected readonly abiertos = signal(false);
+  /** Cuántos de los filtros plegados están puestos: "Filtros (2)" avisa aunque estén ocultos */
+  protected readonly activos = computed(() => {
+    const v = this.valor();
+    return [v.categoria, v.desde, v.hasta].filter((x) => x !== undefined && x !== null).length;
+  });
 
   /** Teclear no lanza una petición por letra: se espera a que el usuario pare 300 ms (RxJS, módulo 46). */
   protected readonly busqueda = new Subject<string>();

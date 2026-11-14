@@ -23,7 +23,7 @@
   <!-- Solo se pintan las filas visibles (más unas pocas): 10 000 movimientos = ~20 nodos en el DOM (módulo 55) -->
   <cdk-virtual-scroll-viewport
     itemSize="64"
-    class="mt-3 h-[calc(100dvh-15rem)]"
+    class="mt-3 h-[calc(100dvh-20rem)] md:h-[calc(100dvh-15rem)]"
     (scrolledIndexChange)="alDesplazar()"
   >
     <!--

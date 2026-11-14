@@ -1,0 +1,27 @@
+/* Módulo 108: los filtros secundarios, en línea en escritorio y plegables en el móvil */
+.extras {
+  display: contents; /* en escritorio sus campos se colocan como si no hubiera envoltorio */
+}
+.solo-movil {
+  display: none;
+}
+@media (max-width: 767.98px) {
+  .solo-movil {
+    display: inline-flex;
+  }
+  .extras {
+    display: none;
+  }
+  .extras.abiertos {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    width: 100%;
+  }
+  .extras.abiertos > :first-child {
+    grid-column: span 2;
+  }
+  .extras mat-form-field {
+    width: auto;
+  }
+}

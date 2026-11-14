@@ -1,5 +1,5 @@
 <div class="flex flex-wrap items-center gap-2">
-  <mat-form-field class="grow basis-64" subscriptSizing="dynamic">
+  <mat-form-field class="grow basis-40 md:basis-64" subscriptSizing="dynamic">
     <mat-icon matPrefix>search</mat-icon>
     <input
       matInput
@@ -10,36 +10,50 @@
       (input)="busqueda.next($any($event.target).value)"
     />
   </mat-form-field>
-  <mat-form-field class="w-44" subscriptSizing="dynamic">
-    <mat-label>Categoría</mat-label>
-    <mat-select
-      [value]="valor().categoria ?? null"
-      (selectionChange)="cambiar({ categoria: $event.value ?? undefined })"
-    >
-      <mat-option [value]="null">Todas</mat-option>
-      @for (c of categorias(); track c.id) {
-        <mat-option [value]="c.id">{{ c.padre ? '· ' : '' }}{{ c.nombre }}</mat-option>
-      }
-    </mat-select>
-  </mat-form-field>
-  <mat-form-field class="w-40" subscriptSizing="dynamic">
-    <mat-label>Desde</mat-label>
-    <input
-      matInput
-      type="date"
-      [value]="valor().desde ?? ''"
-      (change)="cambiar({ desde: $any($event.target).value || undefined })"
-    />
-  </mat-form-field>
-  <mat-form-field class="w-40" subscriptSizing="dynamic">
-    <mat-label>Hasta</mat-label>
-    <input
-      matInput
-      type="date"
-      [value]="valor().hasta ?? ''"
-      (change)="cambiar({ hasta: $any($event.target).value || undefined })"
-    />
-  </mat-form-field>
+  <!-- Módulo 108: en el móvil, categoría y fechas van plegadas tras "Filtros" (en escritorio, siempre a la vista) -->
+  <button
+    mat-stroked-button
+    type="button"
+    class="solo-movil"
+    aria-controls="filtros-extra"
+    [attr.aria-expanded]="abiertos()"
+    (click)="abiertos.set(!abiertos())"
+  >
+    <mat-icon>tune</mat-icon>
+    Filtros{{ activos() ? ' (' + activos() + ')' : '' }}
+  </button>
+  <div id="filtros-extra" class="extras" [class.abiertos]="abiertos()">
+    <mat-form-field class="w-44" subscriptSizing="dynamic">
+      <mat-label>Categoría</mat-label>
+      <mat-select
+        [value]="valor().categoria ?? null"
+        (selectionChange)="cambiar({ categoria: $event.value ?? undefined })"
+      >
+        <mat-option [value]="null">Todas</mat-option>
+        @for (c of categorias(); track c.id) {
+          <mat-option [value]="c.id">{{ c.padre ? '· ' : '' }}{{ c.nombre }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field class="w-40" subscriptSizing="dynamic">
+      <mat-label>Desde</mat-label>
+      <input
+        matInput
+        type="date"
+        [value]="valor().desde ?? ''"
+        (change)="cambiar({ desde: $any($event.target).value || undefined })"
+      />
+    </mat-form-field>
+    <mat-form-field class="w-40" subscriptSizing="dynamic">
+      <mat-label>Hasta</mat-label>
+      <input
+        matInput
+        type="date"
+        [value]="valor().hasta ?? ''"
+        (change)="cambiar({ hasta: $any($event.target).value || undefined })"
+      />
+    </mat-form-field>
+  </div>
   <mat-button-toggle-group
     [value]="valor().tipo ?? ''"
     (change)="cambiar({ tipo: $event.value || undefined })"

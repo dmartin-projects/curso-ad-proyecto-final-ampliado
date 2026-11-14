@@ -14,6 +14,11 @@ test('en el móvil se navega con la barra inferior @movil', async ({ page }) => 
 
   await barra.getByRole('link', { name: 'Movimientos' }).click();
   await expect(page.getByRole('heading', { name: 'Movimientos' })).toBeVisible();
+  // la categoría y las fechas, plegadas tras "Filtros" para que la lista quepa en pantalla
+  const categoria = page.getByRole('combobox', { name: 'Categoría' });
+  await expect(categoria).toBeHidden();
+  await page.getByRole('button', { name: 'Filtros' }).click();
+  await expect(categoria).toBeVisible();
   await expect(barra.getByRole('link', { name: 'Movimientos' })).toHaveAttribute(
     'aria-current',
     'page',

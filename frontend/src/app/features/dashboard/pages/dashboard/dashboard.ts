@@ -69,7 +69,7 @@ export default class Dashboard {
   }
 
   /** Módulo 85: la tarjeta del servicio de estadísticas, con su propio resource (si cae, solo cae ella). */
-  protected readonly diasSemana = this.api.diasSemana(computed(() => this.store.activoId()!));
+  protected readonly diasSemana = this.api.diasSemana(this.store.activoId);
 
   protected readonly porCategoria = computed<ChartData<'doughnut'>>(() => {
     const filas = this.resumen.data()?.por_categoria ?? [];

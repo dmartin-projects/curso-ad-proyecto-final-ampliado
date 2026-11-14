@@ -46,4 +46,16 @@ describe('DiasSemanaCard (servicio de estadísticas, módulo 85)', () => {
     expect(fixture.nativeElement.textContent).toContain('no están disponibles');
     expect(aviso).not.toHaveBeenCalled(); // el resto de la app sigue como si nada
   });
+
+  it('sin hogar activo no pide nada (ni /hogares/null/…)', () => {
+    TestBed.configureTestingModule({ providers: proveedoresDeTest() });
+    const hogar = signal<number | null>(null);
+    TestBed.runInInjectionContext(() => TestBed.inject(DashboardApi).diasSemana(hogar));
+    TestBed.tick();
+    const ctrl = TestBed.inject(HttpTestingController);
+    ctrl.expectNone(() => true);
+    hogar.set(3);
+    TestBed.tick();
+    ctrl.expectOne('/estadisticas/v1/hogares/3/dias-semana');
+  });
 });

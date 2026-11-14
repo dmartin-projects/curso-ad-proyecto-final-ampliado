@@ -23,12 +23,16 @@ export class DashboardApi {
    * Del servicio de estadísticas (módulo 85), no de Django: un httpResource propio, que se vuelve a pedir solo
    * cuando cambia el hogar. Crea un resource: se llama en el contexto de inyección de quien lo usa (una page).
    */
-  diasSemana(hogarId: Signal<number>) {
-    return httpResource<DiasSemana>(() => ({
-      url: `${this.estadisticas}/hogares/${hogarId()}/dias-semana`,
-      // Sin el aviso global de error (snackbar): si el servicio cae, lo dice SU tarjeta y nadie más
-      context: new HttpContext().set(SIN_AVISO_ERROR, true),
-    }));
+  diasSemana(hogarId: Signal<number | null>) {
+    return httpResource<DiasSemana>(() => {
+      const id = hogarId();
+      if (id === null) return undefined; // sin hogar activo no pide (la URL sería /hogares/null/…, un 422)
+      return {
+        url: `${this.estadisticas}/hogares/${id}/dias-semana`,
+        // Sin el aviso global de error (snackbar): si el servicio cae, lo dice SU tarjeta y nadie más
+        context: new HttpContext().set(SIN_AVISO_ERROR, true),
+      };
+    });
   }
 
   /** Módulo 97: los gráficos del chat fijados aquí, recalculados en el servidor con los datos de hoy. */

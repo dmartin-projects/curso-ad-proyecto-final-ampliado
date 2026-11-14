@@ -10,6 +10,7 @@ from asistente.application.analizar_mes_use_case.analizar_mes_use_case import An
 from asistente.application.analizar_mes_use_case.dtos.analizar_mes_input_dto import AnalizarMesInputDTO
 from asistente.application.ports.i_control_de_analisis import IControlDeAnalisis
 from asistente.domain.exceptions.analisis_en_curso_exception import AnalisisEnCursoException
+from asistente.domain.vo.estado_del_asistente import APAGADO, EstadoDelAsistente
 from asistente.infrastructure.cache.control_de_analisis_en_cache import ControlDeAnalisisEnCache
 from asistente.tests.fakes.avisos_de_progreso_fake import AvisosDeProgresoFake
 from asistente.tests.fakes.consultas_de_finanzas_fake import resumen
@@ -48,7 +49,7 @@ class ControlFake(IControlDeAnalisis):
         return self.cancelar_tras is not None and self.consultas > self.cancelar_tras
 
 
-def analisis(mundo, control, max_tokens=None, especialistas=2):
+def analisis(mundo, control, max_tokens=None, especialistas=2, estado=None):
     mundo.finanzas.resumenes[(HOGAR, SEPTIEMBRE)] = resumen(SEPTIEMBRE, gastos="776.59")
     encargos = [LLMFake.llamar("especialista_gastos", encargo=f"Encargo número {i}") for i in range(especialistas)]
     trabajo = [LLMFake.llamar("resumen_mes", mes="2026-09"), LLMFake.responder("776,59 €.")] * especialistas
@@ -64,6 +65,7 @@ def analisis(mundo, control, max_tokens=None, especialistas=2):
         uow=UnidadDeTrabajoFake(),
         control=control,
         max_tokens=max_tokens,
+        estado=estado,
     )
     return caso.ejecutar(AnalizarMesInputDTO(ANA, HOGAR, "2026-09", TAREA)), avisos, consumos
 
@@ -138,3 +140,18 @@ def test_el_cerrojo_se_renueva_al_empezar_la_tarea():
     control = ControlDeAnalisisEnCache()
     control.renovar(9, 3, "e")  # en la petición caducó; al empezar, vuelve a ser suyo
     assert control.empezar(9, 3, "f") is False
+
+
+def test_apagado_mientras_esperaba_en_la_cola_ni_empieza(mundo):
+    """107, ejercicio 1: el interruptor no solo para lo nuevo; lo ya encolado lo mira al arrancar."""
+
+    class Apagado:
+        def estado(self):
+            return EstadoDelAsistente(False, APAGADO)
+
+    control = ControlFake()
+    control.empezar(ANA, HOGAR, TAREA)  # lo cogió la petición
+    conversacion, avisos, consumos = analisis(mundo, control, estado=Apagado())
+    assert conversacion is None and consumos.consumos == []  # ni una llamada al modelo
+    assert avisos.avisos[-1][3] == {"estado": "fallido", "paso": f"El asistente no está disponible ({APAGADO})."}
+    assert control.en_curso == {}  # y el cerrojo, suelto

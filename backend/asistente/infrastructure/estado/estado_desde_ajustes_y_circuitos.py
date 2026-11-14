@@ -2,7 +2,9 @@
 """Tres cosas apagan el asistente:
 
 - el interruptor, ASISTENTE_ACTIVO=false en el entorno: quien opera la app lo decide (un incidente de seguridad, un gasto
-  que se dispara, el proveedor que cambia de condiciones). Se aplica al reiniciar los procesos, en segundos;
+  que se dispara, el proveedor que cambia de condiciones). Se aplica al reiniciar los procesos, en segundos; o sin
+  reiniciar, `manage.py interruptor_asistente apagar` (ejercicio 1: una fila en la base de datos, hasta que alguien lo
+  encienda);
 - todos los modelos de la cadena con el circuito abierto (módulo 94): Groq no responde. Mejor un 503 inmediato que una
   pregunta que espera 30 s a que fallen todos;
 - un modelo de la cadena, el auxiliar o el clasificador sin su clave (GROQ_API_KEY, o ANTHROPIC_API_KEY para los
@@ -22,18 +24,23 @@ from core.infrastructure.cache.circuit_breaker import CircuitBreaker
 
 logger = logging.getLogger(__name__)
 
-APAGADO_HASTA = "asistente:apagado_hasta"  # ejercicio 1: manage.py interruptor_asistente apagar --minutos 30
 AVISADO_SIN_CONFIGURAR = "asistente:avisado_sin_configurar"
 AVISO_CADA = 300  # segundos: el estado se mira en cada pregunta y en cada lectura de las métricas; el aviso, no tanto
 
 
 class EstadoDesdeAjustesYCircuitos(IEstadoDelAsistente):
-    def __init__(self, circuito: Callable[[str], CircuitBreaker], falta: Callable[[str], str]):
+    def __init__(
+        self,
+        circuito: Callable[[str], CircuitBreaker],
+        falta: Callable[[str], str],
+        apagado: Callable[[], object] = lambda: None,
+    ):
         self.circuito = circuito  # el del container, para que el nombre del circuito sea el mismo
         self.falta = falta  # el ajuste que le falta a un modelo ("" si tiene su clave): la regla del container
+        self.apagado = apagado  # ejercicio 1: el apagado de manage.py interruptor_asistente, si está en vigor
 
     def estado(self):
-        if not settings.ASISTENTE_ACTIVO or cache.get(APAGADO_HASTA):
+        if not settings.ASISTENTE_ACTIVO or self.apagado():
             return EstadoDelAsistente(False, APAGADO)
         modelos = [settings.ASISTENTE_MODELO, *settings.ASISTENTE_MODELOS_RESERVA]
         # Y los que no contestan pero se usan en cada pregunta: el auxiliar (títulos, resúmenes) y el clasificador. Con

@@ -69,8 +69,10 @@ class ServidorMCP:
         hogares de la persona. Del container: aquí no se elige ningún adapter.
 
         Ejercicio 1: `limite(cliente, usuario)` → segundos que esperar (0: puede). Ejercicio 3: `al_llamar(cliente, tool,
-        error)`, para la métrica. `vigilante`: el clasificador de inyecciones del módulo 102, para las tools que leen
-        texto de terceros (un concepto de extracto, un ticket): lo que reciben otros agentes, revisado como lo nuestro."""
+        error)`, para la métrica. `vigilante()` → el clasificador de inyecciones del módulo 102 (o None), para las tools que
+        leen texto de terceros (un concepto de extracto, un ticket): lo que reciben otros agentes, revisado como lo
+        nuestro. Una función y no el objeto: se crea al usarlo, como en el agente (sin su clave, el estado del 107 ya
+        habría contestado 503), y no al montar la aplicación ASGI, que arranca con todo lo demás."""
         self.tools = {t.nombre: t for t in tools}
         self.vigilante = vigilante
         self.contexto, self.hogares = contexto, hogares
@@ -144,10 +146,11 @@ class ServidorMCP:
 
     def _vigilado(self, tool: Tool, resultado: types.CallToolResult) -> types.CallToolResult:
         """Como Agente._vigilado (módulo 102): el texto exacto que leería el otro modelo, al clasificador."""
-        if not tool.lee_terceros or self.vigilante is None:
+        vigilante = self.vigilante() if tool.lee_terceros and self.vigilante is not None else None
+        if vigilante is None:
             return resultado
         texto = resultado.content[0].text
-        if self.vigilante.sospechoso(texto, f"mcp:{tool.nombre}") is None:
+        if vigilante.sospechoso(texto, f"mcp:{tool.nombre}") is None:
             return resultado
         return _error(RETIRADO_MCP)
 

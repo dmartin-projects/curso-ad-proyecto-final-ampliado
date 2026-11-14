@@ -183,6 +183,7 @@ from asistente.domain.services.tokens import estimar_tokens_de_tool
 from asistente.domain.vo.precio import Precio
 from asistente.infrastructure.ayuda.fuente_de_ayuda_en_disco import FuenteDeAyudaEnDisco
 from asistente.infrastructure.cache.control_de_analisis_en_cache import ControlDeAnalisisEnCache
+from asistente.infrastructure.database.apagado import apagado_en_vigor
 from asistente.infrastructure.database.repositories.archivos_en_uso_orm import ArchivosEnUsoORM
 from asistente.infrastructure.database.repositories.carpeta_command_repository_orm import CarpetaCommandRepositoryORM
 from asistente.infrastructure.database.repositories.consumo_query_service_orm import ConsumoQueryServiceORM
@@ -829,12 +830,13 @@ def analizar_mes() -> IAnalizarMesUseCase:
         uow=UnidadDeTrabajoDjango(),
         control=ControlDeAnalisisEnCache(),  # ejercicios 1 y 3
         max_tokens=settings.ASISTENTE_ANALISIS_MAX_TOKENS,  # ejercicio 2
+        estado=estado_del_asistente(),  # 107, ejercicio 1: lo encolado antes de apagarlo tampoco se ejecuta
     )
 
 
 # ── Módulo 107: producción ──
 def estado_del_asistente() -> IEstadoDelAsistente:
-    return EstadoDesdeAjustesYCircuitos(circuito=_circuito, falta=_falta)
+    return EstadoDesdeAjustesYCircuitos(circuito=_circuito, falta=_falta, apagado=apagado_en_vigor)
 
 
 def obtener_estado() -> IObtenerEstadoUseCase:

@@ -175,7 +175,7 @@ def test_tras_caerse_la_conexion_a_postgresql_el_servidor_se_recupera(casa):
 # ── Revisión del 104: lo que reciben otros agentes, revisado como lo nuestro (módulo 102) ──
 def _servidor_con(tool, detector):
     return ServidorMCP(
-        tools=[tool], contexto=lambda u, h: mundo.contexto(), hogares=None, vigilante=Vigilante(detector)
+        tools=[tool], contexto=lambda u, h: mundo.contexto(), hogares=None, vigilante=lambda: Vigilante(detector)
     )
 
 

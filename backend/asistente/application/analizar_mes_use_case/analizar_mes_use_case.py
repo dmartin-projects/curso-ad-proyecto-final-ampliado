@@ -21,6 +21,7 @@ from asistente.application.analizar_mes_use_case.observador_del_analisis import 
 from asistente.application.chat.contador_de_uso import ContadorDeUso
 from asistente.application.ports.i_avisos_de_progreso import IAvisosDeProgreso
 from asistente.application.ports.i_control_de_analisis import IControlDeAnalisis
+from asistente.application.ports.i_estado_del_asistente import IEstadoDelAsistente
 from asistente.application.ports.i_membresias import IMembresias
 from asistente.application.ports.i_observador_agente import IObservadorAgente
 from asistente.application.ports.i_tarifas import ITarifas
@@ -59,10 +60,11 @@ class AnalizarMesUseCase(IAnalizarMesUseCase):
         uow: IUnidadDeTrabajo,
         control: IControlDeAnalisis | None = None,  # ejercicios 1 y 3: cancelar, y el cerrojo de PedirAnalisis
         max_tokens: int | None = None,  # ejercicio 2: el tope de todo el análisis (orquestador y especialistas)
+        estado: IEstadoDelAsistente | None = None,  # 107: apagado mientras esperaba en la cola, no se ejecuta
     ):
         self.crear_orquestador, self.conversaciones, self.membresias = crear_orquestador, conversaciones, membresias
         self.avisos, self.consumos, self.tarifas, self.reloj, self.uow = avisos, consumos, tarifas, reloj, uow
-        self.control, self.max_tokens = control, max_tokens
+        self.control, self.max_tokens, self.estado = control, max_tokens, estado
 
     def ejecutar(self, entrada: AnalizarMesInputDTO) -> int | None:
         if self.control is not None:  # ejercicio 3: el cerrojo cuenta desde que empieza, no desde la petición
@@ -76,6 +78,11 @@ class AnalizarMesUseCase(IAnalizarMesUseCase):
     def _analizar(self, entrada: AnalizarMesInputDTO) -> int | None:
         def avisar(datos: dict) -> None:
             self.avisos.avisar(entrada.usuario_id, entrada.hogar_id, entrada.tarea, datos)
+
+        # Se pidió con el asistente encendido, pero pudo esperar en la cola: si lo han apagado (un incidente), ni empieza
+        if self.estado is not None and not (estado := self.estado.estado()).activo:
+            avisar({"estado": "fallido", "paso": f"El asistente no está disponible ({estado.motivo})."})
+            return None
 
         def parar() -> str | None:
             if self.control is not None and self.control.cancelado(entrada.usuario_id, entrada.tarea):

@@ -69,9 +69,6 @@ class AplicacionMCP:
         return ruta in (RUTA, f"{RUTA}/", METADATA)
 
     async def __call__(self, scope, receive, send):
-        # Módulo 107: el interruptor apaga también lo que el asistente ofrece a otros clientes (las mismas tools)
-        if scope["path"] != METADATA and (mensaje := await sync_to_async(self.apagado)()):
-            return await _no_disponible(send, mensaje)
         app = self.servidor.servidor.streamable_http_app(
             streamable_http_path=RUTA,
             stateless_http=True,
@@ -83,6 +80,10 @@ class AplicacionMCP:
         async with ThreadSensitiveContext():
             await sync_to_async(close_old_connections)()
             try:
+                # Módulo 107: el interruptor apaga también lo que el asistente ofrece a otros clientes (las mismas
+                # tools). Aquí dentro: mira la base de datos (el apagado), con la conexión ya revisada
+                if scope["path"] != METADATA and (mensaje := await sync_to_async(self.apagado)()):
+                    return await _no_disponible(send, mensaje)
                 async with app.router.lifespan_context(app):
                     await app(scope, receive, _con_desafio(scope, send))
             finally:
@@ -139,7 +140,7 @@ def crear_aplicacion_mcp() -> AplicacionMCP:
         hogares=container.hogares_de,
         limite=LimiteDeLlamadas(settings.ASISTENTE_MCP_LLAMADAS_POR_MINUTO).espera,  # ejercicio 1
         al_llamar=container.contar_llamada_mcp,  # ejercicio 3
-        vigilante=container.vigilante(),  # lo que leen otros agentes, revisado como lo nuestro (módulo 102)
+        vigilante=container.vigilante,  # lo que leen otros agentes, revisado como lo nuestro (módulo 102)
     )
     hosts = [*settings.ALLOWED_HOSTS, *(f"{h}:*" for h in settings.ALLOWED_HOSTS)]
     return AplicacionMCP(

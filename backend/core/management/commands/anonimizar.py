@@ -104,6 +104,7 @@ SIN_DATOS_PERSONALES = {
     "asistente.Consumo": "tokens y coste por modelo",
     "asistente.PlanDelHogar": "el plan contratado",
     "asistente.TrozoDeAyuda": "la ayuda de la app, igual para todos",
+    "asistente.Apagado": "el apagado de emergencia: cuándo y por qué (lo escribe quien opera la app)",
     "oauth.ClienteOAuth": "aplicaciones cliente, sin datos de usuarios",
     "oauth2_provider.Application": "aplicaciones cliente (módulo 90), sin datos de usuarios",
     "django_celery_beat.CrontabSchedule": "horarios de las tareas periódicas",

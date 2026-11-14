@@ -97,6 +97,21 @@ def test_sin_contexto_no_ve_nada(dos_hogares):
         assert conexion.execute("select count(*) from movimientos").fetchone() == (0,)
 
 
+def test_el_hogar_se_calcula_una_vez_por_consulta_y_no_una_por_fila():
+    """La política con un sub-SELECT (migración 0010): un InitPlan. Con la función a secas, en un Seq Scan, PostgreSQL
+    la llamaría una vez por fila (es SECURITY DEFINER: no la inlinea)."""
+    import psycopg
+
+    from asistente.infrastructure.sql.consultas_sql_postgres import _datos_de_conexion
+
+    with psycopg.connect(**_datos_de_conexion()) as conexion:
+        conexion.execute("set enable_indexscan = off; set enable_bitmapscan = off")  # el caso malo: un Seq Scan
+        plan = "\n".join(
+            f[0] for f in conexion.execute("explain (costs off) select importe from public.finanzas_movimiento")
+        )
+    assert "Seq Scan" in plan and "InitPlan" in plan, plan
+
+
 def test_una_sola_sentencia_aunque_el_validador_fallara(dos_hogares):
     """Sin el validador (arbol=False), un ";" con un COMMIT en medio quitaría el solo lectura y el timeout si se
     enviara por el protocolo simple. Con un parámetro (el LIMIT), psycopg usa el extendido: PostgreSQL no acepta

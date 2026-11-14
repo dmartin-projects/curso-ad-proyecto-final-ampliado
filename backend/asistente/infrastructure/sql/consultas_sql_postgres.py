@@ -134,11 +134,20 @@ def _datos_de_conexion() -> dict:
 
 def _contexto(pid: int, hogar_id: int | None) -> None:
     """Con la conexión de la APLICACIÓN, en su propia transacción: tiene que estar confirmado para que la otra conexión
-    lo vea (y la consulta del modelo suele correr fuera de cualquier transacción de la app)."""
-    with connections["default"].cursor() as c:
+    lo vea. Dentro de un transaction.atomic() no lo estaría, y la consulta del modelo vería cero filas SIN ERROR (el
+    modelo contestaría "no hay movimientos"): mejor un error nuestro, que se ve en el log.
+
+    `desde`, para limpiar: si un proceso muere entre el INSERT y el finally (un SIGKILL, el time limit de Celery), su
+    fila se queda. No expone nada (cada consulta hace su upsert antes de leer), pero la tabla crecería: cada INSERT se
+    lleva de paso las de hace más de un minuto (el statement_timeout del rol es de 10 s)."""
+    conexion = connections["default"]
+    if conexion.in_atomic_block:
+        raise RuntimeError("consultar_sql dentro de una transacción: el rol no vería el contexto (y daría cero filas)")
+    with conexion.cursor() as c:
         if hogar_id is None:
             c.execute("DELETE FROM asistente_sql.contexto WHERE pid = %s", [pid])
         else:
+            c.execute("DELETE FROM asistente_sql.contexto WHERE desde < now() - interval '1 minute'")
             c.execute(
                 "INSERT INTO asistente_sql.contexto (pid, hogar_id) VALUES (%s, %s) "
                 "ON CONFLICT (pid) DO UPDATE SET hogar_id = EXCLUDED.hogar_id, desde = now()",

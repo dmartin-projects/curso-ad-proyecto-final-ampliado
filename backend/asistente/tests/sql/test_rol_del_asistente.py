@@ -143,3 +143,26 @@ def test_los_porcentajes_del_sql_no_son_marcadores(dos_hogares):
     nuestro, _ = dos_hogares
     r = consultar(nuestro, "select count(*) from movimientos where concepto like '%'")
     assert r.filas == ((2,),)
+
+
+def test_dentro_de_una_transaccion_es_un_error_y_no_cero_filas(dos_hogares):
+    """El contexto, sin confirmar, no lo vería la conexión del rol: la consulta daría cero filas sin error."""
+    from django.db import transaction
+
+    nuestro, _ = dos_hogares
+    with pytest.raises(RuntimeError, match="dentro de una transacción"), transaction.atomic():
+        consultar(nuestro, "select count(*) from movimientos")
+
+
+def test_las_filas_de_un_proceso_que_murio_se_limpian_solas(dos_hogares):
+    from django.db import connection
+
+    nuestro, _ = dos_hogares
+    with connection.cursor() as c:  # lo que deja un SIGKILL entre el INSERT y el finally
+        c.execute(
+            "insert into asistente_sql.contexto (pid, hogar_id, desde) values (999999, 1, now() - interval '1 hour')"
+        )
+    consultar(nuestro, "select count(*) from movimientos")
+    with connection.cursor() as c:
+        c.execute("select count(*) from asistente_sql.contexto")
+        assert c.fetchone() == (0,)

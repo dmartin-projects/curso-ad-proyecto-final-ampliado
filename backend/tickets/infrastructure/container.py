@@ -23,6 +23,12 @@ from tickets.application.procesar_ticket_use_case.i_procesar_ticket_use_case imp
 from tickets.application.procesar_ticket_use_case.procesar_ticket_use_case import ProcesarTicketUseCase
 from tickets.application.reprocesar_ticket_use_case.i_reprocesar_ticket_use_case import IReprocesarTicketUseCase
 from tickets.application.reprocesar_ticket_use_case.reprocesar_ticket_use_case import ReprocesarTicketUseCase
+from tickets.application.rescatar_tickets_atascados_use_case.i_rescatar_tickets_atascados_use_case import (
+    IRescatarTicketsAtascadosUseCase,
+)
+from tickets.application.rescatar_tickets_atascados_use_case.rescatar_tickets_atascados_use_case import (
+    RescatarTicketsAtascadosUseCase,
+)
 from tickets.application.subir_ticket_use_case.i_subir_ticket_use_case import ISubirTicketUseCase
 from tickets.application.subir_ticket_use_case.subir_ticket_use_case import SubirTicketUseCase
 from tickets.application.terminar_sin_gasto_use_case.i_terminar_sin_gasto_use_case import ITerminarSinGastoUseCase
@@ -89,6 +95,12 @@ def listar_tickets() -> IListarTicketsUseCase:
 
 def obtener_ticket() -> IObtenerTicketUseCase:
     return ObtenerTicketUseCase(tickets=TicketQueryServiceORM())
+
+
+def rescatar_tickets_atascados() -> IRescatarTicketsAtascadosUseCase:
+    return RescatarTicketsAtascadosUseCase(
+        tickets=TicketCommandRepositoryORM(), reloj=RelojDjango(), **_transaccion_y_eventos()
+    )
 
 
 def contar_tickets_atascados() -> IContarTicketsAtascadosUseCase:

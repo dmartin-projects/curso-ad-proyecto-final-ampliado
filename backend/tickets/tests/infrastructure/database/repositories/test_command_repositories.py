@@ -98,3 +98,33 @@ def test_guardar_el_resultado_con_sus_lineas(entorno):
     entorno.tickets.eliminar(leido)
     with pytest.raises(TicketNoEncontradoException):
         entorno.tickets.obtener(entorno.hogar, t.id)
+
+
+def test_atascados_y_tocar(entorno):
+    """Módulo 74: lo pendiente o procesando que nadie toca desde hace una hora, para volver a encolarlo."""
+    from datetime import timedelta
+
+    quieto, terminado = nuevo(entorno, huella="a"), nuevo(entorno, huella="b")
+    entorno.tickets.terminar_sin_gasto(terminado.id, E.ERROR, "boom", AHORA)
+    for t in (quieto, terminado):
+        entorno.tickets.tocar(t.id, AHORA - timedelta(hours=2))
+    assert entorno.tickets.atascados(AHORA - timedelta(hours=1)) == [(quieto.id, 0)]  # el terminado, no
+    entorno.tickets.tocar(quieto.id, AHORA)
+    assert entorno.tickets.atascados(AHORA - timedelta(hours=1)) == []
+
+
+@pytest.mark.django_db
+def test_reclamar_cuenta_como_tocarlo():
+    """update() no toca auto_now: sin poner `actualizado` a mano, un ticket que se reintenta parecería atascado."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    cuenta = CuentaFactory()
+    repo = TicketCommandRepositoryORM()
+    t = Ticket(hogar_id=cuenta.hogar_id, cuenta_id=cuenta.pk, nombre_original="t.jpg", tipo_archivo="image/jpeg",
+               huella_archivo="h")  # fmt: skip
+    repo.crear(t, SimpleUploadedFile("t.jpg", b"jpeg", content_type="image/jpeg"))
+    repo.tocar(t.id, timezone.now() - timedelta(hours=2))
+    repo.reclamar(t.id)
+    assert repo.atascados(timezone.now() - timedelta(hours=1)) == []

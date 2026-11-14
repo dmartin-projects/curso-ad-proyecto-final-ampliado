@@ -19,6 +19,7 @@ CELERY = {
     "asistente.tasks.compactar_conversacion",  # módulo 99
     "asistente.tasks.purgar_conversaciones",  # módulo 107
     "asistente.tasks.barrer_archivos",  # módulo 107
+    "tickets.tasks.rescatar_tickets_atascados",  # módulo 74
     "asistente.tasks.indexar_documento",  # módulo 100b
     "core.tasks.limpiar_resultados_de_tareas",
     "core.tasks.purgar_claves_idempotencia",  # módulo 39

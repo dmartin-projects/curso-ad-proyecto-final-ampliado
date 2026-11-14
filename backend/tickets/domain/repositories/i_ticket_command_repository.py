@@ -39,6 +39,14 @@ class ITicketCommandRepository(ABC):
         """Error o revisión a mano, SOLO si aún estaba sin terminar (UPDATE condicional). True si lo ha cambiado."""
 
     @abstractmethod
+    def atascados(self, antes_de: datetime) -> list[tuple[int, int]]:
+        """(id, intentos) de los pendientes o procesando que nadie toca desde `antes_de` (módulo 74)."""
+
+    @abstractmethod
+    def tocar(self, ticket_id: int, ahora: datetime) -> None:
+        """Lo marca como visto: el siguiente barrido no lo vuelve a encolar mientras esta entrega no llegue."""
+
+    @abstractmethod
     def leer_archivo(self, ticket: Ticket) -> bytes: ...
 
     @abstractmethod

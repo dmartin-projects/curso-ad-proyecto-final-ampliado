@@ -10,6 +10,7 @@ class TicketCommandRepositoryFake(AlmacenEnMemoria, ITicketCommandRepository):
     def __init__(self):
         super().__init__()
         self.archivos: dict[str, bytes] = {}
+        self.actualizado: dict[int, object] = {}  # módulo 74: cuándo se tocó por última vez (los tests lo fijan)
 
     def crear(self, ticket, contenido):
         if any(
@@ -51,6 +52,16 @@ class TicketCommandRepositoryFake(AlmacenEnMemoria, ITicketCommandRepository):
             return False
         t.estado, t.error, t.procesado_en = estado, mensaje, ahora
         return True
+
+    def atascados(self, antes_de):
+        return [
+            (t.id, t.intentos)
+            for t in self._datos.values()
+            if t.estado in SIN_TERMINAR and t.id in self.actualizado and self.actualizado[t.id] < antes_de
+        ]
+
+    def tocar(self, ticket_id, ahora):
+        self.actualizado[ticket_id] = ahora
 
     def leer_archivo(self, ticket):
         return self.archivos[ticket.archivo]

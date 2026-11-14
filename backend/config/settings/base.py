@@ -202,6 +202,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "eventos.tasks.limpiar_eventos_publicados",
         "schedule": crontab(minute=45, hour=3),
     },
+    "rescatar-tickets-atascados": {  # módulo 74: lo que se quedó en pendiente o procesando sin nadie
+        "task": "tickets.tasks.rescatar_tickets_atascados",
+        "schedule": crontab(minute="*/15"),
+    },
     "purgar-conversaciones": {  # módulo 107: la retención del asistente
         "task": "asistente.tasks.purgar_conversaciones",
         "schedule": crontab(minute=15, hour=4),

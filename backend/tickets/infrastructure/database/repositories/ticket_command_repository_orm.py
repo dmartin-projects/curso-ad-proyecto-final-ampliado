@@ -1,6 +1,7 @@
 # tickets/infrastructure/database/repositories/ticket_command_repository_orm.py — ITicketCommandRepository con el ORM (módulo 88)
 from django.db import IntegrityError, transaction
 from django.db.models import F
+from django.utils import timezone
 
 from core.infrastructure.database.guardado import nombre_constraint
 from tickets.domain.bo.ticket import Ticket
@@ -54,8 +55,8 @@ class TicketCommandRepositoryORM(ITicketCommandRepository):
     def reclamar(self, ticket_id: int) -> Ticket | None:
         # Se admite `procesando` para que los reintentos de la tarea puedan continuar (módulo 74)
         reclamado = TicketModel.objects.filter(pk=ticket_id, estado__in=SIN_TERMINAR).update(
-            estado=EstadoTicket.PROCESANDO, intentos=F("intentos") + 1, error=""
-        )
+            estado=EstadoTicket.PROCESANDO, intentos=F("intentos") + 1, error="", actualizado=timezone.now()
+        )  # update() no toca auto_now: sin esto, un ticket que se reintenta parecería atascado
         return ticket_a_bo(TicketModel.objects.get(pk=ticket_id)) if reclamado else None
 
     def guardar(self, ticket: Ticket) -> None:
@@ -87,6 +88,13 @@ class TicketCommandRepositoryORM(ITicketCommandRepository):
                 estado=estado, error=mensaje, procesado_en=ahora
             )
         )
+
+    def atascados(self, antes_de):
+        filas = TicketModel.objects.filter(estado__in=SIN_TERMINAR, actualizado__lt=antes_de)
+        return list(filas.values_list("pk", "intentos"))
+
+    def tocar(self, ticket_id, ahora):
+        TicketModel.objects.filter(pk=ticket_id).update(actualizado=ahora)
 
     def leer_archivo(self, ticket: Ticket) -> bytes:
         with TicketModel.objects.get(pk=ticket.id).archivo.open("rb") as f:

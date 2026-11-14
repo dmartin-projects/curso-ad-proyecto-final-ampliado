@@ -93,6 +93,9 @@ class ProveedorOIDC(ClienteOAuth):
         # RFC 9207: si el proveedor dice quién responde, tiene que ser él (mix-up). Además, cada proveedor tiene su
         # propia redirect URI y la transacción recuerda a cuál se fue: la respuesta de uno no se canjea en otro
         iss = parametros.get("iss")
+        if iss is None and self._metadatos().get("authorization_response_iss_parameter_supported"):
+            # Si anuncia que lo manda y no viene, alguien lo ha quitado (RFC 9207 §2.4): no basta con mirar si llega
+            raise LoginSocialNoValidoException()
         if iss is not None and not self.iss_de_respuesta_valido(iss):
             raise LoginSocialNoValidoException()
         verifier = transaccion.code_verifier if self._pkce() else None

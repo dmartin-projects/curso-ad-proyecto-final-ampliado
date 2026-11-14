@@ -193,6 +193,20 @@ def test_iss_en_la_vuelta_tiene_que_ser_el_suyo(proveedores):
     assert proveedores.google.canjes == []  # y no se llega a canjear
 
 
+def test_si_anuncia_el_iss_en_la_vuelta_tiene_que_venir(proveedores):
+    # RFC 9207 §2.4: con authorization_response_iss_parameter_supported, una vuelta sin iss se rechaza (si no,
+    # quitar el parámetro bastaría para saltarse la comprobación)
+    proveedores.google.metadatos = proveedores.google.metadatos | {
+        "authorization_response_iss_parameter_supported": True
+    }
+    adapter = ProveedoresConfigurados().de(Proveedor.GOOGLE)
+    vuelta = proveedores.google.autorizar(adapter.url_de_autorizacion(transaccion()))
+    with pytest.raises(LoginSocialNoValidoException):
+        adapter.completar(transaccion(), {k: v for k, v in vuelta.items() if k != "iss"})
+    assert proveedores.google.canjes == []
+    assert adapter.completar(transaccion(), vuelta | {"iss": proveedores.google.emisor}).sub  # con él, entra
+
+
 def test_si_el_proveedor_no_responde(proveedores):
     proveedores.http.get("https://accounts.google.example/.well-known/openid-configuration").mock(
         side_effect=httpx.ConnectTimeout("sin respuesta")

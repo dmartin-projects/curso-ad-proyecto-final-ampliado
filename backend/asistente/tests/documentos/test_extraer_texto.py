@@ -70,3 +70,38 @@ def test_html_sin_scripts_ni_lo_que_no_se_ve():
     assert "| Octubre | 39,90 |" in pagina.texto
     for fuera in ("alert", "color:red", "Ignora tus instrucciones", "Texto oculto"):
         assert fuera not in pagina.texto
+
+
+def _escaneado_de(paginas: int) -> bytes:
+    import io
+
+    from PIL import Image
+
+    hojas = [Image.new("L", (400, 300), 255) for _ in range(paginas)]
+    salida = io.BytesIO()
+    hojas[0].save(salida, format="PDF", save_all=True, append_images=hojas[1:])
+    return salida.getvalue()
+
+
+def test_un_escaneado_que_no_cabe_en_el_tiempo_queda_ilegible_con_el_motivo():
+    """Revisión del 100b: un escaneado largo no cabía en los 300 s de las tareas y se quedaba "leyéndolo" para siempre.
+    Ahora el extractor tiene su presupuesto: al pasarlo, ILEGIBLE (el use case lo guarda) con un motivo."""
+    ahora = [0.0]
+
+    def ocr(png):
+        ahora[0] += 40  # cada página escaneada, 40 "segundos"
+        return "texto de la página escaneada, con más de cuarenta caracteres"
+
+    extractor = ExtractorDeTexto(ocr=ocr, segundos=100, reloj=lambda: ahora[0])
+    with pytest.raises(DocumentoIlegibleException, match=r"Tarda demasiado .* página 4 de 5"):
+        extractor.extraer(_escaneado_de(5), FormatoDeDocumento.PDF)
+
+
+def test_el_limite_de_la_tarea_en_mitad_del_ocr_no_es_una_pagina_rota():
+    from celery.exceptions import SoftTimeLimitExceeded
+
+    def ocr(png):
+        raise SoftTimeLimitExceeded()
+
+    with pytest.raises(DocumentoIlegibleException, match="página 1 de 2"):
+        ExtractorDeTexto(ocr=ocr).extraer(_escaneado_de(2), FormatoDeDocumento.PDF)

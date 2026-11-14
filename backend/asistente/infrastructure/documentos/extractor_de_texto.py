@@ -12,12 +12,14 @@ Corre en el worker (cola "ocr"), nunca en la petición: un contrato escaneado de
 import io
 import logging
 import re
+import time
 import zipfile
 from collections.abc import Callable
 
 import pdfplumber
 import pypdfium2 as pdfium
 from bs4 import BeautifulSoup
+from celery.exceptions import SoftTimeLimitExceeded
 from docx import Document
 from docx.table import Table
 from docx.text.paragraph import Paragraph
@@ -30,6 +32,7 @@ from asistente.domain.vo.pagina_de_texto import PaginaDeTexto
 logger = logging.getLogger(__name__)
 MIN_CARACTERES = 40  # menos en una página: escaneada (o en blanco), se pasa por OCR
 MAX_PAGINAS = 200
+SEGUNDOS = 600  # lo que puede tardar en leerse un documento (el OCR, unos segundos por página escaneada)
 
 
 def _fila(celdas) -> str:
@@ -48,8 +51,17 @@ def _ocr_con_tickets(png: bytes) -> str:
 
 
 class ExtractorDeTexto(IExtractorDeTexto):
-    def __init__(self, ocr: Callable[[bytes], str] = _ocr_con_tickets):
-        self.ocr = ocr
+    """`segundos`: el presupuesto para leer UN documento. Pasado, es ILEGIBLE ("tarda demasiado") y no un documento
+    que se queda "leyéndolo" para siempre: la tarea tiene su time limit un poco por encima (indexar_documento_task)."""
+
+    def __init__(
+        self,
+        ocr: Callable[[bytes], str] = _ocr_con_tickets,
+        *,
+        segundos: float = SEGUNDOS,
+        reloj: Callable[[], float] = time.monotonic,
+    ):
+        self.ocr, self.segundos, self.reloj = ocr, segundos, reloj
 
     def extraer(self, contenido, formato):
         if formato == FormatoDeDocumento.PDF:
@@ -70,17 +82,34 @@ class ExtractorDeTexto(IExtractorDeTexto):
         with pdf:
             if len(pdf.pages) > MAX_PAGINAS:
                 raise DocumentoIlegibleException(f"Tiene más de {MAX_PAGINAS} páginas.")
+            hasta = self.reloj() + self.segundos
             for numero, pagina in enumerate(pdf.pages, start=1):
+                if self.reloj() > hasta:
+                    raise _demasiado(self.segundos, numero, len(pdf.pages))
                 try:
                     texto = _pagina_pdf(pagina)
+                except SoftTimeLimitExceeded:  # el límite de la tarea, en mitad de una página: no es "una página rota"
+                    raise _demasiado(self.segundos, numero, len(pdf.pages)) from None
                 except Exception:  # una página rota no tira el resto
                     logger.info("Página %s del PDF ilegible", numero, exc_info=True)
                     texto = ""
                 if len(texto.strip()) >= MIN_CARACTERES:
                     paginas.append(PaginaDeTexto(numero, texto))
                 else:
-                    paginas.append(PaginaDeTexto(numero, self.ocr(_png_de_pagina(contenido, numero - 1)), con_ocr=True))
+                    try:
+                        texto = self.ocr(_png_de_pagina(contenido, numero - 1))
+                    except SoftTimeLimitExceeded:
+                        raise _demasiado(self.segundos, numero, len(pdf.pages)) from None
+                    paginas.append(PaginaDeTexto(numero, texto, con_ocr=True))
         return paginas
+
+
+def _demasiado(segundos: float, numero: int, total: int) -> DocumentoIlegibleException:
+    logger.info("Documento demasiado lento de leer: página %s de %s", numero, total)
+    return DocumentoIlegibleException(
+        f"Tarda demasiado en leerse (más de {round(segundos / 60)} minutos; iba por la página {numero} de {total}). "
+        "Sube solo las páginas que importan, o un PDF con texto en vez de escaneado."
+    )
 
 
 def _pagina_pdf(pagina) -> str:

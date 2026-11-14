@@ -62,7 +62,12 @@ class PedirAnalisisUseCase(IPedirAnalisisUseCase):
             entrada.actor.usuario_id, entrada.hogar_id, entrada.tarea
         ):
             raise AnalisisEnCursoException()
-        self.programador.programar(entrada.actor.usuario_id, entrada.hogar_id, str(mes), entrada.tarea)
+        try:
+            self.programador.programar(entrada.actor.usuario_id, entrada.hogar_id, str(mes), entrada.tarea)
+        except Exception:
+            if self.control is not None:  # sin encolar no hay análisis: que no espere cinco minutos con un 409
+                self.control.terminar(entrada.actor.usuario_id, entrada.hogar_id, entrada.tarea)
+            raise
         return str(mes)
 
 

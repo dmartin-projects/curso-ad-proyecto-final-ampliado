@@ -24,17 +24,21 @@ from core.tests.fakes.unidad_de_trabajo_fake import UnidadDeTrabajoFake
 
 class ControlFake(IControlDeAnalisis):
     def __init__(self, cancelar_tras: int | None = None):
-        self.en_curso: set = set()
+        self.en_curso: dict = {}
         self.consultas, self.cancelar_tras = 0, cancelar_tras
 
     def empezar(self, usuario_id, hogar_id, tarea):
         if (usuario_id, hogar_id) in self.en_curso:
-            return False
-        self.en_curso.add((usuario_id, hogar_id))
+            return self.en_curso[(usuario_id, hogar_id)] == tarea
+        self.en_curso[(usuario_id, hogar_id)] = tarea
         return True
 
-    def terminar(self, usuario_id, hogar_id):
-        self.en_curso.discard((usuario_id, hogar_id))
+    def renovar(self, usuario_id, hogar_id, tarea):
+        self.en_curso[(usuario_id, hogar_id)] = tarea
+
+    def terminar(self, usuario_id, hogar_id, tarea):
+        if self.en_curso.get((usuario_id, hogar_id)) == tarea:
+            del self.en_curso[(usuario_id, hogar_id)]
 
     def cancelar(self, usuario_id, tarea):
         self.cancelar_tras = 0
@@ -71,7 +75,7 @@ def test_cancelado_para_antes_del_siguiente_especialista_y_lo_gastado_se_anota(m
     assert avisos.pasos == ["Repartiendo el trabajo", "Analizando el gasto", "Listo: el gasto", "Análisis cancelado."]
     assert avisos.avisos[-1][3]["estado"] == "cancelado"
     assert consumos.consumos  # el orquestador y el primer especialista ya se habían pagado
-    assert control.en_curso == set()  # y se puede pedir otro
+    assert control.en_curso == {}  # y se puede pedir otro
 
 
 def test_el_tope_de_tokens_cuenta_al_orquestador_y_a_los_especialistas(mundo):
@@ -92,9 +96,10 @@ def test_sin_tope_ni_cancelacion_termina(mundo):
 def test_dos_a_la_vez_no_y_al_terminar_si():
     control = ControlFake()
     mes, _ = pedir(control=control)
+    pedir(control=control)  # el mismo POST otra vez (un reintento de red, la misma tarea): no es otro análisis
     with pytest.raises(AnalisisEnCursoException):
         pedir(control=control, tarea=str(uuid.uuid4()))
-    control.terminar(ANA, HOGAR)
+    control.terminar(ANA, HOGAR, TAREA)
     pedir(control=control, tarea=str(uuid.uuid4()))
 
 
@@ -104,7 +109,32 @@ def test_el_control_en_la_cache_de_cada_persona():
     assert control.empezar(7, 3, "a") is True
     assert control.empezar(7, 3, "b") is False  # la misma persona, el mismo hogar
     assert control.empezar(8, 3, "c") is True  # otra persona
-    control.terminar(7, 3)
+    assert control.empezar(7, 3, "a") is True  # la misma tarea: idempotente
+    control.terminar(7, 3, "b")  # una tarea que no tiene el cerrojo no lo suelta
+    assert control.empezar(7, 3, "d") is False
+    control.terminar(7, 3, "a")
     assert control.empezar(7, 3, "d") is True
     control.cancelar(8, "a")  # alguien que sabe el id de la tarea de otro: no le afecta
     assert (control.cancelado(7, "a"), control.cancelado(8, "a")) == (False, True)
+
+
+def test_si_no_se_puede_encolar_el_cerrojo_se_suelta(monkeypatch):
+    from asistente.tests.subagentes import test_subagentes
+
+    class Caido(test_subagentes.ProgramadorFake):
+        def programar(self, *args):
+            raise ConnectionError("RabbitMQ no responde")
+
+    monkeypatch.setattr(test_subagentes, "ProgramadorFake", Caido)
+    control = ControlFake()
+    with pytest.raises(ConnectionError):
+        pedir(control=control)
+    assert control.en_curso == {}  # se puede volver a pedir ya, no dentro de cinco minutos
+
+
+def test_el_cerrojo_se_renueva_al_empezar_la_tarea():
+    """La tarea pudo esperar en la cola: el cerrojo cuenta desde que empieza (aunque ya hubiera caducado)."""
+    cache.clear()
+    control = ControlDeAnalisisEnCache()
+    control.renovar(9, 3, "e")  # en la petición caducó; al empezar, vuelve a ser suyo
+    assert control.empezar(9, 3, "f") is False

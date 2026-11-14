@@ -7,11 +7,17 @@ class IControlDeAnalisis(ABC):
 
     @abstractmethod
     def empezar(self, usuario_id: int, hogar_id: int, tarea: str) -> bool:
-        """False si esa persona ya tiene uno en marcha en ese hogar (ejercicio 3). Caduca solo: un worker que muere no
-        deja el análisis bloqueado para siempre."""
+        """False si esa persona ya tiene OTRO en marcha en ese hogar (ejercicio 3); True si es esa misma tarea (un
+        reintento del mismo POST: el id lo pone el navegador, es la clave de idempotencia). Caduca solo: un worker que
+        muere no deja el análisis bloqueado para siempre."""
 
     @abstractmethod
-    def terminar(self, usuario_id: int, hogar_id: int) -> None: ...
+    def renovar(self, usuario_id: int, hogar_id: int, tarea: str) -> None:
+        """Al empezar la tarea: el cerrojo cuenta desde aquí, no desde la petición (la tarea pudo esperar en la cola)."""
+
+    @abstractmethod
+    def terminar(self, usuario_id: int, hogar_id: int, tarea: str) -> None:
+        """Lo suelta solo si es de esa tarea: si caducó y otro análisis lo cogió, ese sigue con el suyo."""
 
     @abstractmethod
     def cancelar(self, usuario_id: int, tarea: str) -> None:

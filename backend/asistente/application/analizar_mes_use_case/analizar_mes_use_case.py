@@ -65,11 +65,13 @@ class AnalizarMesUseCase(IAnalizarMesUseCase):
         self.control, self.max_tokens = control, max_tokens
 
     def ejecutar(self, entrada: AnalizarMesInputDTO) -> int | None:
+        if self.control is not None:  # ejercicio 3: el cerrojo cuenta desde que empieza, no desde la petición
+            self.control.renovar(entrada.usuario_id, entrada.hogar_id, entrada.tarea)
         try:
             return self._analizar(entrada)
         finally:
-            if self.control is not None:  # ejercicio 3: termine como termine, se puede pedir otro
-                self.control.terminar(entrada.usuario_id, entrada.hogar_id)
+            if self.control is not None:  # termine como termine, se puede pedir otro (si el cerrojo sigue siendo suyo)
+                self.control.terminar(entrada.usuario_id, entrada.hogar_id, entrada.tarea)
 
     def _analizar(self, entrada: AnalizarMesInputDTO) -> int | None:
         def avisar(datos: dict) -> None:

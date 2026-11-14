@@ -12,10 +12,12 @@
     mat-icon-button
     type="button"
     aria-label="Respuesta con fallos"
-    [attr.aria-pressed]="valor() === 'mal'"
+    [attr.aria-pressed]="valor() === 'mal' || comentando()"
     (click)="pulsar('mal')"
   >
-    <mat-icon>{{ valor() === 'mal' ? 'thumb_down' : 'thumb_down_off_alt' }}</mat-icon>
+    <mat-icon>{{
+      valor() === 'mal' || comentando() ? 'thumb_down' : 'thumb_down_off_alt'
+    }}</mat-icon>
   </button>
 </div>
 @if (comentando()) {
@@ -32,12 +34,12 @@
       ></textarea>
     </mat-form-field>
     <p class="m-0 text-sm text-texto-suave">
-      Alguien del equipo podrá leer esta pregunta y su respuesta (no el resto de la conversación)
-      para mejorar el asistente.
+      Al enviarlo, alguien del equipo podrá leer esta pregunta y su respuesta (no el resto de la
+      conversación) para mejorar el asistente.
     </p>
     <div class="flex gap-2">
       <button mat-stroked-button type="submit">Enviar</button>
-      <button mat-button type="button" (click)="comentando.set(false)">Ahora no</button>
+      <button mat-button type="button" (click)="comentando.set(false)">Cancelar</button>
     </div>
   </form>
 }

@@ -26,12 +26,13 @@ describe('ValoracionDeRespuesta (módulo 103)', () => {
     expect(cambios).toEqual([{ valor: null, comentario: '' }]);
   });
 
-  it('un 👎 se guarda al pulsarlo y el comentario, si se escribe, después', async () => {
+  it('un 👎 no se guarda al pulsarlo: primero el aviso, y se guarda al enviar (con o sin comentario)', async () => {
     const { fixture, el, boton, cambios } = montar();
     boton('Respuesta con fallos').click();
     fixture.detectChanges();
-    expect(cambios).toEqual([{ valor: 'mal', comentario: '' }]); // la señal no espera al comentario
-    expect(el.textContent).toContain('no el resto de la conversación');
+    expect(cambios).toEqual([]); // aún no está en la cola de revisión
+    expect(el.textContent).toContain('Al enviarlo, alguien del equipo podrá leer');
+    expect(boton('Respuesta con fallos').getAttribute('aria-pressed')).toBe('true');
     await fixture.whenStable(); // ngModel se engancha al campo de forma asíncrona
 
     const campo = el.querySelector('textarea') as HTMLTextAreaElement;
@@ -40,20 +41,29 @@ describe('ValoracionDeRespuesta (módulo 103)', () => {
     (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(cambios.at(-1)).toEqual({ valor: 'mal', comentario: 'Eran 776,59 €' });
+    expect(cambios).toEqual([{ valor: 'mal', comentario: 'Eran 776,59 €' }]);
     expect(el.querySelector('form')).toBeNull();
   });
 
-  it('«Ahora no» cierra el comentario sin mandar nada más', () => {
+  it('enviar sin comentario también guarda el 👎', () => {
+    const { fixture, el, boton, cambios } = montar();
+    boton('Respuesta con fallos').click();
+    fixture.detectChanges();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    expect(cambios).toEqual([{ valor: 'mal', comentario: '' }]);
+  });
+
+  it('«Cancelar» cierra el formulario sin guardar nada', () => {
     const { fixture, el, boton, cambios } = montar();
     boton('Respuesta con fallos').click();
     fixture.detectChanges();
     (
       [...el.querySelectorAll('button')].find((b) =>
-        b.textContent?.includes('Ahora no'),
+        b.textContent?.includes('Cancelar'),
       ) as HTMLButtonElement
     ).click();
     fixture.detectChanges();
-    expect([cambios.length, el.querySelector('form')]).toEqual([1, null]);
+    expect([cambios.length, el.querySelector('form')]).toEqual([0, null]);
+    expect(boton('Respuesta con fallos').getAttribute('aria-pressed')).toBe('false');
   });
 });

@@ -7,6 +7,9 @@ Un 👎 es una pista, no un caso: la pregunta es de un hogar real. El borrador l
 quien lo revisa la reescribe sobre la casa de los tests (fakes/casa.py), con sus cifras, y la añade a golden.yaml. En
 el golden set no entra NUNCA un dato de una persona: es un archivo del repositorio, y los cassettes también."""
 
+import getpass
+import logging
+import os
 import re
 import unicodedata
 
@@ -24,6 +27,7 @@ from asistente.domain.read_models.valoracion_pendiente import ValoracionPendient
 from asistente.infrastructure import container
 from core.domain.exceptions.dominio_exception import DominioException
 
+logger = logging.getLogger(__name__)
 TODA_LA_COLA = 1000  # la cola de 👎 sin revisar: decenas, no miles (si son miles, el problema es otro)
 
 
@@ -37,6 +41,16 @@ class Command(BaseCommand):
         parser.add_argument("--revisar", nargs=2, metavar=("ID", "ESTADO"), help="ESTADO: caso o descartada")
 
     def handle(self, *args, **o):
+        # Auditoría: la cola enseña preguntas y respuestas de hogares de verdad. Quién la ha mirado y qué, sin el
+        # contenido (la línea va a los logs, que se guardan más tiempo y los lee más gente)
+        logger.info(
+            "Valoraciones consultadas",
+            extra={
+                "quien": os.environ.get("SUDO_USER") or getpass.getuser(),
+                "caso": o["caso"],
+                "revisar": o["revisar"],
+            },
+        )
         if o["revisar"]:
             return self._revisar(*o["revisar"])
         if o["caso"] is not None:

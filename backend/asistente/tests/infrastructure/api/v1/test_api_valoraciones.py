@@ -117,3 +117,13 @@ def test_la_metrica_por_version_del_prompt(respondida, telemetria):
         (("gen_ai.prompt.version", VERSION), ("valor", "bien")): 0,
         (("gen_ai.prompt.version", VERSION), ("valor", "mal")): 1,
     }
+
+
+def test_mirar_la_cola_deja_rastro_de_quien_sin_el_contenido(respondida, caplog):
+    """Revisión del 103: la cola enseña preguntas de hogares de verdad; quién la mira, a los logs."""
+    c, hogar, cid, _, rid = respondida
+    c.put(url(hogar, "conversaciones", cid, "mensajes", rid, "valoracion"), {"valor": "mal"}, format="json")
+    with caplog.at_level("INFO", logger="asistente.management.commands.valoraciones"):
+        call_command("valoraciones", stdout=StringIO())
+    [linea] = [r for r in caplog.records if r.getMessage() == "Valoraciones consultadas"]
+    assert linea.quien and "septiembre" not in str(vars(linea))

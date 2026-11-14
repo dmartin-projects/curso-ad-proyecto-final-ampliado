@@ -168,3 +168,42 @@ def test_cancelar_no_es_culpa_del_modelo():
     with pytest.raises(PreguntaCanceladaException):
         llm.generar_en_streaming(PETICION, cancelar)
     assert not circuito.abierto  # con umbral 1, un "fallo" lo habría abierto
+
+
+def test_un_error_a_mitad_del_stream_no_sale_del_port():
+    """El proveedor manda {"error": …} como un evento más; el SDK lo lanza como openai.APIError a secas (ni de HTTP ni
+    de red). Antes escapaba del adapter: la pregunta acababa en "error inesperado" y la reserva no probaba otro modelo."""
+    corte = {"error": {"message": "Internal error", "type": "server_error"}}
+    servidor = Servidor(
+        sse(trozo({"content": "En septi"})).replace(b"data: [DONE]", f"data: {json.dumps(corte)}".encode())
+    )
+    emitido = []
+    with pytest.raises(LLMNoDisponibleException):
+        adapter(servidor).generar_en_streaming(PETICION, emitido.append)
+    assert emitido == ["En septi"] and len(servidor.peticiones) == 1  # ya había salido texto: no se reintenta
+
+
+def test_un_error_con_codigo_de_peticion_dentro_del_stream_es_de_la_peticion():
+    from asistente.domain.exceptions.peticion_llm_exception import PeticionLLMException
+
+    error = {"error": {"message": "Bad tool schema", "type": "invalid_request_error", "code": "invalid_schema"}}
+    servidor = Servidor(f"data: {json.dumps(error)}\n\n".encode())
+    with pytest.raises(PeticionLLMException):
+        adapter(servidor).generar_en_streaming(PETICION, lambda _: None)
+
+
+def test_una_respuesta_sin_choices_es_un_modelo_no_disponible():
+    respuesta = {"id": "c1", "object": "chat.completion", "created": 1, "model": MODELO, "choices": []}
+    servidor = Servidor((200, respuesta))
+    with pytest.raises(LLMNoDisponibleException, match="sin choices"):
+        adapter(servidor).generar(PETICION)
+
+
+def test_una_respuesta_en_streaming_tiene_tope(monkeypatch):
+    """El timeout del cliente cuenta entre trozos: sin un tope propio, un stream que no acaba no acabaría nunca."""
+    from asistente.infrastructure.llm import openai_compatible_llm
+
+    monkeypatch.setattr(openai_compatible_llm, "MAX_RESPUESTA_S", -1)  # ya pasado al primer trozo
+    servidor = Servidor(sse(trozo({"content": "Hola"}), trozo({}, fin="stop")))
+    with pytest.raises(LLMNoDisponibleException, match="pasa de"):
+        adapter(servidor).generar_en_streaming(PETICION, lambda _: None)

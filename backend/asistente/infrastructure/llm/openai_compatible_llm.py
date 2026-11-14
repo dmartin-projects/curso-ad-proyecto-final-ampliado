@@ -39,6 +39,9 @@ REINTENTABLES = {408, 409, 498, 500, 502, 503, 504}  # 498: la capa flex de Groq
 # devuelve con este código y el texto en failed_generation). El muestreo es aleatorio: repetir suele funcionar.
 CODIGOS_REINTENTABLES = {"tool_use_failed"}
 ESFUERZOS = {"bajo": "low", "medio": "medium", "alto": "high"}
+# Con streaming, el timeout del cliente cuenta entre trozos, no la respuesta entera: un modelo que no para de escribir
+# no tendría tope. Este es el de la respuesta completa (el max_tokens de cada vuelta lo acota también, módulo 94)
+MAX_RESPUESTA_S = 120
 MOTIVOS = {
     "stop": MotivoFin.FIN,
     "tool_calls": MotivoFin.TOOLS,
@@ -81,6 +84,8 @@ class OpenAICompatibleLLM(ILLM):
             raise _traducir(e, peticion, self._modelo) from e
         except openai.APIConnectionError as e:  # también APITimeoutError: sin respuesta del servidor
             raise LLMNoDisponibleException(f"{self._modelo}: {_describir(e)}") from e
+        except openai.APIError as e:  # el resto (una respuesta que el SDK no valida…): tampoco sale del port
+            raise _traducir_otro(e, self._modelo) from e
         return _respuesta(completion, self._modelo, int((time.perf_counter() - inicio) * 1000))
 
     def generar_en_streaming(self, peticion: PeticionLLM, al_texto: Callable[[str], None]) -> RespuestaLLM:
@@ -117,6 +122,8 @@ class OpenAICompatibleLLM(ILLM):
             raise _traducir(e, peticion, self._modelo) from e
         except openai.APIConnectionError as e:  # también un corte a mitad del stream
             raise LLMNoDisponibleException(f"{self._modelo}: {_describir(e)}") from e
+        except openai.APIError as e:  # un evento {"error": …} a mitad del stream: el SDK lo lanza como APIError a secas
+            raise _traducir_otro(e, self._modelo) from e
         raise AssertionError("inalcanzable")  # pragma: no cover
 
 
@@ -128,6 +135,8 @@ def _juntar(trozos, modelo: str, emitir: Callable[[str], None], inicio: float) -
     uso = Uso()
     c: ChatCompletionChunk
     for c in trozos:
+        if time.perf_counter() - inicio > MAX_RESPUESTA_S:
+            raise LLMNoDisponibleException(f"{modelo}: la respuesta pasa de {MAX_RESPUESTA_S} s")
         servido = c.model or servido
         if c.usage is not None:  # el último trozo (include_usage): sin choices, con el uso de toda la respuesta
             uso = _uso(c)
@@ -175,6 +184,15 @@ def _traducir(e: openai.APIStatusError, peticion: PeticionLLM, modelo: str) -> E
     return PeticionLLMException(f"{modelo}: {_describir(e)}")
 
 
+def _traducir_otro(e: openai.APIError, modelo: str) -> Exception:
+    """Un APIError que no es de HTTP ni de red: el error que el proveedor manda DENTRO del stream, o una respuesta que
+    el SDK no puede validar. Sin código o con uno transitorio, el modelo no está disponible (LLMConReserva prueba el
+    otro y el circuito lo cuenta); con otro código, la petición no vale."""
+    if not e.code or e.code in CODIGOS_REINTENTABLES:
+        return LLMNoDisponibleException(f"{modelo}: {_describir(e)}")
+    return PeticionLLMException(f"{modelo}: {_describir(e)}")
+
+
 def _tool_no_permitida(e: BaseException, peticion: PeticionLLM) -> bool:
     """Groq, con tool_choice "none": si el modelo intenta una tool igual, 400 tool_use_failed. Reintentarlo no sirve
     de nada (el modelo quiere seguir buscando) y lo dejaba "no disponible" tras gastar dos llamadas."""
@@ -189,6 +207,8 @@ def _tool_no_permitida(e: BaseException, peticion: PeticionLLM) -> bool:
 def _reintentable(e: BaseException) -> bool:
     if isinstance(e, openai.APIConnectionError):
         return True
+    if isinstance(e, openai.APIError) and not isinstance(e, openai.APIStatusError):
+        return e.code in CODIGOS_REINTENTABLES  # un error dentro del stream (si aún no se ha emitido nada)
     if not isinstance(e, openai.APIStatusError):
         return False
     return e.status_code in REINTENTABLES or e.status_code >= 500 or _error(e).get("code") in CODIGOS_REINTENTABLES
@@ -207,6 +227,8 @@ def _describir(e: BaseException | None) -> str:
         error = _error(e)
         codigo = error.get("code") or error.get("type") or ""
         return f"{e.status_code} {codigo} {str(error.get('message', ''))[:200]}".strip()
+    if isinstance(e, openai.APIError):
+        return f"{type(e).__name__} {e.code or ''} {str(e.message)[:200]}".strip()
     return type(e).__name__
 
 
@@ -263,6 +285,8 @@ def _mensajes(m: Mensaje) -> list[dict]:
 
 # ── De la respuesta de Chat Completions a la nuestra ──
 def _respuesta(c: ChatCompletion, modelo: str, duracion_ms: int) -> RespuestaLLM:
+    if not c.choices:  # algunos proveedores compatibles responden así cuando filtran el contenido
+        raise LLMNoDisponibleException(f"{modelo}: respuesta sin choices")
     eleccion = c.choices[0]
     m = eleccion.message
     llamadas = tuple(

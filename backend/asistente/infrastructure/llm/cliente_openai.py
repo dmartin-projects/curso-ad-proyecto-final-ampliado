@@ -16,6 +16,9 @@ def cliente_del_proceso(base_url: str, api_key: str, timeout: float) -> OpenAI:
     return OpenAI(
         base_url=base_url,
         api_key=api_key,
-        timeout=httpx2.Timeout(timeout, connect=5.0),  # por intento: conectar, 5 s; la respuesta entera, `timeout`
+        # por intento: conectar, 5 s; después, `timeout` SIN RECIBIR NADA (read/write/pool), no la respuesta entera.
+        # Sin streaming viene a ser lo mismo (el servidor no manda nada hasta acabar); con streaming, cada trozo
+        # reinicia la cuenta: el tope de la respuesta entera lo pone _juntar() (MAX_RESPUESTA_S)
+        timeout=httpx2.Timeout(timeout, connect=5.0),
         max_retries=0,
     )

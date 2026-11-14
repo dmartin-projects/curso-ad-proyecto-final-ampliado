@@ -148,6 +148,7 @@ class Agente:
         artefactos: list[Artefacto] = []
         usos_por_tool: Counter[str] = Counter()
         ya_llamadas: set[tuple[str, str]] = set()
+        descontadas: set[str] = set()  # módulo 99: las llamadas retiradas que ya no cuentan para su max_llamadas
         # Módulo 102: un adjunto, o una conversación que ya ha leído terceros (su texto sigue en el historial), ya cuenta
         procedencia = Procedencia(terceros=contexto.contenido_de_terceros)
 
@@ -181,6 +182,9 @@ class Agente:
                 for ll in llamadas:  # retirado, se puede volver a pedir: no es "la misma llamada de antes"
                     if ll.id in retiradas:
                         ya_llamadas.discard((ll.nombre, _normalizado(ll.argumentos)))
+                        if ll.id not in descontadas:  # y no cuenta para su max_llamadas (la nota invita a repetirla)
+                            descontadas.add(ll.id)
+                            usos_por_tool[ll.nombre] -= 1
             peticion = PeticionLLM(
                 sistema=sistema,
                 mensajes=tuple(mensajes),

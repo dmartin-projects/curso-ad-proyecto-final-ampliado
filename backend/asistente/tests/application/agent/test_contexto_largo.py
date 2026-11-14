@@ -53,6 +53,29 @@ def test_lo_retirado_se_puede_volver_a_pedir(mundo):
     assert "retirado" in llm.peticiones[3].mensajes[2].resultados[0].contenido
 
 
+def test_lo_retirado_no_cuenta_para_el_maximo_de_llamadas(mundo):
+    """La nota dice "vuelve a llamar": si la tool ya estaba en su max_llamadas, la respuesta sería "ya has llamado N
+    veces". Dos mensajes nuestros que se contradicen; al retirar, el uso se descuenta (una vez)."""
+    from asistente.application.tools.resumen_mes_tool import ResumenMesTool
+
+    class DosVeces(ResumenMesTool):
+        max_llamadas = 2
+
+    agente, llm = mundo.agente(
+        [
+            LLMFake.llamar("resumen_mes", mes="2026-09"),
+            LLMFake.llamar("resumen_mes", mes="2026-10"),
+            LLMFake.llamar("resumen_mes", mes="2026-09"),  # la tercera: la primera estaba retirada
+            LLMFake.responder("Listo."),
+        ],
+        limites=Limites(max_tokens_resultados=1),
+        tools=[DosVeces(finanzas=mundo.finanzas)],
+    )
+    agente.responder((Mensaje.usuario("¿Septiembre y octubre?"),), contexto())
+    tercera = json.loads(llm.peticiones[3].mensajes[-1].resultados[0].contenido)
+    assert "error" not in tercera, tercera
+
+
 def test_la_memoria_va_fija_delante_y_no_la_quita_la_ventana(mundo):
     agente, llm = mundo.agente([LLMFake.responder("Vale.")], limites=Limites(max_tokens_historial=50))
     antiguas = tuple(Mensaje.usuario(f"pregunta {n} " + "x" * 300) for n in range(3))  # no caben

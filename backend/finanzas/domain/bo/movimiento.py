@@ -40,8 +40,8 @@ class Movimiento(IAuditable):
     """Un gasto (importe negativo) o un ingreso (positivo) de un hogar.
 
     Las invariantes se comprueban al construirlo y al modificarlo: no existe un Movimiento con importe cero
-    o sin concepto, venga de la API, de un ticket o de un test. eq=False: dos BOs son el mismo por su
-    identidad, no por tener los mismos datos.
+    o sin concepto, venga de la API, de un ticket o de un test. eq=False: sin igualdad por valor (dos gastos
+    iguales son dos gastos); si hiciera falta comparar BOs, sería por id.
     """
 
     tipo: ClassVar[str] = "finanzas.movimiento"  # para la auditoría (app.modelo)

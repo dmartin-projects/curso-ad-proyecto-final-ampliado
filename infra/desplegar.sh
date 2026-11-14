@@ -36,6 +36,8 @@ cp infra/Caddyfile ../edge/caddy/Caddyfile
   umask 077
   # Ejercicio 4: durante una rotación valen el nuevo y el anterior (ORIGEN_SECRETO_ANTERIOR), hasta que Vercel tenga el nuevo
   SECRETO=$(valor ORIGEN_SECRETO)
+  # Vacío, Caddy dejaría pasar la cabecera vacía (o un valor por defecto conocido): la API, abierta sin Vercel
+  [ -n "$SECRETO" ] || { echo "❌ ORIGEN_SECRETO vacío en el .env de $ENTORNO: no se despliega" >&2; exit 1; }
   ANTERIOR_SECRETO=$(valor ORIGEN_SECRETO_ANTERIOR || true) # si no está, grep falla: con set -e, el script pararía
   printf '# Generado por desplegar.sh (%s): no lo edites\n%s {\n\timport api web-%s:8000 estadisticas-%s:8000 %s %s\n}\n' \
     "$ENTORNO" "$API_HOST" "$ENTORNO" "$ENTORNO" "$SECRETO" "${ANTERIOR_SECRETO:-$SECRETO}" > "../edge/caddy/entornos/$ENTORNO.caddy"

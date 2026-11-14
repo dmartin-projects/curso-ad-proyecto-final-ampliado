@@ -1,5 +1,5 @@
 # infra/terraform/vercel.tf — el proyecto de Vercel, sus dominios y sus variables (módulo 86)
-# Los despliegues NO los hace Terraform: los hace GitHub Actions con la CLI (desplegar.yml y preview.yml).
+# Los despliegues NO los hace Terraform: los hace GitHub Actions con la CLI (preview.yml, staging.yml y produccion.yml).
 
 resource "vercel_project" "gastos" {
   name           = "gastos"

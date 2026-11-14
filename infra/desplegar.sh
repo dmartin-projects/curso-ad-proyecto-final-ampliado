@@ -21,7 +21,7 @@ export VERSION="${NUEVA#v}"                     # v1.4.0 → 1.4.0 (la etiqueta 
 COMPOSE="docker compose"                        # COMPOSE_FILE y COMPOSE_PROJECT_NAME, del .env
 # La puerta, con SU directorio y SU nombre: si no, se aplicarían el .env y el COMPOSE_PROJECT_NAME de este entorno
 EDGE="docker compose --project-directory ../edge -p gastos-edge -f ../edge/compose.edge.yaml"
-SERVICIOS="web worker worker-ocr beat tasks-worker relay estadisticas-api estadisticas-consumidor"
+SERVICIOS="web worker worker-ocr worker-asistente beat tasks-worker relay estadisticas-api estadisticas-consumidor"  # 107: worker-asistente
 
 echo "▶ $ENTORNO: desplegando $VERSION"
 ANTERIOR=$(cat .version-actual 2>/dev/null || echo latest)

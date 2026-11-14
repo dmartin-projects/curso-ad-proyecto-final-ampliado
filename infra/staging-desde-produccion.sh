@@ -8,7 +8,7 @@ grep -qx 'ENTORNO=staging' .env || { echo "❌ Esto se ejecuta en el directorio 
 PROD=../produccion
 COPIA=$(mktemp /tmp/staging-desde-produccion.XXXXXX)
 trap 'rm -f "$COPIA"' EXIT
-APP="web worker worker-ocr beat tasks-worker relay estadisticas-api estadisticas-consumidor"
+APP="web worker worker-ocr worker-asistente beat tasks-worker relay estadisticas-api estadisticas-consumidor"
 
 echo "▶ Copia de producción"
 (cd "$PROD" && docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom --no-owner') > "$COPIA"

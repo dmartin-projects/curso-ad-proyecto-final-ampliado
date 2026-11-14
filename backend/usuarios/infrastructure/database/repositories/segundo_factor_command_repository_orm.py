@@ -8,6 +8,10 @@ from usuarios.infrastructure.database.models.segundo_factor_model import Segundo
 class SegundoFactorCommandRepositoryORM(ISegundoFactorCommandRepository):
     def de(self, usuario_id, *, bloquear=False):
         filas = SegundoFactorModel.objects.filter(usuario_id=usuario_id)
+        if bloquear:
+            # FOR UPDATE no bloquea una fila que no existe: sin ella (una cuenta sin MFA, en el step-up con la
+            # contraseña), los fallos en paralelo contarían como uno. Se crea vacía y se bloquea esa
+            SegundoFactorModel.objects.get_or_create(usuario_id=usuario_id)
         fila = (filas.select_for_update() if bloquear else filas).first()
         if fila is None:
             return SegundoFactor(usuario_id)

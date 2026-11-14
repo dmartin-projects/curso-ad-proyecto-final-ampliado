@@ -261,3 +261,51 @@ def test_otra_constraint_no_se_disfraza_de_email_ya_registrado(monkeypatch, meto
     monkeypatch.setattr(cuentas.Usuario.objects, "create_user", falla)
     with pytest.raises(IntegrityError):
         getattr(cuentas, metodo)(email="nueva@example.com", nombre="Ana", apellidos="")
+
+
+def test_los_intentos_en_paralelo_no_pasan_de_cinco(monkeypatch):
+    # Peticiones a la vez con la misma clave: todas leen antes de que ninguna escriba (la lectura, lenta a propósito).
+    # Con "leer, sumar uno y escribir" pasaban todas; con INCR, 5 y ni una más
+    import threading
+    import time as tiempo
+    from concurrent.futures import ThreadPoolExecutor
+
+    from django.core.cache import cache as cache_de_verdad
+
+    from usuarios.infrastructure.cache import pendientes_en_cache
+    from usuarios.infrastructure.cache.pendientes_en_cache import PendientesEnCache
+
+    class CacheLenta:
+        def __getattr__(self, nombre):
+            return getattr(cache_de_verdad, nombre)
+
+        def get(self, *args, **kwargs):
+            valor = cache_de_verdad.get(*args, **kwargs)
+            tiempo.sleep(0.05)  # todas las peticiones han leído antes de que la primera escriba
+            return valor
+
+    pendientes = PendientesEnCache()
+    clave = pendientes.guardar(LoginPendiente(7, Factor.CONTRASENA, Canal.SPA))
+    monkeypatch.setattr(pendientes_en_cache, "cache", CacheLenta())
+    inicio = threading.Barrier(20)
+
+    def a_la_vez(_):
+        inicio.wait()
+        return pendientes.intento(clave)
+
+    with ThreadPoolExecutor(max_workers=20) as hilos:
+        assert list(hilos.map(a_la_vez, range(20))).count(True) == LoginPendiente.MAX_INTENTOS
+
+
+@pytest.mark.django_db
+def test_bloquear_el_segundo_factor_de_una_cuenta_sin_mfa_bloquea_una_fila():
+    # Sin fila, FOR UPDATE no espera a nadie: los fallos en paralelo del step-up con contraseña contarían como uno
+    from usuarios.infrastructure.database.repositories.segundo_factor_command_repository_orm import (
+        SegundoFactorCommandRepositoryORM,
+    )
+    from usuarios.models import SegundoFactor as FilaSegundoFactor
+
+    luis = CuentaCommandRepositoryORM().crear_verificada(email="luis@gmail.com", nombre="Luis", apellidos="")
+    vacio = SegundoFactorCommandRepositoryORM().de(luis, bloquear=True)
+    assert (vacio.activo, vacio.fallos, vacio.secreto) == (False, 0, None)  # sigue sin MFA…
+    assert FilaSegundoFactor.objects.filter(usuario_id=luis).count() == 1  # …pero hay una fila que bloquear

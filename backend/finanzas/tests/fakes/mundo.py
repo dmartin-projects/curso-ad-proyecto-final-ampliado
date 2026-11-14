@@ -90,7 +90,8 @@ class Mundo:
         )
         comun = {"eventos": self.eventos, "uow": self.uow}
         repos = {"movimientos": self.movimientos, "categorias": self.categorias}
-        reloj = {"reloj": RelojFake(HOY)}
+        self.reloj = RelojFake(HOY)
+        reloj = {"reloj": self.reloj}
         self.registrar = RegistrarMovimientoUseCase(
             **repos, cuentas=self.cuentas, comercios=self.comercios, auditoria=self.auditoria, **comun, **reloj
         )

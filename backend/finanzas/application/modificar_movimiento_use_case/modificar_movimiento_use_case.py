@@ -52,7 +52,7 @@ class ModificarMovimientoUseCase(IModificarMovimientoUseCase):
             if cambios.get("categoria_id") is not None:
                 exigir_categoria(self.categorias, entrada.hogar_id, cambios["categoria_id"], "categoria")
             antes = movimiento.instantanea()
-            meses = movimiento.modificar(hoy=self.reloj.hoy(), **cambios)
+            meses = movimiento.modificar(hoy=self.reloj.hoy(entrada.zona_horaria), **cambios)
             self.movimientos.guardar(movimiento)
             self.auditoria.registrar(Accion.MODIFICAR, movimiento, entrada.actor.usuario_id, antes=antes)
             self.eventos.publicar(MovimientoModificadoEvent(movimiento.instantanea(), frozenset(meses)))

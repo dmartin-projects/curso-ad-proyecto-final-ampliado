@@ -65,3 +65,9 @@ def test_si_falla_la_auditoria_no_queda_ni_movimiento_ni_evento(mundo):
         registrar(mundo)
     assert mundo.uow.deshechas == 1
     assert mundo.movimientos.todos() == [] and mundo.eventos.publicados == []  # todo o nada (módulo 85)
+
+
+def test_hoy_es_el_de_la_zona_del_hogar(mundo):
+    # "¿es una fecha futura?" depende de dónde: el use case pregunta al reloj por la zona del hogar
+    registrar(mundo, zona_horaria="Pacific/Auckland")
+    assert mundo.reloj.zonas == ["Pacific/Auckland"]

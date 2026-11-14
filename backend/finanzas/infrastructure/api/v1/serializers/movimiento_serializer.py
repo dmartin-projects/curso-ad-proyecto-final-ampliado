@@ -1,12 +1,12 @@
 # finanzas/infrastructure/api/v1/serializers/movimiento_serializer.py (módulos 33, 87 y 88)
 from decimal import Decimal
 
-from django.utils import timezone
 from rest_framework import serializers
 
 from core.domain.vo.dinero import Dinero
 from core.infrastructure.api.serializers.a_dominio_mixin import ADominioMixin
 from core.infrastructure.api.serializers.regla import regla
+from core.infrastructure.clock.reloj_django import RelojDjango
 from finanzas.domain.bo.movimiento import comprobar_fecha, comprobar_importe
 from finanzas.infrastructure.api.v1.serializers.comercio_serializer import ComercioSerializer
 from finanzas.infrastructure.database.models.categoria_model import Categoria as CategoriaModel
@@ -54,4 +54,6 @@ class MovimientoSerializer(DelHogarMixin, ADominioMixin, serializers.ModelSerial
         return valor
 
     def validate_fecha(self, valor):
-        return regla(comprobar_fecha, valor, timezone.localdate())
+        # "hoy" en la zona del hogar de la URL (la del use case y la del dashboard), no en la del proyecto
+        hogar = self.context.get("hogar")
+        return regla(comprobar_fecha, valor, RelojDjango().hoy(hogar.zona_horaria if hogar else None))

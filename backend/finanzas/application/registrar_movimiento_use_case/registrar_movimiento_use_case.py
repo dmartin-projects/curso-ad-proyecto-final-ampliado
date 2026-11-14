@@ -47,7 +47,7 @@ class RegistrarMovimientoUseCase(IRegistrarMovimientoUseCase):
     def ejecutar(self, entrada: RegistrarMovimientoInputDTO) -> MovimientoOutputDTO:
         entrada.actor.exigir(self.rol_minimo)
         movimiento = Movimiento.registrar(  # las reglas, antes de tocar la base de datos
-            hoy=self.reloj.hoy(),
+            hoy=self.reloj.hoy(entrada.zona_horaria),
             hogar_id=entrada.hogar_id,
             cuenta_id=entrada.cuenta_id,
             fecha=entrada.fecha,

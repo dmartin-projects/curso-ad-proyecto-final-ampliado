@@ -137,14 +137,24 @@ class MovimientoViewSet(AceptaOAuth, DelHogarViewSet):
         return super().partial_update(request, *args, **kwargs)
 
     def perform_create(self, serializer):
-        entrada = RegistrarMovimientoInputDTO(hogar_id=self.hogar.pk, actor=self.actor, **serializer.a_dominio())
+        entrada = RegistrarMovimientoInputDTO(
+            hogar_id=self.hogar.pk,
+            actor=self.actor,
+            zona_horaria=self.hogar.zona_horaria,
+            **serializer.a_dominio(),
+        )
         movimiento = container.registrar_movimiento().ejecutar(entrada)
         serializer.instance = self._leer(movimiento.id)  # la response: el lado de lectura
 
     def perform_update(self, serializer):
         # la versión que editó el cliente (If-Match; sin él, 428): el use case no pisa la de otro
         entrada = ModificarMovimientoInputDTO(
-            self.hogar.pk, self.actor, serializer.instance.pk, serializer.a_dominio(), version_esperada(self.request)
+            self.hogar.pk,
+            self.actor,
+            serializer.instance.pk,
+            serializer.a_dominio(),
+            version_esperada(self.request),
+            zona_horaria=self.hogar.zona_horaria,
         )
         container.modificar_movimiento().ejecutar(entrada)
         serializer.instance = self._leer(serializer.instance.pk)

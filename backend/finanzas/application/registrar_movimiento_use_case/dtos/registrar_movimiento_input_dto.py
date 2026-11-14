@@ -20,3 +20,4 @@ class RegistrarMovimientoInputDTO:
     notas: str = ""
     revisado: bool = True
     origen: Origen = Origen.MANUAL  # confirmar un ticket sin gasto lo registra una persona, pero es de ticket
+    zona_horaria: str | None = None  # la del hogar, para saber qué día es "hoy" allí; None: la del proyecto

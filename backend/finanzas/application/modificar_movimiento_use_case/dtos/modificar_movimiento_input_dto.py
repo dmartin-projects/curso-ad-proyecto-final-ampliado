@@ -11,3 +11,4 @@ class ModificarMovimientoInputDTO:
     movimiento_id: int
     cambios: dict  # solo lo que cambia (PATCH): {"importe": Decimal("-11"), "categoria_id": 4…}
     version_esperada: int | None = None  # la que editó el cliente (If-Match); None: la que haya (If-Match: *)
+    zona_horaria: str | None = None  # la del hogar, para saber qué día es "hoy" allí; None: la del proyecto

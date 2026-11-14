@@ -1,6 +1,6 @@
 import csv
 import io
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -49,6 +49,25 @@ def test_matriz_permisos_movimientos(cliente, escenario, rol, metodo, esperado):
     else:
         m = MovimientoFactory(cuenta=cuenta)
         r = c.delete(f"{url(hogar)}{m.pk}/")
+    assert r.status_code == esperado, getattr(r, "data", None)
+
+
+@pytest.mark.parametrize(
+    "zona, fecha, esperado",
+    [
+        ("Pacific/Auckland", "2026-10-16", 201),  # allí ya es el 16 (01:00, UTC+13)
+        ("Europe/Madrid", "2026-10-16", 400),  # aquí aún es el 15 (14:00): mañana es futuro
+        ("America/Mexico_City", "2026-10-15", 201),  # allí son las 06:00 del 15
+    ],
+)
+def test_fecha_futura_en_la_zona_del_hogar(cliente, escenario, time_machine, zona, fecha, esperado):
+    # El serializer y el use case preguntan qué día es en la zona del hogar, la misma que usa el dashboard
+    hogar, roles, cuenta, *_ = escenario
+    type(hogar).objects.filter(pk=hogar.pk).update(zona_horaria=zona)
+    time_machine.move_to(datetime(2026, 10, 15, 12, 0, tzinfo=UTC), tick=False)
+    r = cliente(roles["miembro"]).post(
+        url(hogar), {"fecha": fecha, "importe": "-5", "concepto": "Pan", "cuenta": cuenta.pk}
+    )
     assert r.status_code == esperado, getattr(r, "data", None)
 
 

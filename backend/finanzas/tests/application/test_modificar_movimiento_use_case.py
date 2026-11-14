@@ -45,3 +45,10 @@ def test_modificar_una_version_anterior_es_version_cambiada_y_no_pisa_nada(mundo
     guardado = mundo.movimientos.obtener(HOGAR, m.id)
     assert (guardado.concepto, guardado.notas, guardado.version) == ("Pan de Ana", "", 2)
     assert len(mundo.eventos.publicados) == 1  # ni evento ni auditoría del cambio rechazado
+
+
+def test_modificar_pregunta_el_dia_en_la_zona_del_hogar(mundo):
+    m = mundo.movimiento()
+    entrada = ModificarMovimientoInputDTO(HOGAR, actor(), m.id, {"concepto": "Pan"}, zona_horaria="America/Mexico_City")
+    mundo.modificar.ejecutar(entrada)
+    assert mundo.reloj.zonas == ["America/Mexico_City"]

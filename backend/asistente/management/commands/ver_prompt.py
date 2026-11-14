@@ -3,6 +3,7 @@
 ocupa y qué versión es. Para revisar un cambio del prompt antes de grabar nada, y para depurar "¿qué día cree que es?"."""
 
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from django.core.management.base import BaseCommand, CommandError
 
@@ -51,5 +52,5 @@ class _RelojFijo(IReloj):
     def ahora(self) -> datetime:
         return self._ahora
 
-    def hoy(self):
-        return self._ahora.date()
+    def hoy(self, zona=None):
+        return self._ahora.astimezone(ZoneInfo(zona)).date() if zona else self._ahora.date()

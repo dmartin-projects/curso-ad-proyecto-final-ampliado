@@ -34,6 +34,7 @@ class DiasFestivosArgumentos(SinArgumentos):
 
 class DiasFestivosTool(Tool):
     nombre = "dias_festivos"
+    mundo_abierto = True  # un servicio externo
     descripcion = (
         "Los festivos oficiales de un año en España: los nacionales y, con 'comunidad', los de esa comunidad. Para "
         "explicar gastos de puentes y vacaciones o planear los próximos."

@@ -25,6 +25,7 @@ class TipoDeCambioArgumentos(SinArgumentos):
 
 class TipoDeCambioTool(Tool):
     nombre = "tipo_de_cambio"
+    mundo_abierto = True  # un servicio externo
     descripcion = (
         "Convierte un importe a otra moneda con el tipo de referencia del Banco Central Europeo. Para viajes o compras "
         "en otra moneda: si el usuario dice cuándo pagó, manda esa fecha."

@@ -27,6 +27,7 @@ class CompararConIpcArgumentos(SinArgumentos):
 
 class CompararConIpcTool(Tool):
     nombre = "comparar_con_ipc"
+    mundo_abierto = True  # un servicio externo
     descripcion = (
         "Compara cuánto ha cambiado el gasto del hogar en una categoría frente al mismo mes del año anterior con la "
         "inflación oficial (IPC armonizado de España, Eurostat) de ese tipo de gasto. Sin mes: el último cerrado."

@@ -139,6 +139,7 @@ def crear_aplicacion_mcp() -> AplicacionMCP:
         hogares=container.hogares_de,
         limite=LimiteDeLlamadas(settings.ASISTENTE_MCP_LLAMADAS_POR_MINUTO).espera,  # ejercicio 1
         al_llamar=container.contar_llamada_mcp,  # ejercicio 3
+        vigilante=container.vigilante(),  # lo que leen otros agentes, revisado como lo nuestro (módulo 102)
     )
     hosts = [*settings.ALLOWED_HOSTS, *(f"{h}:*" for h in settings.ALLOWED_HOSTS)]
     return AplicacionMCP(

@@ -71,6 +71,9 @@ export const ChatStore = signalStore(
     const invalidarLista = () =>
       queryClient.invalidateQueries({ queryKey: clavesAsistente.todo(store.hogarId()!) });
 
+    // Lo que ya se había leído no desaparece: el texto a medias queda como respuesta incompleta (solo en pantalla: el
+    // backend no lo guarda, y al volver a abrir la conversación la pregunta sale sin respuesta). Sin texto, la
+    // pregunta es la que queda marcada.
     const incompleta = (error: string | null) =>
       patchState(store, (s) => ({
         enCurso: false,
@@ -78,9 +81,14 @@ export const ChatStore = signalStore(
         borrador: '',
         datos: {},
         error,
-        mensajes: s.mensajes.map((m, i) =>
-          i === s.mensajes.length - 1 ? { ...m, incompleto: true } : m,
-        ),
+        mensajes: s.borrador
+          ? [
+              ...s.mensajes,
+              { rol: 'modelo' as const, texto: s.borrador, datos: s.datos, incompleto: true },
+            ]
+          : s.mensajes.map((m, i) =>
+              i === s.mensajes.length - 1 ? { ...m, incompleto: true } : m,
+            ),
       }));
 
     const procesar = (ev: EventoChat) => {

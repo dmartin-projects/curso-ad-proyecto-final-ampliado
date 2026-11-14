@@ -18,7 +18,13 @@
     }
     <div class="texto-chat" [innerHTML]="m.texto | markdownLigero"></div>
     @if (m.incompleto) {
-      <p class="m-0 mt-1 text-sm text-texto-suave">Sin respuesta: no se completó.</p>
+      <p class="m-0 mt-1 text-sm text-texto-suave">
+        {{
+          m.rol === 'modelo'
+            ? 'Respuesta a medias: se detuvo aquí.'
+            : 'Sin respuesta: no se completó.'
+        }}
+      </p>
     }
   </div>
 

@@ -116,6 +116,18 @@ describe('ChatStore (módulo 97)', () => {
     ]);
   });
 
+  it('detener a mitad de respuesta conserva lo que ya se había leído', () => {
+    const { chat, eventos } = montar();
+    chat.preguntar({ texto: '¿Cuánto?' });
+    eventos.next({ evento: 'texto', delta: 'En septiembre gastasteis ' });
+    chat.detener();
+    expect(chat.mensajes().map((m) => [m.rol, m.texto, !!m.incompleto])).toEqual([
+      ['usuario', '¿Cuánto?', false],
+      ['modelo', 'En septiembre gastasteis ', true],
+    ]);
+    expect(chat.borrador()).toBe('');
+  });
+
   it('un error del servidor se enseña', () => {
     const { chat, eventos } = montar();
     chat.preguntar({ texto: '¿Cuánto?' });

@@ -101,9 +101,12 @@ test('detener una respuesta a medias', async ({ page }) => {
   await preguntar(page, 'Una respuesta lenta, por favor');
   await expect(page.getByText('Esta respuesta llega')).toBeVisible(); // ya está llegando
   await page.getByRole('button', { name: 'Detener' }).click();
-  await expect(page.getByText('Sin respuesta: no se completó.')).toBeVisible();
+  // Lo que ya se estaba leyendo se queda en pantalla, marcado como a medias (chat-store: detener)
+  await expect(page.getByText('Respuesta a medias: se detuvo aquí.')).toBeVisible();
+  await expect(page.getByText('Esta respuesta llega')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Enviar' })).toBeVisible();
   // Y el servidor se ha enterado: ha dejado de pedir texto al modelo y ha marcado la pregunta como incompleta
+  // (el texto a medias no lo guarda: al volver, la pregunta sale sin respuesta)
   await expect(async () => {
     await page.reload();
     await expect(page.getByText('Sin respuesta: no se completó.')).toBeVisible({ timeout: 5000 });

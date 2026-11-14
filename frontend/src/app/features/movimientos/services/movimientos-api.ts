@@ -1,6 +1,5 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
-import { map } from 'rxjs';
 
 import { rutaRelativa } from '../../../core/api/url';
 import { Movimiento, MovimientoNuevo, PaginaCursor } from '../../../core/api/tipos';
@@ -49,14 +48,5 @@ export class MovimientosApi {
 
   borrar(hogarId: number, id: number) {
     return this.http.delete<void>(`${this.base(hogarId)}/movimientos/${id}/`);
-  }
-
-  exportarCsv(hogarId: number) {
-    return this.http
-      .get(`${this.base(hogarId)}/movimientos/exportar/`, {
-        responseType: 'blob',
-        observe: 'response',
-      })
-      .pipe(map((r) => r.body!));
   }
 }

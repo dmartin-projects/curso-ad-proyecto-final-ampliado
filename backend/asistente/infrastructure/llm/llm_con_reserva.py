@@ -118,7 +118,11 @@ class LLMConReserva(ILLM):
 
 def _sin_culpa(llm: ILLM, peticion: PeticionLLM) -> RespuestaLLM | PeticionLLMException | RespuestaMalFormadaException:
     """Solo los fallos TRANSITORIOS del servicio salen como excepción, y cuentan para el circuit breaker. Un error de la
-    petición, o un texto mal formado del modelo, se devuelven como valor: no deben dejar fuera al modelo para todos."""
+    petición, o un texto mal formado del modelo, se devuelven como valor: no deben dejar fuera al modelo para todos.
+
+    Con el circuito semiabierto, el circuit breaker toma cualquier valor como una prueba buena y lo cierra. Aquí es
+    correcto: los tres prueban que el modelo contesta (un 400 del proveedor, un texto suyo mal formado, o, en
+    streaming, una cancelación, que solo puede llegar con un trozo de respuesta ya recibido)."""
     try:
         return llm.generar(peticion)
     except (PeticionLLMException, RespuestaMalFormadaException) as e:

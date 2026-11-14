@@ -90,6 +90,26 @@ def test_un_adjunto_que_no_es_una_foto_ni_un_pdf(casa, cliente, llm):
     assert llm.peticiones == []
 
 
+def test_una_pregunta_a_la_vez_por_conversacion(casa, cliente, llm):
+    """Otra pestaña con la misma conversación respondiendo: un 409 antes de empezar, sin llamar al modelo. Y al
+    terminar, la conversación queda libre."""
+    from django.core.cache import cache
+
+    ana, hogar = casa
+    c = cliente(ana)
+    cid = c.post(url(hogar), {}, format="json").json()["conversacion"]["id"]
+    cache.set(f"asistente:respondiendo:{cid}", "otra pestaña", timeout=60)
+    r = c.post(url(hogar, "conversaciones", cid, "preguntar"), {"texto": "hola"}, format="json")
+    assert r.status_code == 409 and r.json()["type"] == "conversacion_ocupada"
+    assert llm.peticiones == []
+
+    cache.delete(f"asistente:respondiendo:{cid}")
+    llm.guion += [LLMFake.responder("Hola."), estructurada("Hola.")]
+    respuesta = c.post(url(hogar, "conversaciones", cid, "preguntar"), {"texto": "hola"}, format="json")
+    assert [t for t, _ in eventos(respuesta)][-1] == "fin"
+    assert cache.get(f"asistente:respondiendo:{cid}") is None
+
+
 def test_carpetas_y_mover_una_conversacion(casa, cliente):
     ana, hogar = casa
     c = cliente(ana)

@@ -7,8 +7,13 @@
 - La vista es de DRF (síncrona): autentica, comprueba el rol, valida y responde 400/404 ANTES de empezar, porque una vez
   enviado el 200 ya no se puede cambiar el código. Lo que devuelve es una StreamingHttpResponse con un generador
   asíncrono, que Django sirve desde el bucle de ASGI.
+- Una pregunta a la vez por conversación (409 si ya hay otra respondiéndose): el orden del historial es el que vio
+  la persona.
 """
 
+import uuid
+
+from django.core.cache import cache
 from django.http import StreamingHttpResponse
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse, extend_schema
@@ -28,6 +33,7 @@ from asistente.application.responder_pregunta_use_case.dtos.responder_pregunta_i
 )
 from asistente.domain.exceptions.adjunto_no_valido_exception import AdjuntoNoValidoException
 from asistente.domain.exceptions.asistente_no_disponible_exception import AsistenteNoDisponibleException
+from asistente.domain.exceptions.conversacion_ocupada_exception import ConversacionOcupadaException
 from asistente.domain.exceptions.cuota_agotada_exception import CuotaAgotadaException
 from asistente.infrastructure import container
 from asistente.infrastructure.api.v1.serializers.pregunta_serializer import PreguntaSerializer
@@ -39,6 +45,10 @@ from core.infrastructure.api.views import consultas
 from hogares.infrastructure.api.base.hogar_desde_url_mixin import HogarDesdeUrlMixin
 from hogares.infrastructure.api.base.rol_en_hogar import RolEnHogar
 from hogares.models import Membresia
+
+# Una pregunta a la vez por conversación: con dos (dos pestañas), el historial quedaría pregunta A, pregunta B, turnos
+# de A, turnos de B, y cada respuesta se generaría sin ver la otra pregunta. Caduca sola si el proceso muere a mitad
+RESPONDIENDO = 300  # segundos: más de lo que dura cualquier respuesta (los límites del agente, módulo 94)
 
 AGOTADA = {
     "persona": "Has llegado al límite de preguntas de hoy. Mañana vuelves a tenerlo.",
@@ -84,10 +94,18 @@ class PreguntarView(HogarDesdeUrlMixin, APIView):
             )
         adjunto = self._adjunto(datos.validated_data.get("archivo"))
         texto = datos.validated_data["texto"]
+        # El último 4xx posible: se coge después de validar, para no dejarla cogida por una pregunta que no empieza
+        ocupada, turno = f"asistente:respondiendo:{pk}", uuid.uuid4().hex
+        if not cache.add(ocupada, turno, timeout=RESPONDIENDO):  # atómico: de dos a la vez, una sola la coge
+            raise ConversacionOcupadaException()
 
         def trabajo(emisor):
-            entrada = ResponderPreguntaInputDTO(hogar_id, actor, pk, texto, emisor, adjunto)
-            container.responder_pregunta().ejecutar(entrada)
+            try:
+                entrada = ResponderPreguntaInputDTO(hogar_id, actor, pk, texto, emisor, adjunto)
+                container.responder_pregunta().ejecutar(entrada)
+            finally:
+                if cache.get(ocupada) == turno:  # solo si sigue siendo suya (pudo caducar y cogerla otra)
+                    cache.delete(ocupada)
 
         respuesta = StreamingHttpResponse(transmitir(trabajo), content_type="text/event-stream; charset=utf-8")
         respuesta["Cache-Control"] = "no-cache"  # ni el navegador ni un proxy deben guardarla ni agruparla

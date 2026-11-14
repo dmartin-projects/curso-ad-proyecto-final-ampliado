@@ -1,6 +1,7 @@
 # asistente/management/commands/comparar_sql_y_tools.py — dos formas de dar datos a un agente (módulo 101)
 """manage.py comparar_sql_y_tools --email … --hogar … [--preguntas archivo.yaml] — cada pregunta, con el agente de
-las tools del catálogo y con un agente que solo tiene consultar_sql. Por cada una: si la respuesta es correcta, las
+las tools del catálogo, con un agente que solo tiene consultar_sql y con el que se despliega con ASISTENTE_TEXT_TO_SQL
+(las del chat y consultar_sql: "ambos", para ver cuál elige el modelo). Por cada una: si la respuesta es correcta, las
 vueltas, los tokens, el tiempo y (con SQL) las consultas que escribió el modelo.
 
 Con las preguntas del conjunto de tests (tests/sql/preguntas_sql_y_tools.yaml) y su hogar, en el test con Groq."""
@@ -56,5 +57,5 @@ class Command(BaseCommand):
         if usuario is None:
             raise CommandError(f"No hay ningún usuario con el email {o['email']}.")
         preguntas = yaml.safe_load(o["preguntas"].read_text())
-        agentes = {"tools": container.agente(), "sql": container.agente_sql()}
+        agentes = {"tools": container.agente(), "sql": container.agente_sql(), "ambos": container.agente_ambos()}
         self.stdout.write(comparar(preguntas, container.contexto(usuario.pk, o["hogar"]), agentes), ending="")

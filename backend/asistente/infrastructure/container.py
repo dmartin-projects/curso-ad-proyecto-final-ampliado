@@ -614,6 +614,22 @@ def agente_sql() -> Agente:
     )
 
 
+def agente_ambos() -> Agente:
+    """Lo que se despliega con ASISTENTE_TEXT_TO_SQL: las tools del chat Y consultar_sql. En la comparación, para ver
+    cuál elige el modelo cuando las dos sirven, y cuánto cuesta llevar todas las declaraciones."""
+    limites = Limites(
+        segundos=settings.ASISTENTE_SEGUNDOS_POR_PREGUNTA, max_tokens=settings.ASISTENTE_TOKENS_POR_PREGUNTA
+    )
+    catalogo = [t for t in tools(chat=True) if t.nombre != "consultar_sql"]  # encendida o no: al final, como en el chat
+    return Agente(
+        llm=llm(),
+        tools=[*catalogo, ConsultarSQLTool(consultas=ConsultasSQLPostgres())],
+        limites=limites,
+        telemetria=TelemetriaOTel(),
+        vigilante=vigilante(),
+    )
+
+
 # ── Módulo 102: la seguridad ──
 def vigilante() -> Vigilante | None:
     """El clasificador de inyecciones (Llama Prompt Guard 2 en Groq), con el mismo cliente que el asistente. None si

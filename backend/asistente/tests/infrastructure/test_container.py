@@ -127,3 +127,12 @@ def test_claude_por_el_nombre_del_modelo_y_con_su_clave(settings):
     assert (type(principal), principal.modelo) == (AnthropicLLM, "claude-sonnet-5-5")
     assert (type(reserva), reserva.modelo) == (OpenAICompatibleLLM, "openai/gpt-oss-120b")
     assert container.precio("claude-haiku-5-5").cache < container.precio("claude-haiku-5-5").entrada
+
+
+def test_ambos_lleva_el_chat_y_consultar_sql_aunque_este_apagada(settings):  # módulo 101, la comparación
+    settings.GROQ_API_KEY = "clave"
+    for encendida in (False, True):
+        settings.ASISTENTE_TEXT_TO_SQL, settings.ASISTENTE_SQL_PASSWORD = encendida, "x"
+        nombres = list(container.agente_ambos().tools)
+        assert nombres[-1] == "consultar_sql"
+        assert "resumen_mes" in nombres and "grafico" in nombres

@@ -22,6 +22,9 @@ class Ajustes(BaseSettings):
     # "Hoy" (el mes en curso, hasta qué día cuenta): en la zona del proyecto, como TIME_ZONE de Django. El contenedor
     # va en UTC: con date.today(), entre las 00:00 y las 02:00 de Madrid "hoy" sería ayer, y el día 1, el mes anterior
     zona_horaria: str = "Europe/Madrid"
+    # La documentación (/estadisticas/docs) y el esquema OpenAPI: en desarrollo sí; en producción, no se publican
+    # (caen dentro del handle /estadisticas/* de Caddy). compose.prod.yaml: PUBLICAR_DOCS=false
+    publicar_docs: bool = True
 
 
 @lru_cache

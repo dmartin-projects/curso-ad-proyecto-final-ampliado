@@ -4,6 +4,7 @@
 # exception handlers. Ni un endpoint.
 from fastapi import FastAPI
 
+from estadisticas.ajustes import ajustes
 from estadisticas.domain.exceptions.mes_mal_formado_exception import MesMalFormadoException
 from estadisticas.infrastructure.api.exceptions.mes_mal_formado_handler import mes_mal_formado
 from estadisticas.infrastructure.api.v1.router import router as v1
@@ -18,8 +19,10 @@ def crear_app() -> FastAPI:
     app = FastAPI(
         title="Estadísticas de Gastos",
         version="1.0",
-        docs_url="/estadisticas/docs",
-        openapi_url="/estadisticas/openapi.json",
+        # En producción, sin documentación ni esquema públicos (Django tampoco publica el suyo)
+        docs_url="/estadisticas/docs" if ajustes().publicar_docs else None,
+        openapi_url="/estadisticas/openapi.json" if ajustes().publicar_docs else None,
+        redoc_url=None,
     )
     # El mismo prefijo en desarrollo y detrás de Caddy: sin reescribir rutas
     app.include_router(v1, prefix="/estadisticas/v1")

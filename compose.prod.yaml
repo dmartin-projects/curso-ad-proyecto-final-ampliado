@@ -35,6 +35,7 @@ x-estadisticas: &estadisticas
     DATABASE_URL: postgresql+psycopg://estadisticas:${ESTADISTICAS_DB_PASSWORD}@db:5432/estadisticas
     KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     JWT_JWKS_URL: http://web:8000/api/v1/auth/jwks/ # las públicas de Django, por la red interna
+    PUBLICAR_DOCS: "false" # sin /estadisticas/docs ni openapi.json en producción (Django tampoco publica el suyo)
     OTEL_ENABLED: ${OTEL_ENABLED:-false}
     OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
     OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-}

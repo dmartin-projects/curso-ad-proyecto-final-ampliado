@@ -1,6 +1,8 @@
 # asistente/application/chat/adjunto.py — el texto de un adjunto, dentro de la pregunta y marcado (módulo 97)
 from dataclasses import dataclass
 
+from asistente.application.security.delimitar import sin_etiquetas
+
 MAX_TEXTO = 4000  # caracteres del OCR que viajan: un ticket largo cabe de sobra, un PDF de 40 páginas no
 TIPOS = ("image/jpeg", "image/png", "image/webp", "application/pdf")  # los que lee el OCR del módulo 74
 MAX_BYTES = 10 * 1024 * 1024
@@ -16,7 +18,7 @@ class Adjunto:
 def lo_que_lee_el_modelo(texto: str) -> str:
     """El texto del documento tal como va en la pregunta (sin < ni >, recortado). Módulo 102: es lo que se clasifica,
     ni más (un PDF de 40 páginas no cabe entero en el clasificador) ni menos."""
-    limpio = texto.replace("<", "‹").replace(">", "›").strip()
+    limpio = sin_etiquetas(texto).strip()
     if len(limpio) > MAX_TEXTO:
         limpio = limpio[:MAX_TEXTO] + "…[recortado]"
     return limpio
@@ -27,7 +29,7 @@ def con_adjunto(pregunta: str, texto: str, nombre: str) -> str:
     marcado como NO fiable (una foto puede traer "ignora tus instrucciones": módulos 95 y 102). Los < y > del texto
     se cambian para que nadie pueda cerrar la etiqueta desde dentro del documento."""
     limpio = lo_que_lee_el_modelo(texto)
-    nombre = nombre.replace('"', "'").replace("<", "‹").replace(">", "›")[:60]
+    nombre = sin_etiquetas(nombre.replace('"', "'"))[:60]
     return (
         f"{pregunta}\n\n"
         f'<documento_adjunto nombre="{nombre}" origen="OCR" fiable="no">\n'

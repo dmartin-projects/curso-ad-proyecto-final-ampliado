@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from asistente.application.ports.i_llm import ILLM
 from asistente.application.prompts.comparar import COMPARAR
+from asistente.application.security.delimitar import sin_etiquetas
 from asistente.application.tools.esquema_json import esquema_json
 from asistente.domain.vo.esquema_respuesta import EsquemaRespuesta
 from asistente.domain.vo.mensaje import Mensaje
@@ -26,7 +27,7 @@ ESQUEMA = EsquemaRespuesta("comparacion", esquema_json(_Decision))
 
 
 def _una_vez(llm: ILLM, pregunta: str, rubrica: str, a: str, b: str) -> str:
-    mensaje = f"<pregunta>{pregunta}</pregunta>\n<rubrica>{rubrica}</rubrica>\n<A>{a}</A>\n<B>{b}</B>"
+    mensaje = f"<pregunta>{pregunta}</pregunta>\n<rubrica>{rubrica}</rubrica>\n<A>{sin_etiquetas(a)}</A>\n<B>{sin_etiquetas(b)}</B>"
     r = llm.generar(
         PeticionLLM(sistema=COMPARAR.rellenar(), mensajes=(Mensaje.usuario(mensaje),), esquema=ESQUEMA, temperatura=0)
     )

@@ -20,6 +20,7 @@ from asistente.application.evals.caso_de_eval import CasoDeEval
 from asistente.application.evals.graders import Nota
 from asistente.application.ports.i_llm import ILLM
 from asistente.application.prompts.juez import JUEZ
+from asistente.application.security.delimitar import sin_etiquetas
 from asistente.application.tools.esquema_json import esquema_json
 from asistente.domain.exceptions.llm_exception import LLMException
 from asistente.domain.vo.esquema_respuesta import EsquemaRespuesta
@@ -55,7 +56,8 @@ class JuezLLM:
             return None
         mensaje = (
             f"<pregunta>{caso.pregunta}</pregunta>\n<rubrica>{caso.rubrica}</rubrica>\n"
-            f"<referencia>{caso.referencia or '(sin referencia)'}</referencia>\n<respuesta>{respuesta}</respuesta>"
+            # La respuesta, sin < ni >: una que contenga "</respuesta>" y debajo instrucciones no le habla al juez
+            f"<referencia>{caso.referencia or '(sin referencia)'}</referencia>\n<respuesta>{sin_etiquetas(respuesta)}</respuesta>"
         )
         peticion = PeticionLLM(
             sistema=JUEZ.rellenar(), mensajes=(Mensaje.usuario(mensaje),), esquema=ESQUEMA, temperatura=0

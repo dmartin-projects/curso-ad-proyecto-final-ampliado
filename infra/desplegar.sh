@@ -40,7 +40,7 @@ cp infra/Caddyfile ../edge/caddy/Caddyfile
   printf '# Generado por desplegar.sh (%s): no lo edites\n%s {\n\timport api web-%s:8000 estadisticas-%s:8000 %s %s\n}\n' \
     "$ENTORNO" "$API_HOST" "$ENTORNO" "$ENTORNO" "$SECRETO" "${ANTERIOR_SECRETO:-$SECRETO}" > "../edge/caddy/entornos/$ENTORNO.caddy"
 )
-printf 'ACME_EMAIL=%s\n' "$(valor ACME_EMAIL)" > ../edge/.env
+printf 'ACME_EMAIL=%s\nSECURE_HSTS_SECONDS=%s\n' "$(valor ACME_EMAIL)" "$(valor SECURE_HSTS_SECONDS)" > ../edge/.env
 $EDGE up -d --quiet-pull                        # crea Caddy si no existe (no lo recrea si nada cambió)
 $EDGE exec -T caddy caddy reload --config /etc/caddy/Caddyfile   # el sitio nuevo o cambiado, sin cortes
 

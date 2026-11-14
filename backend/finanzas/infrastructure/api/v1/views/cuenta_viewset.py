@@ -1,7 +1,10 @@
 # finanzas/infrastructure/api/v1/views/cuenta_viewset.py — adapter de entrada HTTP (módulos 33-38, 87, 88 y 90)
+from django.db import IntegrityError, transaction
+from rest_framework import serializers
 from rest_framework.response import Response
 
 from core.infrastructure.api.views import consultas
+from core.infrastructure.database.guardado import nombre_constraint
 from finanzas.application.eliminar_cuenta_use_case.dtos.eliminar_cuenta_input_dto import EliminarCuentaInputDTO
 from finanzas.application.listar_cuentas_use_case.dtos.listar_cuentas_input_dto import ListarCuentasInputDTO
 from finanzas.application.obtener_cuenta_use_case.dtos.obtener_cuenta_input_dto import ObtenerCuentaInputDTO
@@ -46,8 +49,23 @@ class CuentaViewSet(AceptaOAuth, DelHogarViewSet):
     def retrieve(self, request, *args, **kwargs):
         return Response(self.get_serializer(self._leer(consultas.id_de_la_url(self))).data)
 
+    def _guardar(self, serializer, **extra):
+        # validate_nombre mira antes, pero dos POST iguales a la vez pasan los dos esa comprobación: el segundo choca
+        # con la UniqueConstraint. El mismo error de campo que da validate_nombre, no un 500. En un savepoint: la
+        # transacción de la petición sigue viva
+        try:
+            with transaction.atomic():
+                serializer.save(**extra)
+        except IntegrityError as e:
+            if nombre_constraint(e) == "cuenta_nombre_unico_por_hogar":
+                raise serializers.ValidationError({"nombre": ["Ya hay una cuenta con ese nombre."]}) from e
+            raise
+
+    def perform_create(self, serializer):
+        self._guardar(serializer, hogar=self.hogar)
+
     def perform_update(self, serializer):
-        serializer.save()
+        self._guardar(serializer)
         serializer.instance = self._leer(serializer.instance.pk)  # la response, con su saldo
 
     def perform_destroy(self, instance):  # ejercicio 1: la regla del borrado, en un use case

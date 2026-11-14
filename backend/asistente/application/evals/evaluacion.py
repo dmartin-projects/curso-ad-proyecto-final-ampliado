@@ -46,7 +46,7 @@ def evaluar(
 ) -> list[ResultadoDeCaso]:
     """Cada caso con un agente nuevo (sin estado de la pregunta anterior) y una conversación vacía. Si el modelo falla
     (un 429, un 400 que el proveedor no deja pasar), ese caso suspende con el motivo y la eval sigue: una eval que se
-    para en el caso cinco no dice nada de los otros ocho."""
+    para en el caso tres no dice nada de los otros cuatro."""
     resultados = []
     for caso in casos:
         try:

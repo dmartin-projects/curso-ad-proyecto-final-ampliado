@@ -24,7 +24,11 @@ class Conversacion(ModeloConFechas):
 
     class Meta:
         ordering = ["-actualizado", "-id"]
-        indexes = [models.Index(fields=["usuario", "hogar", "-actualizado"], name="asistente_conv_reciente")]
+        indexes = [
+            models.Index(fields=["usuario", "hogar", "-actualizado"], name="asistente_conv_reciente"),
+            # Módulo 107: la purga busca las más antiguas de TODOS (antiguas()), y la de arriba empieza por la persona
+            models.Index(fields=["actualizado"], name="asistente_conv_antigua"),
+        ]
 
     def __str__(self):
         return self.titulo or f"Conversación {self.pk}"

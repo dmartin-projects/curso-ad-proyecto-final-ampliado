@@ -117,3 +117,17 @@ def test_renunciar_lo_deja_ilegible_con_el_motivo_sin_abrirlo():
     r = casa.indexar_.ejecutar(IndexarDocumentoInputDTO(HOGAR, documento_id, renunciar="Agota la memoria."))
     assert (r.estado, casa.documentos.documentos[documento_id].motivo) == ("ilegible", "Agota la memoria.")
     assert not casa.indice.trozos
+
+
+def test_los_vectores_se_calculan_fuera_de_la_transaccion_que_bloquea_el_documento():
+    """Revisión del 100b: con cientos de trozos son segundos de CPU; mientras, cambiar o borrar el documento esperaría."""
+
+    class Vigilado(EmbeddingsFake):
+        def documentos(self, textos):
+            dentro.append(bool(casa.uow._copias))  # ¿hay una transacción abierta?
+            return super().documentos(textos)
+
+    dentro: list[bool] = []
+    casa = CasaConDocumentos(Vigilado())
+    r = casa.indexar(casa.subir(ANA, CONTRATO).documento.id)
+    assert r.embebidos > 0 and dentro == [False]

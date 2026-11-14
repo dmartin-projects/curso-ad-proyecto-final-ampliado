@@ -3,8 +3,8 @@
 ha cambiado. Reindexar un documento que no ha cambiado no llama al modelo; renombrarlo (el nombre va en el texto que se
 embebe) recalcula sus trozos; cambiar un modelo de embeddings recalcula todos, pero de uno en uno, sin parar el chat.
 
-La lectura (y el OCR, que tarda) va FUERA de la transacción: mientras, nada está bloqueado. Lo que se escribe (los
-trozos y el estado del documento) va junto: o los dos o ninguno."""
+La lectura (y el OCR, que tarda) y los vectores van FUERA de la transacción: mientras, nada está bloqueado. Lo que se
+escribe (los trozos y el estado del documento) va junto: o los dos o ninguno."""
 
 from asistente.application.indexar_documento_use_case.dtos.indexar_documento_input_dto import IndexarDocumentoInputDTO
 from asistente.application.indexar_documento_use_case.dtos.indexar_documento_output_dto import (
@@ -46,6 +46,10 @@ class IndexarDocumentoUseCase(IIndexarDocumentoUseCase):
             return self._ilegible(entrada, e.mensaje)
         trozos = trocear_documento(documento.id, documento.nombre, paginas)
         modelo = self._modelo()
+        # Los vectores, también FUERA del bloqueo (CPU: segundos con cientos de trozos): mientras, cambiar_documento y
+        # borrar_documento no esperan. Con las huellas de ahora; dentro, si han cambiado entre medias, se repite
+        antes = {} if entrada.reconstruir else self.indice.huellas(documento.id)
+        vectores, modelo = self._vectores([t for t in trozos if antes.get(t.clave) != (t.huella, modelo)], modelo)
         with self.uow:
             # Otra vez, y bloqueado: extraer (con OCR) puede tardar minutos, y en ese rato alguien puede haberlo hecho
             # privado. Los trozos se guardan con el permiso de AHORA, y cambiar_documento espera a que terminemos
@@ -54,12 +58,8 @@ class IndexarDocumentoUseCase(IIndexarDocumentoUseCase):
                 self.indice.borrar_documento(documento.id)
             guardadas = self.indice.huellas(documento.id)
             cambiados = [t for t in trozos if guardadas.get(t.clave) != (t.huella, modelo)]
-            vectores = None
-            if cambiados and modelo:
-                try:
-                    vectores = self.embeddings.documentos([t.para_indexar for t in cambiados])
-                except EmbeddingsNoDisponiblesException:
-                    modelo = ""  # sin vector: se encuentra por texto, y se completa la próxima vez
+            if guardadas != antes and not entrada.reconstruir:  # otro indexado ha escrito entre medias: rara vez
+                vectores, modelo = self._vectores(cambiados, modelo)
             self.indice.guardar(
                 documento.hogar_id, documento.visibilidad, documento.subido_por_id, cambiados, vectores, modelo
             )
@@ -79,6 +79,16 @@ class IndexarDocumentoUseCase(IIndexarDocumentoUseCase):
             documento.ilegible(motivo)
             self.documentos.guardar(documento)
         return IndexarDocumentoOutputDTO(documento.estado.value, 0, 0, 0, 0, "")
+
+    def _vectores(self, cambiados, modelo: str):
+        """Los vectores de los trozos que han cambiado, o None (sin modelo, o sin servicio: se encuentran por texto, y
+        se completan la próxima vez). Devuelve también el modelo con el que se guardan ("" si no hay vectores)."""
+        if not cambiados or not modelo:
+            return None, modelo
+        try:
+            return self.embeddings.documentos([t.para_indexar for t in cambiados]), modelo
+        except EmbeddingsNoDisponiblesException:
+            return None, ""
 
     def _modelo(self) -> str:
         if self.embeddings is None:

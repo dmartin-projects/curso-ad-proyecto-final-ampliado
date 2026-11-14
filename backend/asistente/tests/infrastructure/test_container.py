@@ -136,3 +136,12 @@ def test_ambos_lleva_el_chat_y_consultar_sql_aunque_este_apagada(settings):  # m
         nombres = list(container.agente_ambos().tools)
         assert nombres[-1] == "consultar_sql"
         assert "resumen_mes" in nombres and "grafico" in nombres
+
+
+def test_un_modelo_sin_precio_no_deja_arrancar(settings):  # revisión del 98: si no, no contaría para la cuota
+    from asistente.infrastructure.tarifas.comprobar_precios import modelos_con_precio
+
+    assert modelos_con_precio() == []
+    settings.ASISTENTE_MODELOS_RESERVA = ["modelo-nuevo"]
+    [error] = modelos_con_precio()
+    assert error.id == "asistente.E001" and "modelo-nuevo" in error.msg

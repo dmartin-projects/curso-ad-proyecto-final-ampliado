@@ -5,7 +5,7 @@
    puedes ver no llega ni a la lista de candidatos, así que tampoco al modelo (ni a su contexto, ni a un log).
 2. Sin reescribir ni reordenar con el modelo auxiliar: las preguntas sobre documentos suelen llevar las palabras del
    documento ("la garantía de la lavadora", "permanencia del contrato de la luz") y la búsqueda por texto las
-   encuentra. Añadirlo es el ejercicio 2: con el conjunto de evaluación (módulo 103) se mide si compensa.
+   encuentra. Si compensa añadirlos se mide con un conjunto de evaluación (módulo 103), como en el 100.
 """
 
 import logging

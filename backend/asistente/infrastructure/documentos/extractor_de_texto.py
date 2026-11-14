@@ -176,7 +176,7 @@ def _html(contenido: bytes) -> str:
     for oculto in sopa(["script", "style", "noscript", "template", "head", "svg", "iframe"]):
         oculto.decompose()
     for oculto in sopa.select('[hidden], [aria-hidden="true"], [style*="display:none"], [style*="display: none"]'):
-        oculto.decompose()  # lo que no se ve tampoco se indexa: es donde se esconde una inyección (módulo 102)
+        oculto.decompose()  # lo obvio de lo que no se ve (no todo: la barrera es la del módulo 102)
     for tabla in sopa.find_all("table"):
         filas = [[c.get_text(" ", strip=True) for c in tr.find_all(["td", "th"])] for tr in tabla.find_all("tr")]
         tabla.replace_with(sopa.new_string("\n\n" + _tabla(filas) + "\n\n"))

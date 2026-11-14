@@ -33,6 +33,22 @@ def test_convierte_y_guarda_el_tipo_de_una_fecha_pasada():
 
 
 @respx.mock
+def test_hoy_antes_de_que_publique_el_bce_se_guarda_solo_una_hora(monkeypatch):
+    """La fecha de hoy a las 10:00: Frankfurter da el tipo de ayer. Guardarlo 30 días bajo la clave de hoy haría que
+    mañana la misma pregunta diera ese tipo, que ya no es el de ese día."""
+    from asistente.infrastructure.externos import frankfurter_tipo_de_cambio as modulo
+
+    hoy = date.today()
+    respx.get(f"{URL}{hoy.isoformat()}").respond(
+        json={"amount": 1.0, "base": "USD", "date": "2026-01-01", "rates": {"EUR": 0.9}}
+    )
+    guardados = []
+    monkeypatch.setattr(modulo.cache, "set", lambda clave, valor, timeout: guardados.append(timeout))
+    adapter().convertir(Decimal("10"), "USD", "EUR", hoy)
+    assert guardados == [modulo.UNA_HORA]
+
+
+@respx.mock
 def test_sin_fecha_el_ultimo():
     respx.get(f"{URL}latest").respond(
         json={"amount": 1.0, "base": "USD", "date": "2026-10-29", "rates": {"EUR": 0.8985}}

@@ -3,7 +3,8 @@
 laborable, hacia las 16:00 CET. Una API de terceros, con sus reglas:
 
 - timeout corto, reintentos de lo transitorio y circuit breaker: los de ServicioHttp, como todos los servicios externos;
-- caché: el tipo de una fecha pasada no cambia nunca (30 días en Redis); el último, como mucho una hora;
+- caché: el tipo de una fecha pasada no cambia nunca (30 días en Redis); el último, o el de hoy antes de que el BCE
+  lo publique (llega el del día anterior), como mucho una hora;
 - sus errores, traducidos: una moneda que no existe es un error del usuario (MonedaDesconocidaException); que no
   responda, ServicioExternoNoDisponibleException. La tool decide qué le dice al modelo.
 """
@@ -47,7 +48,10 @@ class TipoDeCambioFrankfurter(ITipoDeCambio):
             return Decimal(guardado[0]), date.fromisoformat(guardado[1])
         datos = self._pedir(fecha.isoformat() if fecha else "latest", {"base": de, "symbols": a})
         tipo, fecha_del_tipo = Decimal(str(datos["rates"][a])), date.fromisoformat(datos["date"])
-        cache.set(clave, (str(tipo), fecha_del_tipo.isoformat()), timeout=UN_MES if fecha else UNA_HORA)
+        # Definitivo si es el de ese mismo día o el día ya pasó (un sábado se queda con el del viernes). El de hoy antes
+        # de las 16:00 es el de ayer: guardarlo un mes bajo la clave de hoy daría mañana el tipo equivocado
+        definitivo = fecha is not None and (fecha_del_tipo == fecha or fecha < date.today())
+        cache.set(clave, (str(tipo), fecha_del_tipo.isoformat()), timeout=UN_MES if definitivo else UNA_HORA)
         return tipo, fecha_del_tipo
 
     def _pedir(self, ruta: str, parametros: dict) -> dict:

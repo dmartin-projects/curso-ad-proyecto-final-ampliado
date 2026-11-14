@@ -8,8 +8,10 @@ def describir_dispositivo(user_agent: str) -> str:
     no para identificar a nadie: el user agent lo escribe el navegador y se puede falsificar."""
     ua = user_agent or ""
     navegador = next(
-        (n for patron, n in (("Edg/", "Edge"), ("OPR/", "Opera"), ("Firefox/", "Firefox"), ("Chrome/", "Chrome"),
-                             ("Safari/", "Safari")) if patron in ua),
+        # En iOS todos usan WebKit y dicen "Safari/": Chrome se delata con CriOS/, Firefox con FxiOS/, Edge con EdgiOS/
+        (n for patron, n in (("Edg/", "Edge"), ("EdgiOS/", "Edge"), ("OPR/", "Opera"), ("Firefox/", "Firefox"),
+                             ("FxiOS/", "Firefox"), ("Chrome/", "Chrome"), ("CriOS/", "Chrome"), ("Safari/", "Safari"))
+         if patron in ua),
         "Navegador",
     )  # fmt: skip
     sistema = next(

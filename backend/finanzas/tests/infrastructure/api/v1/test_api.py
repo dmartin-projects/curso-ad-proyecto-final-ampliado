@@ -165,6 +165,15 @@ def test_recategorizar_en_bloque_solo_del_hogar(cliente, escenario):
     assert sorted(int(r.object_id) for r in auditados) == sorted(m.pk for m in mios)
 
 
+def test_recategorizar_mas_de_1000_es_un_400_con_el_mensaje_del_dominio(cliente, escenario):
+    hogar, roles, _, comida, _ = escenario
+    r = cliente(roles["miembro"]).post(
+        f"{url(hogar)}recategorizar/", {"ids": list(range(1, 1002)), "categoria": comida.pk}, format="json"
+    )
+    assert r.status_code == 400
+    assert r.json()["errors"] == {"ids": ["Como mucho 1.000 movimientos de una vez."]}
+
+
 def leer(respuesta) -> bytes:
     """El CSV es un generador ASÍNCRONO (va en streaming con ASGI): el cliente de test es síncrono, así que se recorre
     en un bucle de eventos aparte. thread_sensitive=True lo devuelve a este hilo: la misma conexión y transacción."""

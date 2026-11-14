@@ -8,6 +8,7 @@ from core.domain.vo.dinero import Dinero
 from core.domain.vo.mes import Mes
 from finanzas.domain.enums.origen import Origen
 from finanzas.domain.exceptions.concepto_vacio_exception import ConceptoVacioException
+from finanzas.domain.exceptions.demasiados_movimientos_exception import DemasiadosMovimientosException
 from finanzas.domain.exceptions.fecha_futura_exception import FechaFuturaException
 from finanzas.domain.exceptions.importe_cero_exception import ImporteCeroException
 from finanzas.domain.exceptions.movimiento_ya_conciliado_exception import MovimientoYaConciliadoException
@@ -25,6 +26,17 @@ def comprobar_fecha(fecha: date, hoy: date) -> date:
     if fecha > hoy:
         raise FechaFuturaException()
     return fecha
+
+
+MAXIMO_EN_BLOQUE = 1000  # un IN (…), sus BOs y sus registros de auditoría: más, mejor por partes
+
+
+def comprobar_en_bloque(ids) -> list[int]:
+    """Los ids de una operación en bloque, sin repetir. Vale para la API, el backoffice, un comando o una tool."""
+    unicos = list(dict.fromkeys(ids))
+    if len(unicos) > MAXIMO_EN_BLOQUE:
+        raise DemasiadosMovimientosException()
+    return unicos
 
 
 def normalizar_etiquetas(etiquetas) -> list[str]:

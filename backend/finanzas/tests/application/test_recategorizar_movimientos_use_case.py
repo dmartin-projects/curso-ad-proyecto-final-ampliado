@@ -11,6 +11,7 @@ from finanzas.application.recategorizar_movimientos_use_case.dtos.recategorizar_
 )
 from finanzas.domain.events.movimientos_recategorizados_event import MovimientosRecategorizadosEvent
 from finanzas.domain.exceptions.categoria_no_encontrada_exception import CategoriaNoEncontradaException
+from finanzas.domain.exceptions.demasiados_movimientos_exception import DemasiadosMovimientosException
 from finanzas.tests.fakes.mundo import HOGAR, OTRO_HOGAR, actor
 
 
@@ -65,3 +66,15 @@ def test_recategorizar_tambien_audita(mundo):  # lo pida la API o el backoffice
             {"categoria": ["None", str(super_.id)], "revisado": ["False", "True"]},
         )
     ]
+
+
+def test_el_tope_de_1000_es_del_use_case_no_solo_del_serializer(mundo):
+    # Un comando o una tool no pasan por RecategorizarSerializer: el tope tiene que estar aquí
+    super_ = mundo.categoria("Súper")
+    with pytest.raises(DemasiadosMovimientosException):
+        mundo.recategorizar.ejecutar(RecategorizarMovimientosInputDTO(HOGAR, actor(), tuple(range(1, 1002)), super_.id))
+    assert mundo.eventos.publicados == []
+    # Los repetidos cuentan una vez: 1.000 distintos (y uno repetido) sí pasan
+    m = mundo.movimiento()
+    ids = (m.id, *range(10_000, 10_999), m.id)
+    assert mundo.recategorizar.ejecutar(RecategorizarMovimientosInputDTO(HOGAR, actor(), ids, super_.id)) == 1

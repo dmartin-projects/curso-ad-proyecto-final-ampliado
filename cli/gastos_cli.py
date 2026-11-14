@@ -28,6 +28,7 @@ import secrets
 import sys
 import time
 import webbrowser
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -193,7 +194,7 @@ def almacen_por_defecto():
         keyring = None
     if keyring is not None and not isinstance(keyring.get_keyring(), SinLlavero):
         return AlmacenLlavero(keyring)
-    ruta = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "gastos-cli" / "tokens.json"
+    ruta = _directorio() / "tokens.json"
     print(f"(sin llavero del sistema: el refresh token se guarda en {ruta}, con permisos 600)", file=sys.stderr)
     return AlmacenArchivo(ruta)
 
@@ -298,8 +299,43 @@ def login_dispositivo(
     raise ErrorOAuth("El código ha caducado: vuelve a empezar.")
 
 
+def _directorio() -> Path:
+    return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "gastos-cli"
+
+
+@contextmanager
+def _de_uno_en_uno():
+    """Leer, canjear y guardar el refresh token, de una orden en una aunque se lancen varias a la vez (un bucle con
+    &, un cron y una a mano). El refresh token rota sin periodo de gracia: si dos canjean el mismo, el servidor ve
+    el segundo como robado y revoca la familia entera, y las dos se quedan sin sesión. Un cerrojo de archivo (flock
+    en Linux y macOS, msvcrt en Windows), que el sistema suelta solo si el proceso muere."""
+    ruta = _directorio() / "refresco.lock"
+    ruta.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with open(ruta, "a+") as f:
+        if os.name == "nt":
+            import msvcrt
+
+            msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(f, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            if os.name == "nt":
+                msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(f, fcntl.LOCK_UN)
+
+
 def access_token(http: httpx.Client, almacen, *, emisor: str = EMISOR) -> str:
     """Un access token nuevo con el refresh token guardado, que ROTA: se guarda el nuevo (el viejo ya no vale)."""
+    with _de_uno_en_uno():
+        return _canjear(http, almacen, emisor)
+
+
+def _canjear(http: httpx.Client, almacen, emisor: str) -> str:
     sesion = leer_sesion(almacen, emisor)
     if sesion is None:
         raise ErrorOAuth("No has entrado: gastos-cli login")

@@ -139,6 +139,30 @@ def test_login_y_la_api_desde_la_terminal(emisor, ana, almacen):
             cli.access_token(http, almacen, emisor=emisor)
 
 
+def test_dos_ordenes_a_la_vez_no_revocan_la_sesion(emisor, ana, almacen, tmp_path, monkeypatch):
+    """El refresh token rota sin periodo de gracia: dos canjes del mismo revocarían la familia. El cerrojo los pone
+    en fila: cada una canjea el que dejó la anterior."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    with httpx.Client(timeout=10) as http:
+        cli.login(http, almacen, emisor=emisor, abrir=navegador())
+        errores, tokens = [], []
+
+        def orden():
+            try:
+                with httpx.Client(timeout=10) as propio:
+                    tokens.append(cli.access_token(propio, almacen, emisor=emisor))
+            except Exception as e:  # noqa: BLE001 — se comprueba abajo
+                errores.append(e)
+
+        hilos = [threading.Thread(target=orden) for _ in range(3)]
+        for h in hilos:
+            h.start()
+        for h in hilos:
+            h.join(timeout=30)
+        assert errores == [] and len(tokens) == 3
+        assert cli.access_token(http, almacen, emisor=emisor)  # y la sesión sigue viva
+
+
 def test_si_la_persona_cancela(emisor, ana, almacen):
     with httpx.Client(timeout=10) as http, pytest.raises(cli.ErrorOAuth, match="access_denied"):
         cli.login(http, almacen, emisor=emisor, abrir=navegador(permitir=False))

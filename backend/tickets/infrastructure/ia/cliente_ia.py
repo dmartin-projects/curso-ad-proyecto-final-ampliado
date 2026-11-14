@@ -20,7 +20,8 @@ from tickets.infrastructure.ia.datos_ticket_serializer import validar
 from tickets.infrastructure.ia.respuesta_ia_exception import RespuestaIAException
 from tickets.infrastructure.ia.transitorio_ia_exception import TransitorioIAException
 
-breaker_ia = CircuitBreaker("ia", umbral=5, enfriamiento=120)
+# Solo cuenta lo transitorio: un RespuestaIAException (un ticket que el modelo no entiende) es culpa del ticket
+breaker_ia = CircuitBreaker("ia", umbral=5, enfriamiento=120, cuentan=(TransitorioIAException,))
 
 # Módulo 84, ejercicio 3: cuánto tarda la IA, por modelo. Cubos pensados para un LLM (de 10 ms a 30 s): con
 # los cubos por defecto el p95 no diría nada (lo mismo que con la duración de las tareas, §2).

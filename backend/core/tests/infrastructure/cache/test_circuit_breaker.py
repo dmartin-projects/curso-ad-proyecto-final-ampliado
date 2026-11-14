@@ -54,3 +54,42 @@ def test_abierto_a_mano_no_deja_pasar():
     breaker.abrir(30)
     with pytest.raises(CircuitoAbiertoException):
         breaker.llamar(lambda: "no llega")
+
+
+class _Ilegible(Exception):
+    pass
+
+
+class _Caido(Exception):
+    pass
+
+
+def _lanza(error):
+    def funcion():
+        raise error
+
+    return funcion
+
+
+def test_solo_cuenta_lo_que_dice_que_el_servicio_no_esta():
+    """Un ticket ilegible (la IA contesta, pero con algo que no vale) no es un proveedor caído: cinco seguidos de un
+    mismo usuario abrían el circuito para todos los hogares (módulo 74)."""
+    breaker = CircuitBreaker("prueba-ilegible", umbral=3, enfriamiento=60, cuentan=(_Caido,))
+    for _ in range(5):
+        with pytest.raises(_Ilegible):
+            breaker.llamar(_lanza(_Ilegible("JSON roto")))
+    assert not breaker.abierto
+    for _ in range(3):
+        with pytest.raises(_Caido):
+            breaker.llamar(_lanza(_Caido("503")))
+    assert breaker.abierto
+
+
+def test_semiabierto_se_cierra_si_el_servicio_contesta_aunque_sea_mal():
+    breaker = CircuitBreaker("prueba-contesta", umbral=1, enfriamiento=60, cuentan=(_Caido,))
+    with pytest.raises(_Caido):
+        breaker.llamar(_lanza(_Caido("503")))
+    cache.delete(breaker.clave_abierto)  # pasa el enfriamiento: semiabierto
+    with pytest.raises(_Ilegible):
+        breaker.llamar(_lanza(_Ilegible("JSON")))
+    assert not breaker.abierto and not cache.get(breaker.clave_por_probar)  # contestó: cerrado

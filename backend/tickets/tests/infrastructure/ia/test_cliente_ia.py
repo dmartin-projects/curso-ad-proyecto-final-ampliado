@@ -144,3 +144,11 @@ def test_el_cliente_de_la_ia_se_reutiliza_en_el_proceso():
     with ClienteIA.desde_settings() as segundo:
         assert segundo is primero  # el mismo httpx.Client: sus conexiones abiertas se reutilizan
         assert not segundo._http.is_closed  # salir del with no cierra el del proceso
+
+
+def test_el_circuito_de_la_ia_solo_cuenta_lo_transitorio():
+    """Un ticket que el modelo no entiende (RespuestaIAException) es culpa del ticket, no del proveedor."""
+    from tickets.infrastructure.ia.cliente_ia import breaker_ia
+    from tickets.infrastructure.ia.transitorio_ia_exception import TransitorioIAException
+
+    assert breaker_ia.cuentan == (TransitorioIAException,)

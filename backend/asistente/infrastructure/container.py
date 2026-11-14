@@ -20,6 +20,12 @@ from asistente.application.ayuda.buscador_de_ayuda import BuscadorDeAyuda
 from asistente.application.barrer_archivos_use_case.barrer_archivos_use_case import BarrerArchivosUseCase
 from asistente.application.borrar_documento_use_case.borrar_documento_use_case import BorrarDocumentoUseCase
 from asistente.application.borrar_documento_use_case.i_borrar_documento_use_case import IBorrarDocumentoUseCase
+from asistente.application.borrar_privados_de_quien_se_va_use_case.borrar_privados_de_quien_se_va_use_case import (
+    BorrarPrivadosDeQuienSeVaUseCase,
+)
+from asistente.application.borrar_privados_de_quien_se_va_use_case.i_borrar_privados_de_quien_se_va_use_case import (
+    IBorrarPrivadosDeQuienSeVaUseCase,
+)
 from asistente.application.cambiar_documento_use_case.cambiar_documento_use_case import CambiarDocumentoUseCase
 from asistente.application.cambiar_documento_use_case.i_cambiar_documento_use_case import ICambiarDocumentoUseCase
 from asistente.application.cancelar_analisis_use_case.cancelar_analisis_use_case import CancelarAnalisisUseCase
@@ -880,6 +886,16 @@ def indexar_documento() -> IIndexarDocumentoUseCase:
         extractor=ExtractorDeTexto(),
         indice=IndiceDeDocumentosPG(),
         embeddings=embeddings(descargar=True),  # en el worker: puede traer el modelo la primera vez
+        uow=UnidadDeTrabajoDjango(),
+    )
+
+
+def borrar_privados_de_quien_se_va() -> IBorrarPrivadosDeQuienSeVaUseCase:  # revisión del 100b
+    return BorrarPrivadosDeQuienSeVaUseCase(
+        documentos=DocumentoCommandRepositoryORM(),
+        indice=IndiceDeDocumentosPG(),
+        almacen=AlmacenDjango(),
+        membresias=MembresiasEnHogares(),
         uow=UnidadDeTrabajoDjango(),
     )
 

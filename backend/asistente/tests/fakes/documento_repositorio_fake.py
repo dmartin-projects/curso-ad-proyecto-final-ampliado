@@ -42,6 +42,13 @@ class DocumentoRepositorioFake(IDocumentoCommandRepository, IDocumentoQueryServi
     def todos(self):
         return [(d.hogar_id, d.id) for d in self.documentos.values()]
 
+    def privados_de(self, usuario_id):
+        return [
+            copy.copy(d)
+            for d in self.documentos.values()
+            if d.subido_por_id == usuario_id and d.visibilidad == VisibilidadDeDocumento.PRIVADO
+        ]
+
     def listar(self, lector):
         return [
             DocumentoListado(

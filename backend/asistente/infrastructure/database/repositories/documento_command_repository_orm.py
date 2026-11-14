@@ -48,6 +48,10 @@ class DocumentoCommandRepositoryORM(IDocumentoCommandRepository):
     def todos(self):
         return list(DocumentoModel.objects.order_by("id").values_list("hogar_id", "id"))
 
+    def privados_de(self, usuario_id):
+        filas = DocumentoModel.objects.filter(subido_por_id=usuario_id, visibilidad=VisibilidadDeDocumento.PRIVADO)
+        return [_bo(f) for f in filas.order_by("id")]
+
 
 def _bo(f: DocumentoModel) -> DocumentoDelHogar:
     return DocumentoDelHogar(

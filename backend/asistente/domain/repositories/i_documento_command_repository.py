@@ -30,3 +30,7 @@ class IDocumentoCommandRepository(ABC):
     @abstractmethod
     def todos(self) -> list[tuple[int, int]]:
         """(hogar_id, documento_id) de todos: para reindexar."""
+
+    @abstractmethod
+    def privados_de(self, usuario_id: int) -> list[DocumentoDelHogar]:
+        """Los privados que subió esa persona, en todos sus hogares (al salir de uno o borrar su cuenta)."""

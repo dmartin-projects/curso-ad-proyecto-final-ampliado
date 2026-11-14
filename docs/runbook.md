@@ -156,6 +156,53 @@ docker builder prune -f
 
 Los logs de los contenedores rotan solos (10 MB × 3 por servicio). Si es PostgreSQL: `dc exec db psql -U gastos -c "select pg_size_pretty(pg_database_size('gastos'))"`.
 
+## El asistente (módulos 93-107)
+
+Lo primero, siempre: cómo está. El panel "Gastos · asistente" de Grafana, y desde el servidor:
+
+```bash
+dc exec web python manage.py interruptor_asistente estado
+curl -fsS -H "Authorization: Bearer …" https://api.gastos.tudominio.com/api/v1/hogares/1/asistente/estado/   # activo, motivo
+```
+
+### El proveedor cae (Groq o Anthropic)
+
+Síntoma: la alerta "El asistente no está disponible" con motivo `sin_modelos`, o el panel "Llamadas al modelo que fallan" en rojo. No hay que hacer nada para que la app siga: el asistente contesta 503 y el resto de Gastos funciona igual (módulo 107). Los circuitos (módulo 94) vuelven a probar cada 2 minutos.
+
+1. Mira la página de estado del proveedor (status.groq.com, status.anthropic.com) y los errores: `dc logs --since 15m worker-asistente web | grep -i "llm\|circuito"`.
+2. Si va para largo y hay clave del otro proveedor: un modelo suyo de reserva (`ASISTENTE_MODELOS_RESERVA` en `infra/entornos/produccion.env`, por ejemplo `claude-haiku-5-5`), commit y desplegar. Ojo: el auxiliar y el clasificador de inyecciones siguen en Groq (módulo 106 §7).
+3. Al volver, nada: los circuitos se cierran solos con la primera llamada que va bien.
+
+### El coste se dispara
+
+Síntoma: la alerta "El asistente gasta más de lo previsto" (más de lo normal en una hora).
+
+```bash
+dc exec web python manage.py coste_asistente --por-canal        # el mes, por hogar y por canal: ¿un hogar en bucle?
+dc exec web python manage.py plan_asistente --hogar 42 basico   # ese hogar, a la cuota más baja, si abusa
+dc exec web python manage.py interruptor_asistente apagar --motivo "Coste disparado"   # si no se sabe de dónde viene
+```
+
+Las cuotas (módulo 98) ya cortan a cada persona y a cada hogar; un gasto que se dispara con las cuotas en su sitio suele ser un modelo sin precio (el *system check* `asistente.E001` no deja arrancar) o un cambio de precios del proveedor: revisa `ASISTENTE_PRECIOS` contra su página.
+
+### Una inyección nueva (un concepto o un ticket con instrucciones que pasan)
+
+1. **Apagar ya**, sin reiniciar: `dc exec web python manage.py interruptor_asistente apagar --motivo "Inyección: …"`. No caduca: sigue apagado hasta que alguien lo encienda (la alerta lo recuerda mientras tanto). Apaga también el servidor MCP y los análisis que esperaban en la cola.
+2. Buscar el texto: los 👎 de la cola (`dc exec web python manage.py valoraciones`) y los avisos del clasificador en el log (`"Posible prompt injection"`, sin el texto: el origen y la puntuación dicen qué *tool*).
+3. Convertirlo en un caso del golden set (módulo 103, reescrito sobre la casa de los tests) y en un caso de `probar_detector` (módulo 102); arreglar (el *prompt*, la *tool*, el umbral); desplegar.
+4. `dc exec web python manage.py interruptor_asistente encender`.
+
+### Rotar la clave de Groq o de Anthropic
+
+Si se ha filtrado o toca rotarla. Sin cortes: los dos proveedores admiten dos claves activas a la vez.
+
+1. Crear la nueva en la consola del proveedor (con su límite de gasto). No borrar aún la vieja.
+2. En tu máquina, `sops edit infra/secretos/produccion.env`: la nueva en `GROQ_API_KEY` (o `ANTHROPIC_API_KEY`). Commit y PR. Nunca en un *commit* en claro, en un *log* ni en un *cassette*.
+3. Desplegar: el `.env` se regenera y `desplegar.sh` recrea `web`, `worker-asistente` y los demás con la nueva.
+4. Comprobar que contesta (`interruptor_asistente estado`, una pregunta en el chat) y **revocar la vieja** en la consola. Si se filtró, revócala ya en el paso 1: unos minutos de 503 son mejores que una clave ajena gastando a tu nombre.
+
+Staging tiene su propia clave (`infra/secretos/staging.env`), con su límite de gasto: se rota igual y por separado.
+
 ## Contactos y accesos
 
 - Errores: Sentry (proyecto `gastos`). Disponibilidad: UptimeRobot. Copias y tareas: Healthchecks.io.

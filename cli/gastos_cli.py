@@ -103,7 +103,9 @@ def comprobar_vuelta(parametros: dict | None, *, state: str, emisor: str) -> str
 
 
 # ── El ID token (OIDC Core §3.1.3.7) ──
-def validar_id_token(id_token: str, *, jwks: dict, emisor: str, client_id: str, nonce: str) -> dict:
+def validar_id_token(
+    id_token: str, *, jwks: dict, emisor: str, client_id: str, nonce: str, access_token: str | None = None
+) -> dict:
     cabecera = jwt.get_unverified_header(id_token)
     if cabecera.get("alg") != "RS256":
         # Nunca "none" (sin firma) ni HS256 (alguien que firma con la clave PÚBLICA como si fuera un secreto)
@@ -125,6 +127,12 @@ def validar_id_token(id_token: str, *, jwks: dict, emisor: str, client_id: str, 
         raise ErrorOAuth(f"ID token no válido: {e}") from e
     if not hmac.compare_digest(claims.get("nonce", ""), nonce):
         raise ErrorOAuth("El nonce no coincide: este ID token no es de esta petición (¿replay?).")
+    # at_hash (OIDC Core §3.1.3.8): en el flujo con code es opcional, porque los dos tokens llegan juntos del token
+    # endpoint por TLS. Si viene, se comprueba: la mitad izquierda del SHA-256 del access token, en base64url
+    if access_token is not None and "at_hash" in claims:
+        mitad = hashlib.sha256(access_token.encode()).digest()[:16]
+        if not hmac.compare_digest(claims["at_hash"], base64.urlsafe_b64encode(mitad).rstrip(b"=").decode()):
+            raise ErrorOAuth("El at_hash no coincide: el access token no es el de este ID token.")
     return claims
 
 
@@ -243,7 +251,7 @@ def login(http: httpx.Client, almacen, *, emisor: str = EMISOR, scopes: str = SC
     tokens = r.json()
     claims = validar_id_token(
         tokens["id_token"], jwks=jwks_con_kid(http, meta, tokens["id_token"]), emisor=emisor, client_id=CLIENT_ID,
-        nonce=nonce,
+        nonce=nonce, access_token=tokens["access_token"],
     )  # fmt: skip
     guardar_sesion(almacen, emisor, CLIENT_ID, tokens["refresh_token"])  # el access token NO: vive lo que el comando
     return claims

@@ -359,3 +359,18 @@ def test_login_desde_un_dispositivo_errores(errores, mensaje):
     with httpx.Client(transport=httpx.MockTransport(servidor)) as http, pytest.raises(cli.ErrorOAuth, match=mensaje):
         cli.login_dispositivo(http, None, emisor="https://g/api/oauth", dormir=esperas.append, avisar=lambda m: None)
     assert esperas == ([5, 10] if errores[0] == "slow_down" else [5, 5])
+
+
+def test_at_hash_si_viene_se_comprueba(clave):
+    # La mitad izquierda del SHA-256 del access token, en base64url (OIDC Core §3.1.3.6)
+    import base64
+    import hashlib
+
+    pem, jwks = clave
+    at_hash = base64.urlsafe_b64encode(hashlib.sha256(b"gst_at_bueno").digest()[:16]).rstrip(b"=").decode()
+    token = firmar(pem, at_hash=at_hash)
+    datos = {"jwks": jwks, "emisor": EMISOR, "client_id": CLIENTE, "nonce": NONCE}
+    assert cli.validar_id_token(token, access_token="gst_at_bueno", **datos)["sub"] == "1"
+    with pytest.raises(cli.ErrorOAuth, match="at_hash"):
+        cli.validar_id_token(token, access_token="gst_at_de_otro", **datos)
+    assert cli.validar_id_token(firmar(pem), access_token="gst_at_bueno", **datos)  # sin at_hash: opcional con code

@@ -4,7 +4,7 @@ from datetime import date, datetime
 
 
 class IReloj(ABC):
-    """Qué día es hoy y qué hora es. En Django, los de verdad; en los tests, fijos."""
+    """Qué día es hoy (en la zona que se pida) y qué hora es (aware, en UTC). En Django, los de verdad; en los tests, fijos."""
 
     @abstractmethod
     def hoy(self, zona: str | None = None) -> date:

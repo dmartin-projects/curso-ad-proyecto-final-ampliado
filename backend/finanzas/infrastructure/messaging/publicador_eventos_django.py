@@ -68,6 +68,11 @@ class PublicadorEventosDjango(IPublicadorEventos):
                     _al_confirmar_movimientos_cambiados(MovimientoModel, hogar_id, meses)
                 case CategoriasCambiadasEvent(hogar_id=hogar_id):
                     transaction.on_commit(lambda hogar_id=hogar_id: dashboard_cache.invalidar(hogar_id))
+                    transaction.on_commit(
+                        lambda hogar_id=hogar_id: finanzas_signals.categorias_cambiadas.send_robust(
+                            sender=CategoriasCambiadasEvent, hogar_id=hogar_id
+                        )
+                    )
                 case PresupuestosCambiadosEvent(hogar_id=hogar_id, meses=meses):
                     _al_confirmar_movimientos_cambiados(PresupuestoModel, hogar_id, meses)  # comprobar esos meses
                 case PresupuestoSuperadoEvent(presupuesto_id=pk, gastado=gastado):

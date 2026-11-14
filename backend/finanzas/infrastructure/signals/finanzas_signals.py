@@ -13,3 +13,7 @@ movimientos_cambiados = Signal()
 
 # Argumentos: presupuesto (el modelo de Django, con `gastado` y su categoría). Lo escuchan las notificaciones (76).
 presupuesto_superado = Signal()
+
+# Argumentos: hogar_id. Una categoría creada, cambiada o borrada (revisión del módulo 83): el WebSocket avisa a los
+# demás miembros para que sus pantallas no sigan con la lista de antes hasta el staleTime. send_robust, en on_commit
+categorias_cambiadas = Signal()

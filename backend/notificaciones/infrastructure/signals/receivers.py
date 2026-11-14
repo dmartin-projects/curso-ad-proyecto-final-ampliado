@@ -12,7 +12,11 @@ from django.utils.translation import gettext_lazy as _
 
 from core.infrastructure.signals.red_de_seguridad import es_cascada
 from core.infrastructure.tasks.agrupar import agrupar
-from finanzas.infrastructure.signals.finanzas_signals import movimientos_cambiados, presupuesto_superado
+from finanzas.infrastructure.signals.finanzas_signals import (
+    categorias_cambiadas,
+    movimientos_cambiados,
+    presupuesto_superado,
+)
 from hogares.infrastructure.signals.hogares_signals import miembros_cambiados
 from hogares.models import Membresia
 from importaciones.infrastructure.signals.importaciones_signals import (
@@ -164,6 +168,12 @@ def al_superar_presupuesto(sender, presupuesto, **kwargs):
 @receiver(movimientos_cambiados, dispatch_uid="notif_movimientos_cambiados")
 def al_cambiar_movimientos(sender, hogar_id, meses, **kwargs):
     agrupar(f"ws-movimientos:{hogar_id}", 2, emitir_evento_hogar, hogar_id, "movimientos_cambiados")
+
+
+@receiver(categorias_cambiadas, dispatch_uid="notif_categorias_cambiadas")
+def al_cambiar_categorias(sender, hogar_id, **kwargs):
+    # Una categoría nueva de otro miembro: sin esto, la lista no la tendría hasta el staleTime (5 min)
+    agrupar(f"ws-categorias:{hogar_id}", 2, emitir_evento_hogar, hogar_id, "categorias_cambiadas")
 
 
 # ── Membresías: los grupos del socket dependen de ellas ──

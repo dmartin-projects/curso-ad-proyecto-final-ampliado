@@ -116,7 +116,7 @@ services:
 
   beat: # UNO solo: informes del día 1 y limpieza nocturna (módulo 78)
     <<: *backend
-    environment: { OTEL_SERVICE_NAME: gastos-beat }
+    environment: { OTEL_SERVICE_NAME: gastos-beat, METRICAS_GLOBALES: "true" } # las métricas del sistema, solo aquí
     depends_on: *tras-migrar
     command: ["celery", "-A", "config", "beat", "-l", "info",
               "--scheduler", "django_celery_beat.schedulers:DatabaseScheduler"]

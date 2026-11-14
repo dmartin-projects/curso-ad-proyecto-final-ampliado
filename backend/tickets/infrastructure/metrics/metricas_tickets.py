@@ -8,6 +8,7 @@ from django.db import connection
 from opentelemetry import metrics
 from opentelemetry.metrics import Observation
 
+from core.infrastructure.telemetry import telemetria
 from tickets.application.contar_tickets_atascados_use_case.dtos.contar_tickets_atascados_input_dto import (
     ContarTicketsAtascadosInputDTO,
 )
@@ -34,8 +35,10 @@ def _observar(_opciones):
 
 
 def registrar() -> None:
-    # Un gauge "observable": no se actualiza en el código, se LEE cuando toca exportar. Cada proceso con
-    # OpenTelemetry lo exporta (web, workers…), con el mismo valor: en Grafana se usa max(), no sum()
+    if not telemetria.metricas_globales():  # un solo proceso las exporta (Beat, en producción)
+        return
+    # Un gauge "observable": no se actualiza en el código, se LEE cuando toca exportar. Lo exporta un solo
+    # proceso (metricas_globales); en Grafana sigue con max(), por si un despliegue deja dos a la vez
     metrics.get_meter("gastos.tickets").create_observable_gauge(
         "gastos.tickets.atascados",
         callbacks=[_observar],

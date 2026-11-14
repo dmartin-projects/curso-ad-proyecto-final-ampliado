@@ -180,3 +180,13 @@ def test_la_pila_de_excepciones_encadenadas_tampoco_lleva_mensajes():
         pila = modulo.pila_sin_mensajes(error)
     assert "ana@" not in pila
     assert pila.count("Traceback") == 2 and "builtins.KeyError" in pila and pila.endswith("builtins.ValueError")
+
+
+@pytest.mark.parametrize(("valor", "esperado"), [(None, True), ("true", True), ("false", False)])
+def test_las_metricas_del_sistema_solo_desde_un_proceso(monkeypatch, valor, esperado):
+    """Un COUNT por minuto en cada proceso (web, workers, el relay…) para exportar el mismo número: no."""
+    if valor is None:
+        monkeypatch.delenv("METRICAS_GLOBALES", raising=False)
+    else:
+        monkeypatch.setenv("METRICAS_GLOBALES", valor)
+    assert modulo.metricas_globales() is esperado

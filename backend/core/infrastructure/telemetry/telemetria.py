@@ -30,6 +30,17 @@ def activo() -> bool:
     return os.environ.get("OTEL_ENABLED", "").lower() in {"1", "true", "yes"}
 
 
+def metricas_globales() -> bool:
+    """¿Exporta ESTE proceso las métricas del sistema (tickets atascados, el outbox, hogares sin cuota…)?
+
+    Son un COUNT a la base de datos por minuto: en cada proceso (web, workers, beat, el relay…) sería la
+    misma consulta repetida para exportar el mismo número. En producción solo las exporta Beat, que también
+    es uno solo (METRICAS_GLOBALES=false en el .env, true en su servicio). Sin la variable (desarrollo, tests,
+    el único proceso que hay), sí.
+    """
+    return os.environ.get("METRICAS_GLOBALES", "true").lower() in {"1", "true", "yes"}
+
+
 def configurar(servicio: str, *, exportadores=None) -> bool:
     """Prepara los proveedores de trazas, métricas y logs e instrumenta las librerías.
 

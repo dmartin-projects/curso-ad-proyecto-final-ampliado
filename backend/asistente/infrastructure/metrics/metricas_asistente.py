@@ -15,6 +15,7 @@ from asistente.application.informe_de_valoraciones_use_case.dtos.informe_de_valo
     InformeDeValoracionesInputDTO,
 )
 from asistente.infrastructure import container
+from core.infrastructure.telemetry import telemetria
 
 
 def _observar(_opciones):
@@ -53,6 +54,8 @@ def _disponible(_opciones):
 
 
 def registrar() -> None:
+    if not telemetria.metricas_globales():  # un solo proceso las exporta (Beat, en producción)
+        return
     metrics.get_meter("gastos.asistente").create_observable_gauge(
         "gastos.asistente.hogares_sin_cuota",
         callbacks=[_observar],

@@ -31,3 +31,14 @@ def test_cuenta_solo_los_que_llevan_mas_de_15_minutos_sin_moverse(telemetria, ho
     _ticket(hogar, Ticket.Estado.PROCESADO, timedelta(days=2))  # terminado hace mucho: no
 
     assert telemetria.metrica("gastos.tickets.atascados") == {(): 2}
+
+
+def test_un_proceso_sin_metricas_globales_no_registra_el_gauge(monkeypatch):
+    """En producción solo Beat lo exporta (METRICAS_GLOBALES=true en su servicio): no un COUNT por proceso."""
+    from tickets.infrastructure.metrics import metricas_tickets
+
+    monkeypatch.setenv("METRICAS_GLOBALES", "false")
+    medidores = []
+    monkeypatch.setattr("opentelemetry.metrics.get_meter", lambda nombre: medidores.append(nombre))
+    metricas_tickets.registrar()
+    assert medidores == []

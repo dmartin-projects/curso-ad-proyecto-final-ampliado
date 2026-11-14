@@ -14,6 +14,7 @@ from opentelemetry import metrics
 from opentelemetry.instrumentation.utils import suppress_instrumentation
 from opentelemetry.metrics import Observation
 
+from core.infrastructure.telemetry import telemetria
 from eventos.infrastructure.database.models.evento_pendiente_model import EventoPendiente as EventoPendienteModel
 
 
@@ -46,6 +47,8 @@ def _observar(indice: int):
 
 
 def registrar() -> None:
+    if not telemetria.metricas_globales():  # un solo proceso las exporta (Beat, en producción)
+        return
     medidor = metrics.get_meter("gastos.eventos")
     medidor.create_observable_gauge(
         "gastos.eventos.pendientes",

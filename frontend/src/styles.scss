@@ -89,6 +89,14 @@ html {
     )
   );
 
+  @include mat.form-field-overrides(
+    (
+      outlined-container-shape: var(--radio-control),
+      outlined-outline-color: var(--c-contorno),
+      outlined-hover-outline-color: var(--c-texto),
+    )
+  );
+
   @include mat.button-overrides(
     (
       filled-container-shape: var(--radio-control),

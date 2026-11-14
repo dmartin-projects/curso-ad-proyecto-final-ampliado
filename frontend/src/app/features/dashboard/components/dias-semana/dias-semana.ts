@@ -25,7 +25,14 @@ export class DiasSemanaCard {
     const dias = datos.hasValue() ? datos.value()!.dias : [];
     return {
       labels: dias.map((d) => d.nombre),
-      datasets: [{ label: 'Gasto medio (€)', data: dias.map((d) => Number(d.gasto_medio)) }],
+      datasets: [
+        {
+          label: 'Gasto medio (€)',
+          data: dias.map((d) => Number(d.gasto_medio)),
+          backgroundColor: 'var(--c-acento)',
+          borderRadius: 4,
+        },
+      ],
     };
   });
 }

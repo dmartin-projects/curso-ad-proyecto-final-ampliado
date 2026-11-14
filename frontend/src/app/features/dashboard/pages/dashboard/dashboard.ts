@@ -139,11 +139,17 @@ export default class Dashboard {
     return {
       labels: meses.map((m) => m.mes),
       datasets: [
-        { label: 'Gastos', data: meses.map((m) => Number(m.gastos)), backgroundColor: '#e57373' },
+        {
+          label: 'Gastos',
+          data: meses.map((m) => Number(m.gastos)),
+          backgroundColor: 'var(--color-gasto)',
+          borderRadius: 4,
+        },
         {
           label: 'Ingresos',
           data: meses.map((m) => Number(m.ingresos)),
-          backgroundColor: '#81c784',
+          backgroundColor: 'var(--color-ingreso)',
+          borderRadius: 4,
         },
       ],
     };

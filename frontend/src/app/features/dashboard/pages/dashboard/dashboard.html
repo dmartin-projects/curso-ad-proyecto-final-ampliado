@@ -2,7 +2,7 @@
   <button mat-icon-button (click)="moverMes(-1)" aria-label="Mes anterior">
     <mat-icon>chevron_left</mat-icon>
   </button>
-  <h1 class="min-w-40 text-center text-2xl font-medium capitalize">
+  <h1 class="min-w-40 text-center text-2xl font-semibold tracking-tight capitalize">
     {{ mesActual() + '-01' | date: 'MMMM y' }}
   </h1>
   <button mat-icon-button (click)="moverMes(1)" aria-label="Mes siguiente">
@@ -87,7 +87,7 @@
 
   <section class="mt-4 grid gap-4 lg:grid-cols-2">
     <mat-card class="p-4">
-      <h2 class="mb-2 font-medium">Por categoría</h2>
+      <h2 class="mb-2 text-lg font-semibold">Por categoría</h2>
       <!-- @defer: el gráfico (y Chart.js, ~200 kB; ~60 kB comprimido) solo se descargan cuando la tarjeta entra en pantalla -->
       @defer (on viewport) {
         <app-grafico
@@ -101,7 +101,7 @@
       }
     </mat-card>
     <mat-card class="p-4">
-      <h2 class="mb-2 font-medium">Últimos 12 meses</h2>
+      <h2 class="mb-2 text-lg font-semibold">Últimos 12 meses</h2>
       @defer (on viewport) {
         <app-grafico
           tipo="bar"
@@ -117,7 +117,7 @@
 
   <section class="mt-4 grid gap-4 md:grid-cols-2">
     <mat-card class="p-4">
-      <h2 class="mb-2 font-medium">Dónde más gastas</h2>
+      <h2 class="mb-2 text-lg font-semibold">Dónde más gastas</h2>
       @for (c of d.top_comercios; track c.comercio) {
         <div class="flex justify-between border-b py-2 text-sm last:border-b-0">
           <span

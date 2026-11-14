@@ -1,6 +1,6 @@
 <a mat-button routerLink=".." class="mb-2"><mat-icon>arrow_back</mat-icon> Importaciones</a>
 @if (importacion.data(); as imp) {
-  <h1 class="text-2xl font-medium">{{ imp.nombre_original }}</h1>
+  <h1 class="text-2xl font-semibold tracking-tight">{{ imp.nombre_original }}</h1>
   <p class="mb-4 text-texto-suave">
     {{ estados[imp.estado] }} · subido el {{ imp.creado | date: 'short' }}
   </p>

@@ -12,6 +12,7 @@ import {
 import type { IChartApi, ISeriesApi, SeriesType, Time } from 'lightweight-charts';
 
 import { ColorDeSerie, SerieTemporal } from '../../interfaces/serie-temporal';
+import { colorDeToken, transparente, vigilarTema } from '../../utils/tokens';
 
 type Lw = typeof import('lightweight-charts');
 
@@ -42,6 +43,7 @@ export class SerieTemporalChart {
   private grafico?: IChartApi;
   private pintadas: ISeriesApi<SeriesType>[] = [];
   private destruido = false;
+  private dejarDeVigilar?: () => void;
 
   constructor() {
     afterNextRender(async () => {
@@ -60,7 +62,10 @@ export class SerieTemporalChart {
       });
       this.aplicarColores();
       this.pintar(this.series());
-      this.vigilarTema();
+      this.dejarDeVigilar = vigilarTema(() => {
+        this.aplicarColores();
+        this.pintar(this.series());
+      });
     });
     effect(() => {
       const series = this.series();
@@ -68,8 +73,7 @@ export class SerieTemporalChart {
     });
     inject(DestroyRef).onDestroy(() => {
       this.destruido = true;
-      this.observador?.disconnect();
-      this.sistema?.removeEventListener('change', this.alCambiarTema);
+      this.dejarDeVigilar?.();
       this.grafico?.remove();
     });
   }
@@ -108,22 +112,6 @@ export class SerieTemporalChart {
     grafico.timeScale().fitContent();
   }
 
-  // --- Tema --------------------------------------------------------------------------------------
-
-  private observador?: MutationObserver;
-  private sistema?: MediaQueryList;
-  private readonly alCambiarTema = () => {
-    this.aplicarColores();
-    this.pintar(this.series());
-  };
-
-  private vigilarTema() {
-    this.observador = new MutationObserver(this.alCambiarTema);
-    this.observador.observe(document.documentElement, { attributeFilter: ['data-tema'] });
-    this.sistema = matchMedia('(prefers-color-scheme: dark)');
-    this.sistema.addEventListener('change', this.alCambiarTema);
-  }
-
   private aplicarColores() {
     this.grafico?.applyOptions({
       layout: {
@@ -142,19 +130,7 @@ export class SerieTemporalChart {
     return this.token(`--c-${nombre}`);
   }
 
-  /** var(--c-x) → "rgb(r, g, b)": el navegador resuelve light-dark() al pintar un color de verdad. */
   private token(variable: string): string {
-    const sonda = document.createElement('span');
-    sonda.style.color = `var(${variable})`;
-    this.lienzo().nativeElement.appendChild(sonda);
-    const color = getComputedStyle(sonda).color;
-    sonda.remove();
-    return color;
+    return colorDeToken(variable, this.lienzo().nativeElement);
   }
-}
-
-/** "rgb(1, 2, 3)" + 0.3 → "rgba(1, 2, 3, 0.3)" (el degradado del área). */
-export function transparente(rgb: string, alfa: number): string {
-  const [r, g, b] = rgb.match(/\d+(\.\d+)?/g) ?? ['0', '0', '0'];
-  return `rgba(${r}, ${g}, ${b}, ${alfa})`;
 }

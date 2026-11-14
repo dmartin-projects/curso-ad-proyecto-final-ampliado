@@ -15,7 +15,11 @@ class Command(BaseCommand):
     help = "Vuelve a cifrar los secretos TOTP con la clave nueva (módulo 92)"
 
     def handle(self, *args, **options):
-        filas = SegundoFactor.objects.exclude(secreto="")
-        for fila in filas.iterator():
-            SegundoFactor.objects.filter(pk=fila.pk).update(secreto=recifrar(fila.secreto))
-        self.stdout.write(f"{filas.count()} secretos cifrados con la clave nueva")
+        hechos = 0
+        for fila in SegundoFactor.objects.exclude(secreto="").iterator():
+            # Solo si sigue siendo el que se ha leído: si entre medias la persona ha vuelto a activar el TOTP, su
+            # secreto nuevo (ya cifrado con la clave nueva) no se pisa con el viejo
+            hechos += SegundoFactor.objects.filter(pk=fila.pk, secreto=fila.secreto).update(
+                secreto=recifrar(fila.secreto)
+            )
+        self.stdout.write(f"{hechos} secretos cifrados con la clave nueva")

@@ -1,5 +1,6 @@
 """El TOTP con pyotp, el secreto cifrado en la base de datos y los códigos de recuperación con hash (módulo 92)."""
 
+import io
 from datetime import UTC, datetime, timedelta
 
 import pyotp
@@ -55,6 +56,26 @@ def test_el_secreto_se_guarda_cifrado_y_se_puede_rotar_la_clave(settings):
     call_command("rotar_clave_mfa")
     settings.MFA_CLAVES = settings.MFA_CLAVES[:1]  # y la vieja, fuera
     assert repo.de(usuario.pk).secreto == "JBSWY3DPEHPK3PXP"
+
+
+@pytest.mark.django_db
+def test_rotar_no_pisa_un_secreto_que_ha_cambiado_entre_medias(settings, monkeypatch):
+    # El comando lee la fila y la vuelve a cifrar; si entre las dos cosas la persona reactiva el TOTP, se queda el nuevo
+    from usuarios.management.commands import rotar_clave_mfa
+
+    usuario = UsuarioFactory()
+    repo = SegundoFactorCommandRepositoryORM()
+    repo.guardar(SegundoFactor(usuario.pk, "JBSWY3DPEHPK3PXP", activo=True))
+    settings.MFA_CLAVES = [Fernet.generate_key().decode(), settings.MFA_CLAVES[0]]
+    original = rotar_clave_mfa.recifrar
+
+    def reactiva_entre_medias(secreto):
+        repo.guardar(SegundoFactor(usuario.pk, "NUEVOSECRETOTOTP", activo=True))  # la otra petición
+        return original(secreto)
+
+    monkeypatch.setattr(rotar_clave_mfa, "recifrar", reactiva_entre_medias)
+    call_command("rotar_clave_mfa", stdout=io.StringIO())
+    assert repo.de(usuario.pk).secreto == "NUEVOSECRETOTOTP"
 
 
 @pytest.mark.django_db

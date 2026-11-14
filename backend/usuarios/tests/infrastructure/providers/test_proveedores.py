@@ -73,7 +73,7 @@ def test_apple_vuelve_por_post_y_sin_pkce_si_no_lo_anuncia(proveedores):
 
 def test_github_es_oauth_sin_nonce_pero_con_pkce(proveedores):
     q = query(ProveedoresConfigurados().de(Proveedor.GITHUB).url_de_autorizacion(transaccion(Proveedor.GITHUB)))
-    assert q["scope"] == "read:user user:email" and q["code_challenge_method"] == "S256" and "nonce" not in q
+    assert q["scope"] == "user:email" and q["code_challenge_method"] == "S256" and "nonce" not in q
     assert q["redirect_uri"] == "https://gastos.example/api/v1/auth/social/github/vuelta/"
 
 

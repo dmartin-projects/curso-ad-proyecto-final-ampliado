@@ -14,7 +14,9 @@ CABECERAS_API = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version"
 
 class GitHub(ClienteOAuth):
     proveedor = Proveedor.GITHUB
-    scope = "read:user user:email"  # en una GitHub App, el permiso de cuenta «Email addresses» (lectura)
+    # Lo mínimo: /user (id, login, name) no necesita ningún scope; user:email, para /user/emails (si está verificado).
+    # En una GitHub App, el permiso de cuenta «Email addresses» (lectura)
+    scope = "user:email"
     autenticacion = "client_secret_post"
 
     def __init__(self, *, web: str, api: str, **kwargs):

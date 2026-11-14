@@ -14,47 +14,78 @@
 </div>
 
 @if (resumen.data(); as d) {
-  <section class="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Resumen">
-    <mat-card class="p-4"
-      ><span class="text-sm text-texto-suave">Gastos</span
-      ><app-importe class="block text-2xl" [valor]="'-' + d.gastos"
-    /></mat-card>
-    <mat-card class="p-4"
-      ><span class="text-sm text-texto-suave">Ingresos</span
-      ><app-importe class="block text-2xl" [valor]="d.ingresos"
-    /></mat-card>
-    <mat-card class="p-4"
-      ><span class="text-sm text-texto-suave">Balance</span
-      ><app-importe class="block text-2xl" [valor]="d.balance"
-    /></mat-card>
-    <mat-card class="p-4">
-      <span class="text-sm text-texto-suave">Frente al mes anterior</span>
-      <span
-        class="block text-2xl tabular-nums"
-        [class.text-gasto]="+(d.variacion ?? 0) > 0"
-        [class.text-ingreso]="+(d.variacion ?? 0) < 0"
-      >
-        {{
-          d.variacion === null
-            ? '—'
-            : (+d.variacion > 0 ? '+' : '') + (d.variacion | number: '1.1-1') + ' %'
-        }}
-      </span>
-    </mat-card>
+  @let r = ritmo()!;
+  <!-- Módulo 108: primero la respuesta ("te quedan…"), luego el detalle -->
+  <div class="grid gap-4 lg:grid-cols-12">
+    <div class="flex flex-col gap-3 lg:col-span-7">
+      <app-ritmo-del-mes [ritmo]="r" [mes]="mesActual()" />
+      @if (d.pendientes_revision) {
+        <a
+          mat-flat-button
+          class="self-start"
+          [routerLink]="['..', 'movimientos']"
+          [queryParams]="{ pendientes: true }"
+        >
+          <mat-icon>error</mat-icon> {{ d.pendientes_revision }} movimientos por revisar
+        </a>
+      }
+      <dl class="cifras">
+        <div>
+          <dt>Ingresos</dt>
+          <dd><app-importe [valor]="d.ingresos" /></dd>
+        </div>
+        <div>
+          <dt>Balance</dt>
+          <dd><app-importe [valor]="d.balance" /></dd>
+        </div>
+        <div>
+          <dt>Frente al mes anterior</dt>
+          <dd class="tabular-nums">
+            {{
+              d.variacion === null
+                ? '—'
+                : (+d.variacion > 0 ? '+' : '') + (d.variacion | number: '1.1-1') + ' % de gasto'
+            }}
+          </dd>
+        </div>
+      </dl>
+    </div>
+    @if (r.tipo === 'con-tope') {
+      <app-presupuestos-ritmo
+        class="lg:col-span-5"
+        [presupuestos]="r.presupuestos"
+        [conHoy]="r.momento === 'actual'"
+      />
+    }
+  </div>
+
+  <section class="tarjeta mt-4" aria-labelledby="titulo-mes">
+    <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+      <h2 id="titulo-mes" class="text-lg font-semibold">Cómo va el mes</h2>
+      <ul class="leyenda" aria-label="Leyenda">
+        <li><span class="muestra area" aria-hidden="true"></span>Gasto acumulado</li>
+        @if (r.tipo === 'con-tope') {
+          <li>
+            <span class="muestra discontinua" aria-hidden="true"></span>Ritmo de los presupuestos
+          </li>
+        }
+        <li><span class="muestra barra-dia" aria-hidden="true"></span>Gasto de cada día</li>
+      </ul>
+    </div>
+    <!-- @defer: Lightweight Charts solo se descarga cuando la tarjeta entra en pantalla, como Chart.js -->
+    @defer (on viewport) {
+      <app-serie-temporal class="h-72" [series]="seriesDelMes()" [etiqueta]="descripcionDelMes()" />
+    } @placeholder {
+      <div class="h-72 animate-pulse rounded-lg bg-elevada"></div>
+    }
+    @if (r.tipo === 'con-tope' && r.fueraDePresupuesto > 0) {
+      <p class="mt-2 text-xs text-texto-suave">
+        El acumulado es todo el gasto; el ritmo, solo el de las categorías con presupuesto.
+      </p>
+    }
   </section>
 
-  @if (d.pendientes_revision) {
-    <a
-      mat-stroked-button
-      class="mt-3"
-      [routerLink]="['..', 'movimientos']"
-      [queryParams]="{ pendientes: true }"
-    >
-      <mat-icon>error</mat-icon> {{ d.pendientes_revision }} movimientos por revisar
-    </a>
-  }
-
-  <section class="mt-6 grid gap-4 lg:grid-cols-2">
+  <section class="mt-4 grid gap-4 lg:grid-cols-2">
     <mat-card class="p-4">
       <h2 class="mb-2 font-medium">Por categoría</h2>
       <!-- @defer: el gráfico (y Chart.js, ~200 kB; ~60 kB comprimido) solo se descargan cuando la tarjeta entra en pantalla -->
@@ -70,19 +101,6 @@
       }
     </mat-card>
     <mat-card class="p-4">
-      <h2 class="mb-2 font-medium">Gasto acumulado del mes</h2>
-      @defer (on viewport) {
-        <app-grafico
-          tipo="line"
-          [datos]="acumulado()"
-          etiqueta="Gasto acumulado día a día"
-          class="h-64"
-        />
-      } @placeholder {
-        <div class="h-64 animate-pulse rounded-lg bg-superficie-alta"></div>
-      }
-    </mat-card>
-    <mat-card class="p-4 lg:col-span-2">
       <h2 class="mb-2 font-medium">Últimos 12 meses</h2>
       @defer (on viewport) {
         <app-grafico
@@ -97,49 +115,24 @@
     </mat-card>
   </section>
 
-  <section class="mt-6 grid gap-4 md:grid-cols-2">
-    <mat-card class="p-4">
-      <h2 class="mb-2 font-medium">Presupuestos</h2>
-      @for (p of d.presupuestos; track p.categoria) {
-        <div class="mb-3">
-          <div class="flex justify-between text-sm">
-            <span>{{ p.categoria }}</span
-            ><span>{{ p.gastado | number: '1.2-2' }} / {{ p.importe | number: '1.2-2' }} €</span>
-          </div>
-          <mat-progress-bar
-            mode="determinate"
-            [value]="p.porcentaje"
-            [class.excedido]="p.porcentaje >= 100"
-            [attr.aria-label]="'Gastado de ' + p.categoria"
-          />
-        </div>
-      } @empty {
-        <p class="text-sm text-texto-suave">
-          Sin presupuestos este mes.
-          <a [routerLink]="['..', 'presupuestos']" class="underline">Crear uno</a>
-        </p>
-      }
-    </mat-card>
+  <section class="mt-4 grid gap-4 md:grid-cols-2">
     <mat-card class="p-4">
       <h2 class="mb-2 font-medium">Dónde más gastas</h2>
       @for (c of d.top_comercios; track c.comercio) {
-        <div class="flex justify-between border-b py-1 text-sm">
+        <div class="flex justify-between border-b py-2 text-sm last:border-b-0">
           <span
             >{{ c.nombre }} <span class="text-texto-suave">×{{ c.veces }}</span></span
-          ><span>{{ c.total | number: '1.2-2' }} €</span>
+          ><span class="tabular-nums">{{ c.total | number: '1.2-2' }} €</span>
         </div>
       }
     </mat-card>
-  </section>
-
-  <!-- Módulo 85: del servicio de estadísticas, no de Django -->
-  <section class="mt-6 grid gap-4 md:grid-cols-2">
+    <!-- Módulo 85: del servicio de estadísticas, no de Django -->
     <app-dias-semana [datos]="diasSemana" />
   </section>
 
   @if (fijados.data()?.length) {
     <section
-      class="mt-6 grid gap-4 md:grid-cols-2"
+      class="mt-4 grid gap-4 md:grid-cols-2"
       aria-label="Gráficos fijados desde el asistente"
     >
       <app-graficos-fijados

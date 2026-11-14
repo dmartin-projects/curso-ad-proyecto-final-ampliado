@@ -1,0 +1,104 @@
+.tarjeta {
+  padding: 1.5rem;
+  border-radius: var(--radio-tarjeta);
+  background: var(--c-superficie);
+  border: 1px solid var(--c-borde);
+}
+.etiqueta {
+  margin: 0;
+  color: var(--c-secundario);
+  font-weight: 500;
+}
+/* El único elemento grande de la pantalla: la respuesta a "¿cuánto me queda?" */
+.cifra {
+  margin: 0.125rem 0 0.75rem;
+  font-size: clamp(2.5rem, 9vw, 3.75rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+.frase {
+  margin: 0.25rem 0;
+  color: var(--c-secundario);
+  max-width: 60ch;
+}
+.frase strong {
+  color: var(--c-texto);
+  font-weight: 600;
+}
+.frase a {
+  color: var(--c-acento-texto);
+}
+
+.estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.875rem;
+  border-radius: 999px;
+  background: var(--c-elevada);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+.punto {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: currentColor;
+}
+[data-estado='bien'] {
+  --color-estado: var(--c-bien);
+}
+[data-estado='rapido'] {
+  --color-estado: var(--c-rapido);
+}
+[data-estado='pasado'] {
+  --color-estado: var(--c-pasado);
+}
+.estado {
+  color: var(--color-estado);
+}
+
+.barra {
+  position: relative;
+  height: 0.75rem;
+  margin-top: 1.75rem;
+  border-radius: 999px;
+  background: var(--c-elevada);
+}
+.relleno {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-estado);
+}
+/* La raya de "hoy": dónde deberías ir si gastaras lo justo cada día */
+.hoy {
+  position: absolute;
+  top: -0.375rem;
+  bottom: -0.375rem;
+  width: 2px;
+  background: var(--c-texto);
+}
+.hoy span {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.75rem;
+  color: var(--c-secundario);
+}
+
+.barra.fina {
+  height: 0.5rem;
+  margin-top: 0.5rem;
+}
+.barra.fina .hoy {
+  top: -0.25rem;
+  bottom: -0.25rem;
+}
+.estado-texto {
+  color: var(--color-estado);
+  font-size: 0.875rem;
+  font-weight: 600;
+}

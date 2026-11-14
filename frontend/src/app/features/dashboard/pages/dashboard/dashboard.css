@@ -1,3 +1,75 @@
 .excedido {
   --mat-progress-bar-active-indicator-color: var(--mat-sys-error);
 }
+
+/* Módulo 108 */
+.tarjeta {
+  padding: 1.25rem 1.5rem;
+  border-radius: var(--radio-tarjeta);
+  background: var(--c-superficie);
+  border: 1px solid var(--c-borde);
+}
+
+/* Las cifras secundarias: una fila discreta bajo la respuesta principal */
+.cifras {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+.cifras div {
+  padding: 0.875rem 1rem;
+  border-radius: var(--radio-control);
+  background: var(--c-superficie);
+  border: 1px solid var(--c-borde);
+}
+.cifras dt {
+  font-size: 0.8125rem;
+  color: var(--c-secundario);
+}
+.cifras dd {
+  margin: 0.125rem 0 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+@media (max-width: 479.98px) {
+  .cifras {
+    grid-template-columns: 1fr 1fr;
+  }
+  .cifras div:last-child {
+    grid-column: span 2;
+  }
+}
+
+.leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+  color: var(--c-secundario);
+}
+.leyenda li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.muestra {
+  display: inline-block;
+  width: 1rem;
+  height: 0.625rem;
+  border-radius: 2px;
+}
+.muestra.area {
+  background: var(--c-acento);
+}
+.muestra.discontinua {
+  height: 0;
+  border-top: 2px dashed var(--c-secundario);
+}
+.muestra.barra-dia {
+  width: 0.375rem;
+  background: var(--c-secundario);
+}

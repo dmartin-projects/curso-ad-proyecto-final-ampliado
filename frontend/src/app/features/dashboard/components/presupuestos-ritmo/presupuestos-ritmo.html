@@ -1,0 +1,53 @@
+<section class="tarjeta" aria-labelledby="titulo-presupuestos">
+  <h2 id="titulo-presupuestos" class="mb-4 text-lg font-semibold">Presupuestos</h2>
+  <ul class="m-0 list-none p-0">
+    @for (p of visibles(); track p.categoria) {
+      <li class="mb-5 last:mb-0">
+        <div class="flex items-baseline justify-between gap-3">
+          <span class="font-medium">{{ p.categoria }}</span>
+          <span class="estado-texto" [attr.data-estado]="p.estado">{{
+            textoEstado[p.estado]
+          }}</span>
+        </div>
+        <div
+          class="barra fina"
+          role="meter"
+          [attr.aria-label]="'Gastado de ' + p.categoria"
+          aria-valuemin="0"
+          [attr.aria-valuemax]="p.importe"
+          [attr.aria-valuenow]="p.gastado"
+          [attr.aria-valuetext]="(p.gastado | currency) + ' de ' + (p.importe | currency)"
+        >
+          <span
+            class="relleno"
+            [attr.data-estado]="p.estado"
+            [style.width.%]="min(100, p.porcentaje)"
+          ></span>
+          @if (conHoy()) {
+            <span class="hoy" [style.left.%]="p.hoy" aria-hidden="true"></span>
+          }
+        </div>
+        <p class="mt-1 flex justify-between text-sm text-texto-suave tabular-nums">
+          <span>{{ p.gastado | currency }} de {{ p.importe | currency }}</span>
+          <span>
+            @if (p.quedan >= 0) {
+              quedan {{ p.quedan | currency }}
+            } @else {
+              <span class="text-pasado">te has pasado {{ abs(p.quedan) | currency }}</span>
+            }
+          </span>
+        </p>
+      </li>
+    } @empty {
+      <li class="text-sm text-texto-suave">
+        Sin presupuestos este mes.
+        <a [routerLink]="['..', 'presupuestos']" class="underline">Crear uno</a>
+      </li>
+    }
+  </ul>
+  @if (ocultos() > 0) {
+    <button mat-button class="mt-2" (click)="todos.set(!todos())" [attr.aria-expanded]="todos()">
+      {{ todos() ? 'Ver solo los que peor van' : 'Ver los ' + presupuestos().length }}
+    </button>
+  }
+</section>

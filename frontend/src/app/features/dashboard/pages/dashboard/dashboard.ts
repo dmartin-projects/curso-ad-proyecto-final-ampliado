@@ -11,13 +11,27 @@ import { lastValueFrom } from 'rxjs';
 
 import { HogarStore } from '../../../../core/hogar/hogar-store';
 import { Grafico } from '../../../../shared/components/grafico/grafico';
+import { SerieTemporalChart } from '../../../../shared/components/serie-temporal/serie-temporal';
+import { SerieTemporal } from '../../../../shared/interfaces/serie-temporal';
 import { Importe } from '../../../../shared/components/importe/importe';
 import { DiasSemanaCard } from '../../components/dias-semana/dias-semana';
+import { PresupuestosRitmo } from '../../components/presupuestos-ritmo/presupuestos-ritmo';
+import { RitmoDelMesCard } from '../../components/ritmo-del-mes/ritmo-del-mes';
 import { GraficosFijados } from '../../components/graficos-fijados/graficos-fijados';
 import { GraficoFijado } from '../../interfaces/dashboard.models';
 import { DashboardApi } from '../../services/dashboard-api';
+import { ritmoDelMes } from '../../services/ritmo-del-mes';
 
 const mesDe = (fecha: Date) => fecha.toLocaleDateString('sv-SE').slice(0, 7); // AAAA-MM
+
+/** Hoy (AAAA-MM-DD) en la zona del hogar: a las 00:30 en Madrid ya es mañana aunque el portátil esté en UTC. */
+function hoyEn(zona: string | undefined): string {
+  try {
+    return new Date().toLocaleDateString('sv-SE', { timeZone: zona });
+  } catch {
+    return new Date().toLocaleDateString('sv-SE'); // zona desconocida para este navegador: la local
+  }
+}
 
 @Component({
   selector: 'app-dashboard',
@@ -30,6 +44,9 @@ const mesDe = (fecha: Date) => fecha.toLocaleDateString('sv-SE').slice(0, 7); //
     MatIconModule,
     MatProgressBarModule,
     Grafico,
+    SerieTemporalChart,
+    RitmoDelMesCard,
+    PresupuestosRitmo,
     Importe,
     DiasSemanaCard,
     GraficosFijados,
@@ -81,19 +98,40 @@ export default class Dashboard {
     };
   });
 
-  protected readonly acumulado = computed<ChartData<'line'>>(() => {
-    const dias = this.resumen.data()?.acumulado ?? [];
-    return {
-      labels: dias.map((d) => Number(d.fecha.slice(8))),
-      datasets: [
-        {
-          label: 'Acumulado (€)',
-          data: dias.map((d) => Number(d.acumulado)),
-          fill: true,
-          tension: 0.2,
-        },
-      ],
-    };
+  /** Módulo 108: "te quedan…", el ritmo y los presupuestos, calculados de la misma respuesta (función pura). */
+  protected readonly ritmo = computed(() => {
+    const d = this.resumen.data();
+    return d ? ritmoDelMes(d, hoyEn(this.store.activo()?.zona_horaria)) : null;
+  });
+
+  protected readonly seriesDelMes = computed<SerieTemporal[]>(() => {
+    const r = this.ritmo();
+    if (!r) return [];
+    const series: SerieTemporal[] = [
+      { tipo: 'histograma', nombre: '', datos: r.porDia, color: 'secundario' },
+      { tipo: 'area', nombre: '', datos: r.acumulado, color: 'acento' },
+    ];
+    if (r.tipo === 'con-tope') {
+      series.push({
+        tipo: 'linea',
+        nombre: '',
+        datos: r.previsto,
+        color: 'secundario',
+        discontinua: true,
+      });
+    }
+    return series;
+  });
+
+  /** Lo que el gráfico dice, en una frase, para quien no lo ve. */
+  protected readonly descripcionDelMes = computed(() => {
+    const r = this.ritmo();
+    if (!r) return '';
+    const fmt = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' });
+    const base = `Gasto acumulado del mes día a día: ${fmt.format(r.gastado)} en total`;
+    return r.tipo === 'con-tope'
+      ? `${base}; en las categorías con presupuesto, ${fmt.format(r.gastadoEnPresupuestos)} frente a ${fmt.format(r.previstoHoy)} previstos hasta hoy (tope ${fmt.format(r.tope)}).`
+      : `${base}.`;
   });
 
   protected readonly evolucion = computed<ChartData<'bar'>>(() => {

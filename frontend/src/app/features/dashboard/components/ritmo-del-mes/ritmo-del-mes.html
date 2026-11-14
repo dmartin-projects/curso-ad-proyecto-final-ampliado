@@ -1,0 +1,89 @@
+@let r = ritmo();
+<section class="tarjeta" aria-label="Resumen">
+  @if (r.tipo === 'con-tope') {
+    @if (r.momento === 'futuro') {
+      <p class="etiqueta">Este mes aún no ha empezado</p>
+      <p class="cifra tabular-nums">{{ r.tope | currency }}</p>
+      <p class="frase">es lo que tenéis presupuestado para el mes.</p>
+    } @else {
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          @if (r.quedan >= 0) {
+            <p class="etiqueta">{{ r.momento === 'pasado' ? 'Os sobraron' : 'Te quedan' }}</p>
+          } @else {
+            <p class="etiqueta">
+              {{ r.momento === 'pasado' ? 'Os pasasteis en' : 'Te has pasado en' }}
+            </p>
+          }
+          <p class="cifra tabular-nums" [class.text-pasado]="r.quedan < 0">
+            {{ abs(r.quedan) | currency }}
+          </p>
+        </div>
+        <span class="estado" [attr.data-estado]="r.estado">
+          <span class="punto" aria-hidden="true"></span>{{ textoEstado[r.estado] }}
+        </span>
+      </div>
+
+      @if (r.momento === 'actual') {
+        @if (r.alDia !== null) {
+          <p class="frase">
+            Unos <strong class="tabular-nums">{{ r.alDia | currency }}</strong> al día hasta el
+            {{ ultimoDia() | date: "d 'de' MMMM" }}.
+          </p>
+        }
+        <p class="frase">
+          @if (r.diferencia > 0) {
+            Hoy llevas <strong class="tabular-nums">{{ r.diferencia | currency }}</strong> más de lo
+            previsto.
+          } @else if (r.diferencia < 0) {
+            Hoy llevas <strong class="tabular-nums">{{ -r.diferencia | currency }}</strong> menos de
+            lo previsto.
+          } @else {
+            Vas justo al ritmo previsto.
+          }
+        </p>
+      } @else {
+        <p class="frase">
+          Gastasteis <span class="tabular-nums">{{ r.gastadoEnPresupuestos | currency }}</span> de
+          <span class="tabular-nums">{{ r.tope | currency }}</span> presupuestados.
+        </p>
+      }
+
+      <div
+        class="barra"
+        role="meter"
+        aria-label="Gastado de los presupuestos del mes"
+        aria-valuemin="0"
+        [attr.aria-valuemax]="r.tope"
+        [attr.aria-valuenow]="r.gastadoEnPresupuestos"
+        [attr.aria-valuetext]="(r.gastadoEnPresupuestos | currency) + ' de ' + (r.tope | currency)"
+      >
+        <span class="relleno" [attr.data-estado]="r.estado" [style.width.%]="llenado()"></span>
+        @if (r.momento === 'actual') {
+          <span class="hoy" [style.left.%]="hoyEnBarra()" aria-hidden="true"><span>hoy</span></span>
+        }
+      </div>
+      <p class="mt-1 flex justify-between text-xs text-texto-suave tabular-nums">
+        <span>{{ r.gastadoEnPresupuestos | currency }} gastado</span
+        ><span>{{ r.tope | currency }}</span>
+      </p>
+      @if (r.fueraDePresupuesto > 0) {
+        <p class="frase mt-3 text-sm">
+          Además, <span class="tabular-nums">{{ r.fueraDePresupuesto | currency }}</span> en
+          categorías sin presupuesto (no cuentan para el ritmo).
+        </p>
+      }
+    }
+  } @else {
+    <p class="etiqueta">{{ r.momento === 'pasado' ? 'Gastasteis' : 'Llevas gastado' }}</p>
+    <p class="cifra tabular-nums">{{ r.gastado | currency }}</p>
+    <p class="frase">
+      El mes anterior, entero: <span class="tabular-nums">{{ r.mesAnterior | currency }}</span
+      >.
+    </p>
+    <p class="frase">
+      <a [routerLink]="['..', 'presupuestos']">Crea un presupuesto</a> y aquí verás cuánto te queda
+      y a qué ritmo vas.
+    </p>
+  }
+</section>

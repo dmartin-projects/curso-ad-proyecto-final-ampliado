@@ -27,7 +27,8 @@
 
   <mat-sidenav-content class="flex flex-col">
     <mat-toolbar class="barra sticky top-0 z-10 gap-1">
-      @if (movil()) {
+      <!-- sin menú lateral (móvil, o pantallas de la cuenta sin hogar elegido), la marca va aquí -->
+      @if (movil() || !hogar()) {
         <span class="marca mr-1">Gastos</span>
       }
       <button mat-button [matMenuTriggerFor]="hogares" class="!px-2 !text-base">

@@ -26,8 +26,7 @@
               }
             ],
             "styles": [
-              "@fontsource/roboto/400.css",
-              "@fontsource/roboto/500.css",
+              "@fontsource-variable/plus-jakarta-sans/wght.css",
               "material-symbols/outlined.css",
               "src/tailwind.css",
               "src/styles.scss"

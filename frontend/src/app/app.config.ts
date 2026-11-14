@@ -23,6 +23,7 @@ import { provideTanStackQuery } from '@tanstack/angular-query-experimental';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { AuthStore } from './core/auth/auth-store';
+import { Tema } from './core/tema/tema';
 import { reautenticacionInterceptor } from './core/auth/reautenticacion';
 import { CLIENTE_CONSULTAS } from './core/errores/cliente-consultas';
 import { ErroresGlobales } from './core/errores/errores-globales';
@@ -64,6 +65,7 @@ export const appConfig: ApplicationConfig = {
     { provide: DEFAULT_CURRENCY_CODE, useValue: 'EUR' },
     provideAppInitializer(() => {
       inject(MatIconRegistry).setDefaultFontSetClass('material-symbols-outlined');
+      inject(Tema); // módulo 108: aplica el tema guardado antes de pintar nada
       return inject(AuthStore).restaurarSesion(); // F5 no cierra la sesión: la cookie de refresh la recupera
     }),
     provideServiceWorker('ngsw-worker.js', {

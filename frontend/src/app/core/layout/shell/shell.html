@@ -1,38 +1,37 @@
-<mat-sidenav-container class="h-full">
-  <mat-sidenav
-    #menu
-    [mode]="movil() ? 'over' : 'side'"
-    [opened]="!movil() && !!hogar()"
-    class="w-64"
-  >
-    @if (hogar(); as h) {
-      <mat-nav-list>
-        @for (s of secciones; track s.ruta) {
-          <a
-            mat-list-item
-            [routerLink]="['/hogares', h.id, s.ruta]"
-            routerLinkActive
-            #activo="routerLinkActive"
-            [activated]="activo.isActive"
-            (click)="movil() && menu.close()"
-          >
-            <mat-icon matListItemIcon>{{ s.icono }}</mat-icon>
-            <span matListItemTitle>{{ s.texto }}</span>
-          </a>
-        }
-      </mat-nav-list>
-    }
+<!--
+  Módulo 108: en pantallas anchas, la navegación va a la izquierda y fija; por debajo de 768 px pasa a una
+  barra inferior (al alcance del pulgar) con las cuatro secciones de diario y "Más" para el resto.
+  Las dos navegaciones no conviven en el DOM (@if): un lector de pantalla nunca oye dos menús iguales.
+-->
+<mat-sidenav-container class="h-full !bg-fondo">
+  <mat-sidenav mode="side" [opened]="!movil() && !!hogar()" class="lateral">
+    <div class="flex h-full flex-col px-3 py-5">
+      <span class="marca mb-6 px-3">Gastos</span>
+      @if (hogar(); as h) {
+        <nav aria-label="Secciones">
+          @for (s of secciones; track s.ruta) {
+            <a
+              class="enlace"
+              [routerLink]="['/hogares', h.id, s.ruta]"
+              routerLinkActive="activo"
+              ariaCurrentWhenActive="page"
+            >
+              <mat-icon aria-hidden="true">{{ s.icono }}</mat-icon>
+              <span>{{ s.texto }}</span>
+            </a>
+          }
+        </nav>
+      }
+    </div>
   </mat-sidenav>
 
   <mat-sidenav-content class="flex flex-col">
-    <mat-toolbar class="sticky top-0 z-10 gap-2">
-      @if (hogar()) {
-        <button mat-icon-button (click)="menu.toggle()" aria-label="Menú">
-          <mat-icon>menu</mat-icon>
-        </button>
+    <mat-toolbar class="barra sticky top-0 z-10 gap-1">
+      @if (movil()) {
+        <span class="marca mr-1">Gastos</span>
       }
-      <button mat-button [matMenuTriggerFor]="hogares" class="!text-lg">
-        {{ hogar()?.nombre ?? 'Gastos' }} <mat-icon iconPositionEnd>expand_more</mat-icon>
+      <button mat-button [matMenuTriggerFor]="hogares" class="!px-2 !text-base">
+        {{ hogar()?.nombre ?? 'Elige un hogar' }} <mat-icon iconPositionEnd>expand_more</mat-icon>
       </button>
       <mat-menu #hogares="matMenu">
         @for (h of store.hogares(); track h.id) {
@@ -61,13 +60,59 @@
         @if (auth.usuario()?.es_personal) {
           <a mat-menu-item routerLink="/soporte"><mat-icon>support_agent</mat-icon> Soporte</a>
         }
+        <button mat-menu-item [matMenuTriggerFor]="aspecto">
+          <mat-icon>contrast</mat-icon> Apariencia
+        </button>
         <button mat-menu-item (click)="auth.logout()">
           <mat-icon>logout</mat-icon> Cerrar sesión
         </button>
       </mat-menu>
+      <mat-menu #aspecto="matMenu">
+        @for (m of modos; track m.modo) {
+          <button
+            mat-menu-item
+            role="menuitemradio"
+            [attr.aria-checked]="tema.modo() === m.modo"
+            (click)="tema.elegir(m.modo)"
+          >
+            <mat-icon>{{
+              tema.modo() === m.modo ? 'radio_button_checked' : 'radio_button_unchecked'
+            }}</mat-icon>
+            {{ m.texto }}
+          </button>
+        }
+      </mat-menu>
     </mat-toolbar>
-    <main class="mx-auto w-full max-w-5xl flex-1 p-4">
+
+    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-5 md:px-8" [class.con-barra]="movil()">
       <router-outlet />
     </main>
+
+    @if (movil() && hogar(); as h) {
+      <nav class="inferior" aria-label="Secciones">
+        @for (s of principales; track s.ruta) {
+          <a
+            class="pestana"
+            [routerLink]="['/hogares', h.id, s.ruta]"
+            routerLinkActive="activo"
+            ariaCurrentWhenActive="page"
+          >
+            <mat-icon aria-hidden="true">{{ s.icono }}</mat-icon>
+            <span>{{ s.corto ?? s.texto }}</span>
+          </a>
+        }
+        <button class="pestana" [matMenuTriggerFor]="mas" [class.activo]="enMas()">
+          <mat-icon aria-hidden="true">more_horiz</mat-icon>
+          <span>Más</span>
+        </button>
+        <mat-menu #mas="matMenu" yPosition="above">
+          @for (s of resto; track s.ruta) {
+            <a mat-menu-item [routerLink]="['/hogares', h.id, s.ruta]"
+              ><mat-icon>{{ s.icono }}</mat-icon> {{ s.texto }}</a
+            >
+          }
+        </mat-menu>
+      </nav>
+    }
   </mat-sidenav-content>
 </mat-sidenav-container>

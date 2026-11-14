@@ -1,0 +1,84 @@
+/* Módulo 108: el armazón. Colores y radios, de los tokens de styles.scss. */
+.lateral {
+  --mat-sidenav-container-background-color: var(--c-superficie);
+  --mat-sidenav-container-divider-color: var(--c-borde);
+  --mat-sidenav-container-shape: 0;
+  --mat-sidenav-container-width: 240px;
+  border-right: 1px solid var(--c-borde);
+}
+
+.marca {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--c-texto);
+}
+
+.enlace {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px; /* objetivo táctil cómodo */
+  padding: 0 0.75rem;
+  margin-bottom: 2px;
+  border-radius: var(--radio-control);
+  color: var(--c-secundario);
+  font-weight: 500;
+  text-decoration: none;
+}
+.enlace:hover {
+  background: var(--c-elevada);
+  color: var(--c-texto);
+}
+.enlace.activo {
+  background: var(--c-acento-suave);
+  color: var(--c-acento-texto);
+}
+
+.barra {
+  --mat-toolbar-container-background-color: color-mix(in srgb, var(--c-fondo) 88%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--c-borde);
+}
+
+/* La barra inferior del móvil: encima del contenido, respetando la zona segura del iPhone */
+.inferior {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  background: var(--c-superficie);
+  border-top: 1px solid var(--c-borde);
+}
+.pestana {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 48px;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radio-control);
+  background: none;
+  color: var(--c-secundario);
+  font: inherit;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pestana.activo {
+  color: var(--c-acento-texto);
+}
+.pestana.activo mat-icon {
+  background: var(--c-acento-suave);
+  border-radius: 999px;
+  width: 48px;
+  text-align: center;
+}
+main.con-barra {
+  padding-bottom: calc(88px + env(safe-area-inset-bottom));
+}

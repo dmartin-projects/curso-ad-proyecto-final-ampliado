@@ -1,15 +1,101 @@
 @use '@angular/material' as mat;
 
+/*
+ * Módulo 108: el sistema de diseño "oscuro y claro de entender".
+ *
+ * Una sola fuente de verdad: los tokens --c-* de aquí abajo. Material (mat.theme-overrides) y Tailwind
+ * (@theme en tailwind.css) leen de ellos, así que cambiar un color aquí cambia la app entera.
+ *
+ * light-dark(claro, oscuro) elige según color-scheme. Oscuro por defecto; el servicio Tema pone
+ * data-tema="claro" o "sistema" en <html> (y lo recuerda en el navegador).
+ *
+ * Contraste comprobado (WCAG AA): texto ≥ 4,5:1 sobre fondo, superficie y elevada, en los dos modos;
+ * contornos de controles ≥ 3:1. El estado NUNCA va solo en el color: siempre con texto al lado.
+ */
+:root {
+  color-scheme: dark;
+
+  --c-fondo: light-dark(#f4f6fa, #0f1421);
+  --c-superficie: light-dark(#ffffff, #161c2c);
+  --c-elevada: light-dark(#edf0f6, #1c2335);
+  --c-borde: light-dark(#dce1ea, #222a3d); /* separadores: decorativos, sin mínimo de contraste */
+  --c-contorno: light-dark(#767f93, #6b7794); /* bordes de controles: ≥ 3:1 */
+  --c-texto: light-dark(#141a29, #e6e9f0);
+  --c-secundario: light-dark(#535c70, #9aa3b5);
+
+  --c-acento: light-dark(#2f5be6, #3461f0); /* relleno de botones: blanco encima ≥ 5:1 */
+  --c-acento-texto: light-dark(#2f5be6, #8aa6ff); /* enlaces y texto en acento */
+  --c-acento-suave: light-dark(#e3e9fd, #1f2a4d);
+
+  --c-bien: light-dark(#0b7564, #5fd3bf); /* vas bien */
+  --c-rapido: light-dark(#9a5300, #ffb877); /* vas rápido */
+  --c-pasado: light-dark(#b93a2a, #ff8a7a); /* te has pasado */
+
+  --radio-tarjeta: 20px;
+  --radio-control: 12px;
+}
+
+:root[data-tema='claro'] {
+  color-scheme: light;
+}
+:root[data-tema='sistema'] {
+  color-scheme: light dark;
+}
+
 html {
-  color-scheme: light dark; /* sigue la preferencia del sistema */
   @include mat.theme(
     (
       color: (
-        primary: mat.$azure-palette,
+        primary: mat.$blue-palette,
         tertiary: mat.$orange-palette,
       ),
-      typography: Roboto,
+      typography: 'Plus Jakarta Sans Variable',
       density: 0,
+    )
+  );
+
+  // Los tokens de sistema de Material, apuntando a los nuestros
+  @include mat.theme-overrides(
+    (
+      primary: var(--c-acento),
+      on-primary: #ffffff,
+      primary-container: var(--c-acento-suave),
+      on-primary-container: var(--c-texto),
+      secondary-container: var(--c-acento-suave),
+      on-secondary-container: var(--c-texto),
+      surface: var(--c-fondo),
+      on-surface: var(--c-texto),
+      on-surface-variant: var(--c-secundario),
+      surface-container-lowest: var(--c-superficie),
+      surface-container-low: var(--c-superficie),
+      surface-container: var(--c-superficie),
+      surface-container-high: var(--c-elevada),
+      surface-container-highest: var(--c-elevada),
+      outline: var(--c-contorno),
+      outline-variant: var(--c-borde),
+      error: var(--c-pasado),
+      corner-large: var(--radio-tarjeta),
+      corner-medium: var(--radio-control),
+    )
+  );
+
+  @include mat.card-overrides(
+    (
+      elevated-container-shape: var(--radio-tarjeta),
+      outlined-container-shape: var(--radio-tarjeta),
+      filled-container-shape: var(--radio-tarjeta),
+      elevated-container-elevation: none,
+      outlined-outline-color: var(--c-borde),
+    )
+  );
+
+  @include mat.button-overrides(
+    (
+      filled-container-shape: var(--radio-control),
+      outlined-container-shape: var(--radio-control),
+      protected-container-shape: var(--radio-control),
+      tonal-container-shape: var(--radio-control),
+      text-container-shape: var(--radio-control),
     )
   );
 }
@@ -18,14 +104,34 @@ html,
 body {
   height: 100%;
 }
-
 body {
   margin: 0;
   font-family: var(--mat-sys-body-large-font);
-  background: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
+  background: var(--c-fondo);
+  color: var(--c-texto);
+  -webkit-font-smoothing: antialiased;
 }
 
+/* Cifras que no bailan: todas las columnas de números alineadas (módulo 108) */
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Enlaces dentro de texto; los de Material (menús, listas) llevan su propio color */
+p a {
+  color: var(--c-acento-texto);
+}
+
+:focus-visible {
+  outline: 2px solid var(--c-acento-texto);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

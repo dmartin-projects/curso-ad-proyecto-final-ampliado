@@ -15,6 +15,19 @@
   /* light-dark(): legible (contraste ≥ 4,5:1, WCAG AA) sobre el fondo claro Y sobre el oscuro (módulo 82) */
   --color-gasto: light-dark(oklch(0.5 0.19 27), oklch(0.78 0.13 27));
   --color-ingreso: light-dark(oklch(0.46 0.12 150), oklch(0.8 0.14 150));
+  /* Módulo 108: los tokens de styles.scss, como utilidades (bg-elevada, text-bien, border-borde…) */
+  --color-fondo: var(--c-fondo);
+  --color-elevada: var(--c-elevada);
+  --color-borde: var(--c-borde);
+  --color-acento: var(--c-acento);
+  --color-acento-texto: var(--c-acento-texto);
+  --color-acento-suave: var(--c-acento-suave);
+  --color-bien: var(--c-bien);
+  --color-rapido: var(--c-rapido);
+  --color-pasado: var(--c-pasado);
+  --radius-tarjeta: var(--radio-tarjeta);
+  --radius-control: var(--radio-control);
+  --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
 }
 
 /* Tailwind 4 pinta los bordes con currentColor (negro): mejor el color de contorno suave del tema */
@@ -22,6 +35,6 @@
   *,
   ::before,
   ::after {
-    border-color: var(--mat-sys-outline-variant);
+    border-color: var(--c-borde);
   }
 }

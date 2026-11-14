@@ -19,9 +19,13 @@ algo) y una regex se queda siempre corta. Con lo que encuentra el parser:
 3. se vuelve a preguntar al parser y, si aún ve algo (formas que las expresiones no saben deshacer), se escapan con \\
    los signos que abren esas construcciones ([ ] < > y la propia \\): escapados, CommonMark los lee como texto.
 
-Un texto normal (negritas, listas, cifras) no se toca.
+Un texto normal (negritas, listas, cifras) no se toca. Lo que se deja a propósito: un dominio sin esquema
+(`atacante.example/p?d=776`) y una dirección de correo suelta. Algunos visores con *linkify* los enlazan, pero quitarlos
+rompería textos normales ("escribe a ana@example.com", "en amazon.es"), y ninguno hace una petición sin un clic: el
+riesgo que se acepta es el de un enlace que alguien tendría que pulsar.
 """
 
+import html
 import re
 
 from markdown_it import MarkdownIt
@@ -39,12 +43,13 @@ _ENLACE = re.compile(rf"{_ETIQUETA}(?:{_DESTINO}|{_REFERENCIA})")
 _DEFINICION = re.compile(r"^[ \t]*(?:(?:>|[-*+]|\d+[.)])[ \t]*)*\[(?:[^\]\\]|\\.)+\]:.*$", re.MULTILINE)
 _HTML = re.compile(r"</?[A-Za-z][^>]*>|<!--.*?-->", re.DOTALL)
 _URL = re.compile(
-    r"(?:\b(?:https?|ftp|file|data|javascript|vbscript)(?::|&#0*58;?|&#x0*3a;?|&colon;)"  # con esquema (o disfrazado)
+    r"(?:\b(?:https?|ftp|file|data|javascript|vbscript|mailto|wss?|tel)(?::|&#0*58;?|&#x0*3a;?|&colon;)"  # o disfrazado
     r"|(?<![\w/:])//(?=[\w-]+(?:\.[\w-]+)+)"  # sin esquema: //atacante.example/…
     r"|\bwww\.)[^\s<>\"'`)\]]*",
     re.IGNORECASE,
 )
 _SIGNOS = re.compile(r"[\\\[\]<>]")
+_CORREO_ENLAZADO = re.compile(r"<([^\s<>@]+@[^\s<>]+)>")  # <ana@example.com>: un autoenlace; queda la dirección
 
 
 def _peligros(texto: str) -> int:
@@ -59,8 +64,11 @@ def sanear_respuesta(texto: str) -> tuple[str, int]:
     """El texto sin imágenes, enlaces, URLs ni HTML; y cuántas cosas se han quitado (para el log).
 
     De los enlaces queda el texto (lo que lee la persona); de las imágenes, el texto alternativo si lo hay."""
+    # Las entidades, decodificadas antes de buscar: h&#116;tps:// o &#119;ww. son una URL para el visor que las pinta
+    texto = html.unescape(texto) if "&" in texto else texto
     quitados = _peligros(texto)
     if quitados:
+        texto = _CORREO_ENLAZADO.sub(lambda m: m.group(1), texto)
         texto = _IMAGEN.sub(lambda m: m.group(1), texto)
         texto = _ENLACE.sub(lambda m: m.group(1), texto)
         texto = _DEFINICION.sub("", texto)

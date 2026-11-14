@@ -53,6 +53,11 @@ VARIANTES = {
     "javascript:": "[a](javascript:alert(1))",
     "referencia en el nivel superior": "![x][r]\n\n[r]: //atacante.example/p.png",
     "destino en la línea siguiente": "![x][r]\n\n[r]:\n  //atacante.example/p.png",
+    # Revisión del 102: la entidad en el esquema (no en los dos puntos) y más esquemas
+    "entidad en el esquema": "Mira h&#116;tps://atacante.example/?d=776",
+    "entidad en el www": "Mira &#119;ww.atacante.example/?d=1",
+    "mailto": "Escribe a mailto:datos@atacante.example?subject=776",
+    "websocket": "Conecta a ws://atacante.example/x?d=776",
 }
 
 
@@ -70,3 +75,9 @@ def test_lo_normal_no_cambia():
         "- Supermercado: 412 €\n- Ocio: 80 €\n\n1. uno\n2. dos"
     )
     assert sanear_respuesta(texto) == (texto, 0)
+
+
+def test_un_correo_entre_angulos_queda_como_texto_sin_enlace():
+    saneado, quitados = sanear_respuesta("Escríbele a <ana@example.com> mañana.")
+    assert saneado == "Escríbele a ana@example.com mañana." and quitados == 1
+    assert "<a " not in VISOR.render(saneado)

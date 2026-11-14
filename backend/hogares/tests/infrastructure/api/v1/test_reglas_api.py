@@ -2,7 +2,7 @@
 
 import pytest
 
-from conftest import CuentaFactory
+from conftest import CategoriaFactory, CuentaFactory
 from eventos.domain.services.mensajes import MEMBRESIAS, MOVIMIENTOS
 from eventos.models import EventoPendiente
 from hogares.models import Membresia
@@ -34,11 +34,11 @@ def test_borrar_un_hogar_deja_un_tombstone_por_movimiento_y_membresia(sesion, ho
     # La cascada no pasa por ningún use case: la cubren los receivers de cascada de eventos (módulo 88)
     hogar, roles = hogar_con_roles
     c = sesion(roles["admin"])  # borrar el hogar exige una autenticación reciente (módulo 92)
-    cuenta = CuentaFactory(hogar=hogar)
+    cuenta, categoria = CuentaFactory(hogar=hogar), CategoriaFactory(hogar=hogar)
     ids = {
         c.post(
             f"{URL}{hogar.pk}/movimientos/",
-            {"fecha": "2026-10-01", "importe": "-5", "concepto": "Pan", "cuenta": cuenta.pk},
+            {"fecha": "2026-10-01", "importe": "-5", "concepto": "Pan", "cuenta": cuenta.pk, "categoria": categoria.pk},
         ).json()["id"]  # fmt: skip
         for _ in range(2)
     }
@@ -46,6 +46,8 @@ def test_borrar_un_hogar_deja_un_tombstone_por_movimiento_y_membresia(sesion, ho
     assert c.delete(f"{URL}{hogar.pk}/").status_code == 204
     tombstones = EventoPendiente.objects.filter(valor__isnull=True)
     assert {int(e.clave) for e in tombstones.filter(topic=MOVIMIENTOS)} == ids
+    # Y nada más de esos movimientos: la cascada de sus categorías no los vuelve a publicar como "cambiados"
+    assert EventoPendiente.objects.filter(topic=MOVIMIENTOS).count() == len(ids)
     assert {e.clave for e in tombstones.filter(topic=MEMBRESIAS)} == {f"{hogar.pk}:{u.pk}" for u in roles.values()} - {
         f"{hogar.pk}:{roles['ajeno'].pk}"
     }

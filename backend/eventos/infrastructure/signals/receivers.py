@@ -9,7 +9,7 @@ from django.dispatch import receiver
 from core.infrastructure.signals.red_de_seguridad import es_cascada
 from eventos.infrastructure.messaging.outbox_django import OutboxDjango
 from finanzas.models import Categoria, Movimiento
-from hogares.models import Membresia
+from hogares.models import Hogar, Membresia
 from usuarios.infrastructure.signals.usuarios_signals import sesiones_cerradas
 
 _outbox = OutboxDjango()
@@ -38,7 +38,11 @@ def al_borrar_membresia(sender, instance, origin=None, **kwargs):
 # tenía (después del UPDATE ya no se pueden encontrar) y post_delete, con el UPDATE hecho, publica su nuevo estado.
 # Las subcategorías (CASCADE) pasan por aquí también.
 @receiver(pre_delete, sender=Categoria, dispatch_uid="eventos_categoria_va_a_borrarse")
-def antes_de_borrar_categoria(sender, instance, **kwargs):
+def antes_de_borrar_categoria(sender, instance, origin=None, **kwargs):
+    # Si se borra el hogar entero, sus movimientos se van también, y ya tienen su tombstone (arriba): publicarlos
+    # antes como "cambiados" sería una consulta por categoría y el doble de filas en el outbox para nada
+    if getattr(origin, "model", type(origin)) is Hogar:
+        return
     instance._movimientos_afectados = list(instance.movimientos.values_list("pk", flat=True))
 
 

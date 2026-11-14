@@ -7,6 +7,7 @@ from usuarios.application.empezar_login_social_use_case.dtos.empezar_login_socia
 )
 from usuarios.domain.enums.proposito import Proposito
 from usuarios.domain.enums.proveedor import Proveedor
+from usuarios.domain.services.destino_seguro import MAXIMO_AUTORIZAR
 from usuarios.infrastructure import container
 from usuarios.infrastructure.api.v1.views.a_la_spa import a_la_spa
 from usuarios.infrastructure.api.v1.views.cookie_social import recordar
@@ -23,7 +24,8 @@ class EntrarSocialView(VistaPublicaAuth):
         volver, proposito = request.query_params.get("volver", ""), Proposito.ENTRAR
         if request.query_params.get("para") == "autorizar":  # ejercicio 3: desde el login del authorization server
             proposito = Proposito.AUTORIZAR
-            volver = volver if volver.startswith(AUTORIZAR) else LOGIN_AUTORIZACION
+            # Si no es una petición al authorization server, o es demasiado larga, al login del AS (no a la SPA)
+            volver = volver if volver.startswith(AUTORIZAR) and len(volver) <= MAXIMO_AUTORIZAR else LOGIN_AUTORIZACION
         try:
             entrada = EmpezarLoginSocialInputDTO(Proveedor.de(proveedor), proposito, volver=volver or None)
             ida = container.empezar_login_social().ejecutar(entrada)

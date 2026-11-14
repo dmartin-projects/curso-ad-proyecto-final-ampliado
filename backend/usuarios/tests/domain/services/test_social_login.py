@@ -43,10 +43,23 @@ def test_el_perfil_normaliza_el_email_y_exige_sub():
         ("javascript:alert(1)", "/"),
         ("/ruta\r\nSet-Cookie: x=1", "/"),  # caracteres de control
         ("/" + "a" * 600, "/"),
+        ("/api/v1/auth/social/google/entrar/", "/"),  # volvería a empezar el login al terminar: un bucle
+        ("/api/v1/auth/yo/", "/"),  # un JSON, no una pantalla
+        ("/api", "/"),
+        ("/apis-de-bancos", "/apis-de-bancos"),  # una ruta de la SPA que empieza igual sí
     ],
 )
 def test_solo_se_vuelve_a_rutas_de_gastos(volver, destino):
     assert destino_seguro(volver) == destino
+
+
+def test_para_autorizar_si_vuelve_a_la_api_y_con_peticiones_largas():
+    # Ejercicio 3: la vuelta es la petición al authorization server entera, que pasa de 500 caracteres
+    peticion = "/api/oauth/authorize/?client_id=gastos-cli&scope=openid&state=" + "s" * 900
+    assert destino_seguro(peticion, autorizar=True) == peticion
+    assert destino_seguro(peticion) == "/"
+    assert destino_seguro("//otra.example", autorizar=True) == "/"  # lo demás, igual
+    assert destino_seguro("/api/oauth/authorize/?x=" + "a" * 2000, autorizar=True) == "/"
 
 
 def test_entrar_con_una_identidad_ya_vinculada_no_mira_el_email():

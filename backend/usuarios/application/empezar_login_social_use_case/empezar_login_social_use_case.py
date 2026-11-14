@@ -40,7 +40,7 @@ class EmpezarLoginSocialUseCase(IEmpezarLoginSocialUseCase):
             nonce=secrets.token_urlsafe(32),
             code_verifier=secrets.token_urlsafe(64),  # 86 caracteres (RFC 7636: entre 43 y 128)
             proposito=entrada.proposito,
-            volver=destino_seguro(entrada.volver),
+            volver=destino_seguro(entrada.volver, autorizar=entrada.proposito is Proposito.AUTORIZAR),
             usuario_id=entrada.usuario_id,
             sid=entrada.sid,
             desde=int(self.reloj.ahora().timestamp()) if reautenticar else None,

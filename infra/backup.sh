@@ -3,6 +3,7 @@
 # Módulo 86: solo producción (staging no guarda nada que no se pueda volver a crear):
 #   15 3 * * * /opt/gastos/produccion/infra/backup.sh
 set -euo pipefail
+umask 077                                      # el volcado, solo legible por este usuario (en /tmp lo vería cualquiera)
 cd "$(dirname "$0")/.."                         # el directorio del entorno: su .env dice qué compose usar
 FECHA=$(date +%F-%H%M)
 ARCHIVO="/tmp/gastos-${FECHA}.dump"

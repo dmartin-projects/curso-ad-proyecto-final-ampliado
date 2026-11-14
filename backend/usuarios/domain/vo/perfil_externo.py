@@ -6,6 +6,10 @@ from usuarios.domain.exceptions.email_no_valido_exception import EmailNoValidoEx
 from usuarios.domain.exceptions.login_social_no_valido_exception import LoginSocialNoValidoException
 from usuarios.domain.services.emails import normalizar_email
 
+# Lo que cabe (los de las columnas). El proveedor no los respeta: el `name` de GitHub admite 255 y el `user` de
+# Apple es un JSON SIN firmar que escribe el navegador. Más largo, un DataError en la vuelta: un 500
+MAXIMO_NOMBRE, MAXIMO_EMAIL, MAXIMO_SUB = 150, 254, 255
+
 
 @dataclass(frozen=True, slots=True)
 class PerfilExterno:
@@ -24,8 +28,13 @@ class PerfilExterno:
     autenticado_en: int | None = None  # módulo 92, ej. 3: el auth_time del ID token (cuándo pidió la contraseña)
 
     def __post_init__(self):
-        if not self.sub:
+        if not self.sub or len(self.sub) > MAXIMO_SUB:
             raise LoginSocialNoValidoException("El proveedor no ha dicho quién eres.")
+        object.__setattr__(self, "nombre", (self.nombre or "")[:MAXIMO_NOMBRE])  # un nombre recortado sigue valiendo
+        object.__setattr__(self, "apellidos", (self.apellidos or "")[:MAXIMO_NOMBRE])
+        if self.email is not None and len(self.email.strip()) > MAXIMO_EMAIL:  # no es un email: como si no lo hubiera
+            object.__setattr__(self, "email", None)
+            object.__setattr__(self, "email_verificado", False)
         if self.email is not None:
             try:
                 object.__setattr__(self, "email", normalizar_email(self.email))

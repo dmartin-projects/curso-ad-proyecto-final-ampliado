@@ -30,6 +30,15 @@ def test_el_perfil_normaliza_el_email_y_exige_sub():
         Proveedor.de("facebook")
 
 
+def test_el_perfil_recorta_lo_que_no_cabe():
+    # El name de GitHub admite 255 y el `user` de Apple lo escribe el navegador: sin recortar, un 500 en la vuelta
+    largo = PerfilExterno(Proveedor.APPLE, "9", "a" * 250 + "@x.com", True, "N" * 300, "A" * 300)
+    assert (len(largo.nombre), len(largo.apellidos)) == (150, 150)
+    assert (largo.email, largo.email_verificado) == (None, False)  # 256 caracteres: no es un email
+    with pytest.raises(LoginSocialNoValidoException):
+        PerfilExterno(Proveedor.GITHUB, "1" * 256)
+
+
 @pytest.mark.parametrize(
     "volver, destino",
     [

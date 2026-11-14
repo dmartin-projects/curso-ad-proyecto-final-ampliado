@@ -84,6 +84,10 @@ services:
     <<: *backend
     environment: { OTEL_SERVICE_NAME: gastos-worker }
     depends_on: *tras-migrar
+    # SIGTERM: Celery termina la tarea en curso (warm shutdown). Docker espera 10 s antes de SIGKILL; con el
+    # límite de las tareas (CELERY_TASK_TIME_LIMIT = 300 s), un despliegue no corta un ticket a medias
+    # (ACKS_LATE lo repetiría: otra llamada a la IA)
+    stop_grace_period: 5m
     command: ["celery", "-A", "config", "worker", "-l", "info", "-Q", "default", "-c", "2", "-n", "default@%h"]
     healthcheck:
       <<: *celery-ping
@@ -93,6 +97,10 @@ services:
     <<: *backend
     environment: { OTEL_SERVICE_NAME: gastos-worker-ocr }
     depends_on: *tras-migrar
+    # SIGTERM: Celery termina la tarea en curso (warm shutdown). Docker espera 10 s antes de SIGKILL; con el
+    # límite de las tareas (CELERY_TASK_TIME_LIMIT = 300 s), un despliegue no corta un ticket a medias
+    # (ACKS_LATE lo repetiría: otra llamada a la IA)
+    stop_grace_period: 5m
     command: ["celery", "-A", "config", "worker", "-l", "info", "-Q", "ocr", "-c", "1",
               "--max-tasks-per-child", "50", "-n", "ocr@%h"]
     healthcheck:

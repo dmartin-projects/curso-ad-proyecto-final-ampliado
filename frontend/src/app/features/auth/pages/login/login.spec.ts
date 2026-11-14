@@ -147,4 +147,41 @@ describe('Login con passkey', () => {
     await vi.waitFor(() => expect(navegar).toHaveBeenCalledWith('/hogares'));
     ctrl.verify();
   });
+
+  it('el autorrelleno se rearma con un reto nuevo antes de que caduque el del servidor (5 min)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    // como el navegador: la espera condicional no termina hasta que se aborta (o la persona elige)
+    const firmar = vi.fn(
+      (_reto: unknown, { signal }: { signal?: AbortSignal }) =>
+        new Promise((_ok, falla) =>
+          signal?.addEventListener('abort', () => falla(new DOMException('', 'AbortError'))),
+        ),
+    );
+    TestBed.configureTestingModule({
+      providers: [
+        ...proveedoresDeTest(),
+        { provide: Navegador, useValue: { origen: () => 'https://gastos.example', ir: vi.fn() } },
+        {
+          provide: Passkeys,
+          useValue: { disponible: () => true, autorrelleno: async () => true, firmar },
+        },
+      ],
+    });
+    const ctrl = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(Login);
+    ctrl.expectOne('/api/v1/auth/social/').flush(PROVEEDORES);
+    await fixture.whenStable();
+    ctrl.expectOne('/api/v1/auth/passkey/reto/').flush({ challenge: 'reto-1' });
+    await vi.waitFor(() => expect(firmar).toHaveBeenCalledTimes(1));
+
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    ctrl.expectOne('/api/v1/auth/passkey/reto/').flush({ challenge: 'reto-2' });
+    await vi.waitFor(() => expect(firmar).toHaveBeenCalledTimes(2));
+    expect(firmar.mock.calls[1][0]).toEqual({ challenge: 'reto-2' });
+
+    fixture.destroy(); // al salir, se aborta y ya no se rearma
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    ctrl.verify();
+    vi.useRealTimers();
+  });
 });

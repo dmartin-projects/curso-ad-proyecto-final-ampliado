@@ -23,6 +23,9 @@ import { mensajeSocial, Social } from '../../../../core/auth/social';
 import { RUTA_HOGARES } from '../../../../core/config';
 import { ErrorApi } from '../../../../core/http/errores';
 
+/** Un poco menos que los 5 minutos que el servidor guarda el reto de la passkey. */
+const RENOVAR_RETO_MS = 4 * 60_000;
+
 @Component({
   selector: 'app-login',
   imports: [
@@ -63,10 +66,14 @@ export default class Login {
   );
   /** La espera del autorrelleno (conditional UI): se aborta al salir o al pulsar el botón (una ceremonia cada vez). */
   private autorrelleno: AbortController | null = null;
+  private destruido = false;
 
   constructor() {
     afterNextRender(() => void this.ofrecerEnElAutorrelleno());
-    inject(DestroyRef).onDestroy(() => this.autorrelleno?.abort());
+    inject(DestroyRef).onDestroy(() => {
+      this.destruido = true;
+      this.autorrelleno?.abort();
+    });
   }
 
   protected readonly f = form(
@@ -108,24 +115,41 @@ export default class Login {
 
   protected async entrarConPasskey() {
     this.autorrelleno?.abort();
-    await this.conPasskey({ condicional: false });
+    this.autorrelleno = null;
+    // Si se cancela la ventana (o falla), el autorrelleno vuelve a ofrecerse: el email sigue ahí
+    if ((await this.conPasskey({ condicional: false })) !== 'dentro')
+      void this.ofrecerEnElAutorrelleno();
   }
 
   /** Conditional UI: las passkeys de Gastos aparecen en el autorrelleno del email, sin ventanas ni botones. */
   private async ofrecerEnElAutorrelleno() {
     if (!this.conPasskeys() || !(await this.passkeys.autorrelleno())) return;
-    this.autorrelleno = new AbortController();
-    await this.conPasskey({ condicional: true, signal: this.autorrelleno.signal });
+    // El reto vive 5 minutos en el servidor: quien deja el login abierto más y elige su passkey recibiría un error.
+    // La espera se rearma cada 4 minutos con un reto nuevo, hasta que entra, se va o pulsa el botón
+    while (!this.destruido) {
+      const espera = new AbortController();
+      this.autorrelleno = espera;
+      const renovar = setTimeout(() => espera.abort(), RENOVAR_RETO_MS);
+      const resultado = await this.conPasskey({ condicional: true, signal: espera.signal });
+      clearTimeout(renovar);
+      if (resultado !== 'cancelado' || this.autorrelleno !== espera) return;
+    }
   }
 
-  private async conPasskey(opciones: { condicional: boolean; signal?: AbortSignal }) {
+  private async conPasskey(opciones: {
+    condicional: boolean;
+    signal?: AbortSignal;
+  }): Promise<'dentro' | 'cancelado' | 'error'> {
     this.error.set(null);
     try {
       const reto = await lastValueFrom(this.auth.retoPasskey());
       const respuesta = await this.passkeys.firmar(reto, opciones);
       await this.seguir(await firstValueFrom(this.auth.entrarConPasskey(respuesta)));
+      return 'dentro';
     } catch (e) {
-      if (!esCancelacion(e)) this.error.set('No se ha podido entrar con la passkey.');
+      if (esCancelacion(e)) return 'cancelado';
+      this.error.set('No se ha podido entrar con la passkey.');
+      return 'error';
     }
   }
 }

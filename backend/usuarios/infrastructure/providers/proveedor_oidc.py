@@ -77,9 +77,12 @@ class ProveedorOIDC(ClienteOAuth):
             cache.set(clave, jwks, UNA_HORA)
         return KeySet.import_key_set(jwks)
 
-    def _pkce(self) -> bool:
+    def usa_pkce(self) -> bool:
         """PKCE si el proveedor lo anuncia (Google sí; Apple no lo anuncia: ahí protegen el `nonce` y el secreto)."""
         return "S256" in self._metadatos().get("code_challenge_methods_supported", [])
+
+    def _pkce(self, transaccion: TransaccionSocial) -> bool:
+        return transaccion.pkce if transaccion.pkce is not None else self.usa_pkce()
 
     # ── El flujo ──
 
@@ -87,7 +90,9 @@ class ProveedorOIDC(ClienteOAuth):
         extra = {"nonce": transaccion.nonce, "response_mode": self.modo_respuesta, **self.parametros_extra}
         if transaccion.proposito is Proposito.REAUTENTICAR:  # módulo 92, ejercicio 3
             extra |= self.parametros_reautenticacion
-        return self._url(self._metadatos()["authorization_endpoint"], transaccion, pkce=self._pkce(), **extra)
+        return self._url(
+            self._metadatos()["authorization_endpoint"], transaccion, pkce=self._pkce(transaccion), **extra
+        )
 
     def completar(self, transaccion: TransaccionSocial, parametros: dict[str, str]) -> PerfilExterno:
         # RFC 9207: si el proveedor dice quién responde, tiene que ser él (mix-up). Además, cada proveedor tiene su
@@ -98,7 +103,7 @@ class ProveedorOIDC(ClienteOAuth):
             raise LoginSocialNoValidoException()
         if iss is not None and not self.iss_de_respuesta_valido(iss):
             raise LoginSocialNoValidoException()
-        verifier = transaccion.code_verifier if self._pkce() else None
+        verifier = transaccion.code_verifier if self._pkce(transaccion) else None
         tokens = self._canjear(self._metadatos()["token_endpoint"], parametros.get("code"), verifier)
         claims = self.validar_id_token(tokens.get("id_token"), transaccion.nonce, tokens["access_token"])
         if iss is not None and iss != claims["iss"]:  # y el que firma el ID token es el mismo que ha respondido

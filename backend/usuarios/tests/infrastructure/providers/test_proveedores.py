@@ -179,6 +179,22 @@ def test_pkce_un_verifier_distinto_no_canjea(proveedores):
         adapter.completar(otra, vuelta)
 
 
+def test_el_verifier_se_manda_segun_lo_que_pidio_la_ida_no_segun_el_discovery_de_ahora(proveedores):
+    # Entre la ida y la vuelta caduca la caché del discovery y el documento ya no anuncia S256: la vuelta tiene que
+    # mandar el verifier igual, porque la ida mandó el challenge (lo guarda la transacción)
+    from django.core.cache import cache
+
+    adapter = ProveedoresConfigurados().de(Proveedor.GOOGLE)
+    t = TransaccionSocial(Proveedor.GOOGLE, "state-1", "nonce-1", "v" * 64, Proposito.ENTRAR, pkce=adapter.usa_pkce())
+    vuelta = proveedores.google.autorizar(adapter.url_de_autorizacion(t))
+    proveedores.google.metadatos = {
+        k: v for k, v in proveedores.google.metadatos.items() if k != "code_challenge_methods_supported"
+    }
+    cache.clear()
+    assert adapter.completar(t, vuelta).sub == "1081"
+    assert proveedores.google.canjes[0]["code_verifier"] == "v" * 64
+
+
 def test_el_discovery_de_otro_emisor_no_se_usa(proveedores):
     proveedores.google.metadatos = proveedores.google.metadatos | {"issuer": "https://otro.example"}
     with pytest.raises(LoginSocialNoValidoException):

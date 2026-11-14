@@ -59,6 +59,7 @@ def test_la_ida_genera_valores_aleatorios_y_guarda_la_transaccion():
     t1, t2 = mundo.google.transacciones
     assert len({t1.state, t2.state, t1.nonce, t2.nonce}) == 4 and len(t1.code_verifier) >= 43
     assert (t1.volver, t2.volver) == ("/hogares/3", "/")  # el open redirect se corta al empezar
+    assert t1.pkce is True  # lo decide el proveedor al empezar y se guarda: la vuelta canjea según eso
     assert mundo.transacciones.guardadas == {a.clave: t1, b.clave: t2}
     with pytest.raises(ProveedorNoDisponibleException):
         ida(mundo, Proveedor.APPLE)

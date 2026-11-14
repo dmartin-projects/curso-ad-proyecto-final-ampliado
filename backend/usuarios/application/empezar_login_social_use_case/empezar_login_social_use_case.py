@@ -44,6 +44,7 @@ class EmpezarLoginSocialUseCase(IEmpezarLoginSocialUseCase):
             usuario_id=entrada.usuario_id,
             sid=entrada.sid,
             desde=int(self.reloj.ahora().timestamp()) if reautenticar else None,
+            pkce=proveedor.usa_pkce(),  # la vuelta canjea según lo que pidió la ida
         )
         return IdaAlProveedorOutputDTO(
             proveedor.url_de_autorizacion(transaccion),

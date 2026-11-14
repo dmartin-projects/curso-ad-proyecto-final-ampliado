@@ -16,6 +16,10 @@ class IProveedorIdentidad(ABC):
         False  # módulo 92, ej. 3: puede volver a pedir la contraseña y decir cuándo (max_age, auth_time)
     )
 
+    def usa_pkce(self) -> bool:
+        """Si la ida llevará PKCE. Se decide una vez, al empezar, y se guarda en la transacción."""
+        return True
+
     @abstractmethod
     def url_de_autorizacion(self, transaccion: TransaccionSocial) -> str:
         """Adónde mandar el navegador: el authorization endpoint con state, nonce y, si lo admite, PKCE."""

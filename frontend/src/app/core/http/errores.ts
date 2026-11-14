@@ -1,6 +1,6 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, throwError } from 'rxjs';
+import { catchError, from, map, Observable, of, switchMap, throwError } from 'rxjs';
 
 import { Problema } from '../api/tipos';
 import { Avisos } from './avisos';
@@ -18,14 +18,22 @@ export class ErrorApi extends Error {
   }
 }
 
-/** El cuerpo del error: un objeto o, en una petición de texto (el streaming del chat, módulo 97), su JSON. */
-function cuerpo(error: unknown): Partial<Problema> | null {
-  if (typeof error !== 'string') return error as Partial<Problema> | null;
+function deJson(texto: string): Partial<Problema> | null {
   try {
-    return JSON.parse(error) as Partial<Problema>;
+    return JSON.parse(texto) as Partial<Problema>;
   } catch {
     return null;
   }
+}
+
+/**
+ * El cuerpo del error: un objeto; en una petición de texto (el streaming del chat, módulo 97), su JSON; y en una
+ * descarga (`responseType: 'blob'`), un Blob que hay que leer. Un Blob tiene `type` (su MIME): tomado tal cual,
+ * `tipo` sería "application/problem+json" y el mensaje de la API se perdería.
+ */
+function cuerpo(error: unknown): Observable<Partial<Problema> | null> {
+  if (error instanceof Blob) return from(error.text()).pipe(map(deJson));
+  return of(typeof error === 'string' ? deJson(error) : (error as Partial<Problema> | null));
 }
 
 export const erroresInterceptor: HttpInterceptorFn = (req, next) => {
@@ -33,21 +41,27 @@ export const erroresInterceptor: HttpInterceptorFn = (req, next) => {
   return next(req).pipe(
     catchError((e: unknown) => {
       if (!(e instanceof HttpErrorResponse)) return throwError(() => e);
-      const p = cuerpo(e.error);
-      const error =
-        e.status === 0
-          ? new ErrorApi(0, 'sin_conexion', 'No se puede conectar con el servidor.')
-          : new ErrorApi(
-              e.status,
-              p?.type ?? 'error',
-              p?.title ?? 'Error inesperado.',
-              p?.errors ?? {},
-              p?.request_id ?? undefined,
-            );
-      if (!req.context.get(SIN_AVISO_ERROR) && [0, 403, 429, 500, 502, 503].includes(e.status)) {
-        avisos.error(error.titulo);
-      }
-      return throwError(() => error);
+      return cuerpo(e.error).pipe(
+        switchMap((p) => {
+          const error =
+            e.status === 0
+              ? new ErrorApi(0, 'sin_conexion', 'No se puede conectar con el servidor.')
+              : new ErrorApi(
+                  e.status,
+                  p?.type ?? 'error',
+                  p?.title ?? 'Error inesperado.',
+                  p?.errors ?? {},
+                  p?.request_id ?? undefined,
+                );
+          if (
+            !req.context.get(SIN_AVISO_ERROR) &&
+            [0, 403, 429, 500, 502, 503].includes(e.status)
+          ) {
+            avisos.error(error.titulo);
+          }
+          return throwError(() => error);
+        }),
+      );
     }),
   );
 };

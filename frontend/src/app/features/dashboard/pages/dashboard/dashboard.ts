@@ -13,6 +13,7 @@ import { HogarStore } from '../../../../core/hogar/hogar-store';
 import { Grafico } from '../../../../shared/components/grafico/grafico';
 import { SerieTemporalChart } from '../../../../shared/components/serie-temporal/serie-temporal';
 import { SerieTemporal } from '../../../../shared/interfaces/serie-temporal';
+import { hoyEn } from '../../../../shared/utils/ritmo';
 import { Importe } from '../../../../shared/components/importe/importe';
 import { DiasSemanaCard } from '../../components/dias-semana/dias-semana';
 import { PresupuestosRitmo } from '../../components/presupuestos-ritmo/presupuestos-ritmo';
@@ -23,15 +24,6 @@ import { DashboardApi } from '../../services/dashboard-api';
 import { ritmoDelMes } from '../../services/ritmo-del-mes';
 
 const mesDe = (fecha: Date) => fecha.toLocaleDateString('sv-SE').slice(0, 7); // AAAA-MM
-
-/** Hoy (AAAA-MM-DD) en la zona del hogar: a las 00:30 en Madrid ya es mañana aunque el portátil esté en UTC. */
-function hoyEn(zona: string | undefined): string {
-  try {
-    return new Date().toLocaleDateString('sv-SE', { timeZone: zona });
-  } catch {
-    return new Date().toLocaleDateString('sv-SE'); // zona desconocida para este navegador: la local
-  }
-}
 
 @Component({
   selector: 'app-dashboard',

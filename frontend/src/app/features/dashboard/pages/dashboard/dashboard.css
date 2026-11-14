@@ -3,13 +3,6 @@
 }
 
 /* Módulo 108 */
-.tarjeta {
-  padding: 1.25rem 1.5rem;
-  border-radius: var(--radio-tarjeta);
-  background: var(--c-superficie);
-  border: 1px solid var(--c-borde);
-}
-
 /* Las cifras secundarias: una fila discreta bajo la respuesta principal */
 .cifras {
   display: grid;

@@ -1,31 +1,46 @@
-<h1 class="mb-4 text-2xl font-semibold tracking-tight">
-  Presupuestos de {{ mesActual() + '-01' | date: 'MMMM y' }}
-</h1>
-@for (p of presupuestos.data() ?? []; track p.id) {
-  <div class="mb-4">
-    <div class="flex justify-between">
-      <span>{{ nombre(p.categoria) }}</span>
-      <span class="tabular-nums"
-        >{{ -p.gastado | number: '1.2-2' }} / {{ +p.importe | number: '1.2-2' }} € ({{
-          p.porcentaje
-        }}
-        %)</span
-      >
-    </div>
-    <mat-progress-bar
-      mode="determinate"
-      [value]="p.porcentaje"
-      [attr.aria-label]="'Gastado de ' + nombre(p.categoria)"
-    />
-  </div>
-} @empty {
-  <p class="text-texto-suave">No hay presupuestos para este mes.</p>
-}
+<h1 class="text-2xl font-semibold tracking-tight">Presupuestos</h1>
+<p class="mb-4 text-texto-suave first-letter:uppercase">
+  {{ mesActual() + '-01' | date: 'MMMM y' }}
+</p>
+
+<!-- Módulo 108: cada presupuesto con su estado en palabras y la raya de "hoy", como en el resumen -->
+<section class="tarjeta max-w-3xl" aria-label="Presupuestos del mes">
+  <ul class="m-0 list-none p-0">
+    @for (p of filas(); track p.id) {
+      <li class="mb-5 last:mb-0">
+        <div class="flex items-baseline justify-between gap-3">
+          <span class="font-medium">{{ nombre(p.categoria) }}</span>
+          <span class="estado-texto" [attr.data-estado]="p.estado">{{
+            textoEstado[p.estado]
+          }}</span>
+        </div>
+        <app-barra-presupuesto
+          [etiqueta]="'Gastado de ' + nombre(p.categoria)"
+          [gastado]="p.gastado"
+          [importe]="p.importe"
+          [estado]="p.estado"
+          [hoy]="hoy()"
+        />
+        <p class="mt-1 flex justify-between text-sm text-texto-suave tabular-nums">
+          <span>{{ p.gastado | currency }} de {{ p.importe | currency }}</span>
+          @if (p.importe - p.gastado >= 0) {
+            <span>quedan {{ p.importe - p.gastado | currency }}</span>
+          } @else {
+            <span class="text-pasado">te has pasado {{ p.gastado - p.importe | currency }}</span>
+          }
+        </p>
+      </li>
+    } @empty {
+      <li class="text-texto-suave">No hay presupuestos para este mes.</li>
+    }
+  </ul>
+</section>
 
 @if (store.esAdmin()) {
-  <mat-card class="mt-6 max-w-lg p-4">
-    <form [formRoot]="f" class="flex flex-wrap items-start gap-2">
-      <mat-form-field class="flex-1">
+  <section class="tarjeta mt-4 max-w-xl" aria-labelledby="titulo-nuevo">
+    <h2 id="titulo-nuevo" class="mb-3 text-lg font-semibold">Nuevo presupuesto</h2>
+    <form [formRoot]="f" class="grid grid-cols-2 items-start gap-x-3 sm:grid-cols-[1fr_9rem_auto]">
+      <mat-form-field class="col-span-2 sm:col-span-1">
         <mat-label>Categoría</mat-label>
         <mat-select [formField]="f.categoria">
           @for (c of categoriasGasto(); track c.id) {
@@ -33,7 +48,7 @@
           }
         </mat-select>
       </mat-form-field>
-      <mat-form-field class="w-32">
+      <mat-form-field>
         <mat-label>Límite (€)</mat-label>
         <input matInput type="number" [formField]="f.importe" />
       </mat-form-field>
@@ -41,8 +56,8 @@
         Añadir
       </button>
       @for (e of f().errors(); track $index) {
-        <p role="alert" class="w-full text-sm text-error">{{ e.message }}</p>
+        <p role="alert" class="col-span-full text-sm text-error">{{ e.message }}</p>
       }
     </form>
-  </mat-card>
+  </section>
 }

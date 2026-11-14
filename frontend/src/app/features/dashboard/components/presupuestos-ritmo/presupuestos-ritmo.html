@@ -9,24 +9,13 @@
             textoEstado[p.estado]
           }}</span>
         </div>
-        <div
-          class="barra fina"
-          role="meter"
-          [attr.aria-label]="'Gastado de ' + p.categoria"
-          aria-valuemin="0"
-          [attr.aria-valuemax]="p.importe"
-          [attr.aria-valuenow]="p.gastado"
-          [attr.aria-valuetext]="(p.gastado | currency) + ' de ' + (p.importe | currency)"
-        >
-          <span
-            class="relleno"
-            [attr.data-estado]="p.estado"
-            [style.width.%]="min(100, p.porcentaje)"
-          ></span>
-          @if (conHoy()) {
-            <span class="hoy" [style.left.%]="p.hoy" aria-hidden="true"></span>
-          }
-        </div>
+        <app-barra-presupuesto
+          [etiqueta]="'Gastado de ' + p.categoria"
+          [gastado]="p.gastado"
+          [importe]="p.importe"
+          [estado]="p.estado"
+          [hoy]="conHoy() ? p.hoy : null"
+        />
         <p class="mt-1 flex justify-between text-sm text-texto-suave tabular-nums">
           <span>{{ p.gastado | currency }} de {{ p.importe | currency }}</span>
           <span>

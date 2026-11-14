@@ -1,12 +1,12 @@
 import type { Dashboard } from '../../../core/api/tipos';
 import type {
-  Estado,
   MomentoDelMes,
   PresupuestoConRitmo,
   RitmoComun,
   RitmoDelMes,
 } from '../interfaces/ritmo-del-mes.models';
 import type { PuntoDeSerie } from '../../../shared/interfaces/serie-temporal';
+import { diasDelMes as diasDe, estadoDe } from '../../../shared/utils/ritmo';
 
 /**
  * Módulo 108: "¿cómo voy este mes?", calculado en el navegador con lo que ya da GET dashboard.
@@ -16,22 +16,8 @@ import type { PuntoDeSerie } from '../../../shared/interfaces/serie-temporal';
  * Se calcula en céntimos (enteros): sumar 1.10 + 2.20 en coma flotante da 3.3000000000000007.
  */
 
-/** Holgura antes de avisar de "rápido": ir un 5 % por encima de lo previsto aún es ir bien. */
-const HOLGURA = 1.05;
-
 const centimos = (importe: string | number) => Math.round(Number(importe) * 100);
 const euros = (c: number) => c / 100;
-
-function diasDe(mes: string): number {
-  const [a, m] = mes.split('-').map(Number);
-  return new Date(Date.UTC(a, m, 0)).getUTCDate(); // día 0 del mes siguiente = último de este
-}
-
-function estadoDe(gastado: number, previsto: number, tope: number): Estado {
-  if (gastado > tope) return 'pasado';
-  if (gastado > previsto * HOLGURA) return 'rapido';
-  return 'bien';
-}
 
 const fechaDe = (mes: string, dia: number) => `${mes}-${String(dia).padStart(2, '0')}`;
 

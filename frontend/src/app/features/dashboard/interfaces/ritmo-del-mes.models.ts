@@ -1,8 +1,7 @@
 import type { PuntoDeSerie } from '../../../shared/interfaces/serie-temporal';
+import type { Estado } from '../../../shared/interfaces/estado-presupuesto';
 
 /** Módulo 108: el resultado de ritmoDelMes() (services/ritmo-del-mes.ts). */
-
-export type Estado = 'bien' | 'rapido' | 'pasado';
 
 export type MomentoDelMes = 'pasado' | 'actual' | 'futuro';
 

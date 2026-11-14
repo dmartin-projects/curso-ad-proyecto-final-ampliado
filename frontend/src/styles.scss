@@ -120,6 +120,29 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Módulo 108: piezas del sistema de diseño que usan varias pantallas */
+.tarjeta {
+  padding: 1.25rem 1.5rem;
+  border-radius: var(--radio-tarjeta);
+  background: var(--c-superficie);
+  border: 1px solid var(--c-borde);
+}
+/* El color de cada estado; el texto lo acompaña siempre (WCAG 1.4.1) */
+[data-estado='bien'] {
+  --color-estado: var(--c-bien);
+}
+[data-estado='rapido'] {
+  --color-estado: var(--c-rapido);
+}
+[data-estado='pasado'] {
+  --color-estado: var(--c-pasado);
+}
+.estado-texto {
+  color: var(--color-estado);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
 /* Cifras que no bailan: todas las columnas de números alineadas (módulo 108) */
 .tabular-nums {
   font-variant-numeric: tabular-nums;

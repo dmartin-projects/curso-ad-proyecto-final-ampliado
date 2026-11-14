@@ -1,0 +1,44 @@
+.barra {
+  position: relative;
+  height: 0.5rem;
+  margin-top: 0.5rem;
+  border-radius: 999px;
+  background: var(--c-elevada);
+}
+.barra.gruesa {
+  height: 0.75rem;
+  margin-top: 1.75rem;
+}
+.relleno {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+.relleno[data-estado='bien'] {
+  background: var(--c-bien);
+}
+.relleno[data-estado='rapido'] {
+  background: var(--c-rapido);
+}
+.relleno[data-estado='pasado'] {
+  background: var(--c-pasado);
+}
+.hoy {
+  position: absolute;
+  top: -0.25rem;
+  bottom: -0.25rem;
+  width: 2px;
+  background: var(--c-texto);
+}
+.gruesa .hoy {
+  top: -0.375rem;
+  bottom: -0.375rem;
+}
+.hoy span {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.75rem;
+  color: var(--c-secundario);
+}

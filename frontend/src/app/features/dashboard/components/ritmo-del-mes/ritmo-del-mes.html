@@ -49,20 +49,14 @@
         </p>
       }
 
-      <div
-        class="barra"
-        role="meter"
-        aria-label="Gastado de los presupuestos del mes"
-        aria-valuemin="0"
-        [attr.aria-valuemax]="r.tope"
-        [attr.aria-valuenow]="r.gastadoEnPresupuestos"
-        [attr.aria-valuetext]="(r.gastadoEnPresupuestos | currency) + ' de ' + (r.tope | currency)"
-      >
-        <span class="relleno" [attr.data-estado]="r.estado" [style.width.%]="llenado()"></span>
-        @if (r.momento === 'actual') {
-          <span class="hoy" [style.left.%]="hoyEnBarra()" aria-hidden="true"><span>hoy</span></span>
-        }
-      </div>
+      <app-barra-presupuesto
+        [gruesa]="true"
+        etiqueta="Gastado de los presupuestos del mes"
+        [gastado]="r.gastadoEnPresupuestos"
+        [importe]="r.tope"
+        [estado]="r.estado"
+        [hoy]="r.momento === 'actual' ? hoyEnBarra() : null"
+      />
       <p class="mt-1 flex justify-between text-xs text-texto-suave tabular-nums">
         <span>{{ r.gastadoEnPresupuestos | currency }} gastado</span
         ><span>{{ r.tope | currency }}</span>

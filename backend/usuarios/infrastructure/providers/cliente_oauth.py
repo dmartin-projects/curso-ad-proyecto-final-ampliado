@@ -18,7 +18,10 @@ from usuarios.domain.exceptions.login_social_no_valido_exception import LoginSoc
 from usuarios.domain.vo.transaccion_social import TransaccionSocial
 
 logger = logging.getLogger(__name__)
-TIMEOUT = httpx.Timeout(10.0)
+# Cada vuelta hace hasta cuatro llamadas (discovery, canje, JWKS…; con GitHub, canje, /user y /user/emails) DENTRO
+# de la petición del navegador: con 10 s cada una, un proveedor lento tendría ocupado un worker 30-40 s. Como con la
+# IA (módulo 74), tiempos cortos: 3 s para conectar y 5 s para el resto
+TIMEOUT = httpx.Timeout(5.0, connect=3.0)
 
 
 class ClienteOAuth(IProveedorIdentidad):

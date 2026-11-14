@@ -35,6 +35,10 @@ class LLMSinConexion(ILLM):
         _soltar()
         return self.dentro.generar_en_streaming(peticion, al_texto)
 
+    def contar_tokens(self, peticion: PeticionLLM) -> int:
+        _soltar()  # con Claude, count_tokens también es una llamada de red
+        return self.dentro.contar_tokens(peticion)
+
 
 def _soltar() -> None:
     if not connection.in_atomic_block:

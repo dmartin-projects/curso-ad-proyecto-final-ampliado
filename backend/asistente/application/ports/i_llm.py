@@ -2,6 +2,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 
+from asistente.domain.services.tokens import estimar_tokens, estimar_tokens_de_tool
 from asistente.domain.vo.peticion_llm import PeticionLLM
 from asistente.domain.vo.respuesta_llm import RespuestaLLM
 
@@ -37,3 +38,12 @@ class ILLM(ABC):
         if respuesta.texto:
             al_texto(respuesta.texto)
         return respuesta
+
+    def contar_tokens(self, peticion: PeticionLLM) -> int:
+        """Módulo 106, ejercicio 2: los tokens de ENTRADA de una petición, antes de enviarla (para algo caro y grande:
+        un adjunto largo, un análisis del mes, el resumen de una conversación larga; no en cada vuelta).
+
+        Por defecto, la estimación por caracteres (módulo 96: sin red). Un adapter cuyo proveedor los cuenta con su
+        tokenizer lo sobrescribe (AnthropicLLM, con count_tokens); los decorators lo pasan al de dentro."""
+        textos = [peticion.sistema, *(m.texto for m in peticion.mensajes)]
+        return sum(estimar_tokens(t) for t in textos if t) + sum(estimar_tokens_de_tool(d) for d in peticion.tools)

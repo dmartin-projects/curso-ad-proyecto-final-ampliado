@@ -54,6 +54,9 @@ class LLMMedido(ILLM):
     def generar_en_streaming(self, peticion: PeticionLLM, al_texto: Callable[[str], None]) -> RespuestaLLM:
         return self._medir(peticion, True, lambda medir: self.dentro.generar_en_streaming(peticion, medir(al_texto)))
 
+    def contar_tokens(self, peticion: PeticionLLM) -> int:  # sin span: no genera nada ni cuesta
+        return self.dentro.contar_tokens(peticion)
+
     def _medir(self, peticion: PeticionLLM, stream: bool, llamar) -> RespuestaLLM:
         base = {
             "gen_ai.operation.name": "chat",

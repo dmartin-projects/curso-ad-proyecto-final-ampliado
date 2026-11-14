@@ -111,6 +111,10 @@ class LLMConReserva(ILLM):
             return respuesta
         raise ultimo
 
+    def contar_tokens(self, peticion: PeticionLLM) -> int:
+        """Los del principal: es el que va a contestar si todo va bien (cada modelo tiene su tokenizer)."""
+        return self.modelos[0][0].contar_tokens(peticion)
+
 
 def _sin_culpa(llm: ILLM, peticion: PeticionLLM) -> RespuestaLLM | PeticionLLMException | RespuestaMalFormadaException:
     """Solo los fallos TRANSITORIOS del servicio salen como excepción, y cuentan para el circuit breaker. Un error de la

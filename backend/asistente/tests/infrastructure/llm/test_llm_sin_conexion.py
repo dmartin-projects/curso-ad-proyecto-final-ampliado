@@ -53,3 +53,25 @@ def test_dentro_de_una_transaccion_no_la_cierra():
         LLMSinConexion(espia).generar(PETICION)
         assert consultar() == 1  # la transacción sigue viva
     assert espia.abierta == [True]
+
+
+def test_contar_tokens_por_defecto_estima_y_los_decorators_lo_pasan_al_de_dentro(settings):
+    """Módulo 106, ejercicio 2: el port tiene contar_tokens (por defecto, la estimación del 96, sin red); los
+    decorators lo pasan al de dentro, y el adapter de Anthropic lo sobrescribe con count_tokens."""
+    from asistente.infrastructure import container
+    from asistente.infrastructure.llm.llm_con_reserva import LLMConReserva
+    from asistente.infrastructure.telemetria.llm_medido import LLMMedido
+    from asistente.tests.fakes.llm_fake import LLMFake
+    from core.infrastructure.cache.circuit_breaker import CircuitBreaker
+
+    class Contador(LLMFake):  # como AnthropicLLM: su proveedor los cuenta
+        def contar_tokens(self, peticion):
+            return 1234
+
+    medido = LLMMedido(Contador([]), proveedor="anthropic", base_url="https://x", precio=lambda m: None)
+    cadena = LLMSinConexion(LLMConReserva([(medido, CircuitBreaker("llm:contador"))]))
+    assert cadena.contar_tokens(PETICION) == 1234  # los tres decorators lo pasan
+    assert LLMFake([]).contar_tokens(PETICION) > 0
+    settings.GROQ_API_KEY = "clave"
+    cadena = container.llm()  # LLMSinConexion(LLMConReserva([(LLMMedido(OpenAICompatibleLLM), …), …]))
+    assert cadena.contar_tokens(PETICION) == LLMFake([]).contar_tokens(PETICION)  # Groq: la estimación

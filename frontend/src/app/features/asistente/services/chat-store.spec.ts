@@ -137,4 +137,39 @@ describe('ChatStore (módulo 97)', () => {
       [3, 7, 9],
     ]);
   });
+
+  it('abrir A y luego B: si A responde la última, no pisa a B', async () => {
+    const respuestas = new Map<number, Subject<unknown>>([
+      [1, new Subject()],
+      [2, new Subject()],
+    ]);
+    TestBed.configureTestingModule({
+      providers: [
+        ...proveedoresDeTest(),
+        ChatStore,
+        {
+          provide: AsistenteApi,
+          useValue: { leer: (_h: number, id: number) => respuestas.get(id)! },
+        },
+      ],
+    });
+    const store = TestBed.inject(ChatStore);
+    const conversacion = (id: number, texto: string) => ({
+      conversacion: { id, titulo: `Conversación ${id}` },
+      mensajes: [
+        { id: id * 10, rol: 'usuario', texto, datos: {}, incompleto: false, nombre_adjunto: '' },
+      ],
+    });
+    const a = store.abrir(3, 1);
+    const b = store.abrir(3, 2);
+    respuestas.get(2)!.next(conversacion(2, 'de B'));
+    respuestas.get(2)!.complete();
+    await b;
+    respuestas.get(1)!.next(conversacion(1, 'de A'));
+    respuestas.get(1)!.complete();
+    await a;
+    expect(store.conversacionId()).toBe(2);
+    expect(store.titulo()).toBe('Conversación 2');
+    expect(store.mensajes().map((m) => m.texto)).toEqual(['de B']);
+  });
 });

@@ -163,6 +163,8 @@ export const ChatStore = signalStore(
         respuesta?.unsubscribe();
         patchState(store, { hogarId, ...VACIO, conversacionId: id });
         const d = await firstValueFrom(api.leer(hogarId, id));
+        // Dos clics seguidos (A y luego B): si la respuesta de A llega la última, no pisa a B
+        if (store.conversacionId() !== id) return;
         patchState(store, { titulo: d.conversacion.titulo ?? '', mensajes: desdeLaApi(d) });
       },
       /** Una conversación nueva, vacía: devuelve su id (la page navega a ella). */

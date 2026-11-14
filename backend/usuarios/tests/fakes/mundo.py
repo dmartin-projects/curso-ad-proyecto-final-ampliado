@@ -128,7 +128,9 @@ class Mundo:
         factores = FactoresDeCuenta(
             cuentas=self.cuentas, segundos=self.segundos, codigos=self.codigos, passkeys=self.passkeys
         )
-        apertura = AperturaDeSesion(sesiones=self.sesiones, tokens=TokensFake(), eventos=self.eventos, uow=self.uow_mfa)
+        apertura = AperturaDeSesion(
+            cuentas=self.cuentas, sesiones=self.sesiones, tokens=TokensFake(), eventos=self.eventos, uow=self.uow_mfa
+        )
         self.iniciar_sesion = IniciarSesionUseCase(
             cuentas=self.cuentas, segundos=self.segundos, pendientes=self.pendientes, factores=factores,
             apertura=apertura, reloj=self.reloj,

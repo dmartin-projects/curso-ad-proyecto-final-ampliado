@@ -11,6 +11,7 @@ from usuarios.domain.enums.canal import Canal
 from usuarios.domain.enums.factor import Factor
 from usuarios.domain.events.seguridad_cambiada_event import SeguridadCambiadaEvent
 from usuarios.domain.exceptions.codigo_no_valido_exception import CodigoNoValidoException
+from usuarios.domain.exceptions.cuenta_desactivada_exception import CuentaDesactivadaException
 from usuarios.domain.exceptions.login_pendiente_no_valido_exception import LoginPendienteNoValidoException
 from usuarios.domain.exceptions.passkey_no_valida_exception import PasskeyNoValidaException
 from usuarios.domain.exceptions.segundo_factor_bloqueado_exception import SegundoFactorBloqueadoException
@@ -30,6 +31,17 @@ def test_con_mfa_la_contrasena_no_abre_la_sesion_sino_el_segundo_paso():
     sesion, _ = segundo(mundo, pendiente.clave)
     assert sesion.tokens.access.startswith(f"access-{ana}-")
     assert sesion.autenticacion.amr == ["mfa", "otp", "pwd"]
+
+
+def test_una_cuenta_desactivada_entre_la_contrasena_y_el_segundo_paso_no_entra():
+    # Soporte la desactiva durante los 5 minutos del login pendiente: el segundo paso no abre la sesión
+    mundo = Mundo()
+    ana = con_mfa(mundo)
+    pendiente = entrar(mundo, ana)
+    mundo.cuentas.usuarios[ana]["activo"] = False
+    with pytest.raises(CuentaDesactivadaException):
+        segundo(mundo, pendiente.clave)
+    assert not mundo.sesiones.filas
 
 
 def test_con_un_proveedor_tambien_hace_falta_el_segundo_factor():

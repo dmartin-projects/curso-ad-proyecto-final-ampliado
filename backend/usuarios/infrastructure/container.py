@@ -253,8 +253,9 @@ def _factores() -> FactoresDeCuenta:
 
 def _apertura() -> AperturaDeSesion:
     return AperturaDeSesion(
-        sesiones=SesionesORM(), tokens=TokensSimpleJWT(), eventos=PublicadorEventosDjango(), uow=UnidadDeTrabajoDjango()
-    )
+        cuentas=CuentaCommandRepositoryORM(), sesiones=SesionesORM(), tokens=TokensSimpleJWT(),
+        eventos=PublicadorEventosDjango(), uow=UnidadDeTrabajoDjango(),
+    )  # fmt: skip
 
 
 def _comprobar() -> ComprobarFactor:

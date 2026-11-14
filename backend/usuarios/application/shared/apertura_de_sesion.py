@@ -7,6 +7,8 @@ from usuarios.application.ports.i_sesiones import ISesiones
 from usuarios.application.ports.i_tokens import ITokens
 from usuarios.domain.enums.canal import Canal
 from usuarios.domain.events.inicio_desde_dispositivo_nuevo_event import InicioDesdeDispositivoNuevoEvent
+from usuarios.domain.exceptions.cuenta_desactivada_exception import CuentaDesactivadaException
+from usuarios.domain.repositories.i_cuenta_command_repository import ICuentaCommandRepository
 from usuarios.domain.services.dispositivos import describir_dispositivo, es_dispositivo_nuevo, ip_aproximada
 from usuarios.domain.vo.autenticacion import Autenticacion
 from usuarios.domain.vo.contexto import Contexto
@@ -17,10 +19,21 @@ class AperturaDeSesion:
     """La sesión, ya con todos los factores que hacían falta. Solo la usan IniciarSesionUseCase y el segundo paso
     (CompletarSegundoFactorUseCase): es el final común de cualquier forma de entrar."""
 
-    def __init__(self, *, sesiones: ISesiones, tokens: ITokens, eventos: IPublicadorEventos, uow: IUnidadDeTrabajo):
-        self.sesiones, self.tokens, self.eventos, self.uow = sesiones, tokens, eventos, uow
+    def __init__(
+        self,
+        *,
+        cuentas: ICuentaCommandRepository,
+        sesiones: ISesiones,
+        tokens: ITokens,
+        eventos: IPublicadorEventos,
+        uow: IUnidadDeTrabajo,
+    ):
+        self.cuentas, self.sesiones, self.tokens, self.eventos, self.uow = cuentas, sesiones, tokens, eventos, uow
 
     def abrir(self, usuario_id: int, autenticacion: Autenticacion, canal: Canal, contexto: Contexto) -> SesionAbierta:
+        # Otra vez, aquí: entre la contraseña y el segundo paso pueden pasar 5 minutos, y soporte puede haberla desactivado
+        if not self.cuentas.activa(usuario_id):
+            raise CuentaDesactivadaException()
         dispositivo = contexto.dispositivo or secrets.token_urlsafe(32)  # la primera vez: una cookie nueva
         contexto = Contexto(contexto.user_agent, contexto.ip, dispositivo)
         with self.uow:

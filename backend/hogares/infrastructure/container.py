@@ -60,9 +60,7 @@ def modificar_hogar() -> IModificarHogarUseCase:
 
 
 def eliminar_hogar() -> IEliminarHogarUseCase:
-    return EliminarHogarUseCase(
-        hogares=HogarCommandRepositoryORM(), miembros=MembresiaCommandRepositoryORM(), **_transaccion_y_eventos()
-    )
+    return EliminarHogarUseCase(hogares=HogarCommandRepositoryORM(), uow=UnidadDeTrabajoDjango())
 
 
 # ── Los miembros ──

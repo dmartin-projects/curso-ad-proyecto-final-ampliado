@@ -40,7 +40,7 @@ class Mundo:
         comun = {"miembros": self.miembros, "eventos": self.eventos, "uow": self.uow}
         self.crear = CrearHogarUseCase(hogares=self.hogares, **comun)
         self.modificar = ModificarHogarUseCase(hogares=self.hogares, **comun)
-        self.eliminar = EliminarHogarUseCase(hogares=self.hogares, **comun)
+        self.eliminar = EliminarHogarUseCase(hogares=self.hogares, uow=self.uow)
         self.cambiar_rol = CambiarRolUseCase(auditoria=self.auditoria, **comun)
         self.expulsar = ExpulsarMiembroUseCase(auditoria=self.auditoria, **comun)
         self.salir = SalirDelHogarUseCase(auditoria=self.auditoria, **comun)

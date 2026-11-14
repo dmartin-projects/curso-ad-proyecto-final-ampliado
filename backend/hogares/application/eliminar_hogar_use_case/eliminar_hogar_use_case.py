@@ -1,11 +1,9 @@
 # hogares/application/eliminar_hogar_use_case/eliminar_hogar_use_case.py (módulo 88)
-from core.application.ports.i_publicador_eventos import IPublicadorEventos
 from core.application.ports.i_unidad_de_trabajo import IUnidadDeTrabajo
 from core.domain.enums.rol import Rol
 from hogares.application.eliminar_hogar_use_case.dtos.eliminar_hogar_input_dto import EliminarHogarInputDTO
 from hogares.application.eliminar_hogar_use_case.i_eliminar_hogar_use_case import IEliminarHogarUseCase
 from hogares.domain.repositories.i_hogar_command_repository import IHogarCommandRepository
-from hogares.domain.repositories.i_membresia_command_repository import IMembresiaCommandRepository
 
 
 class EliminarHogarUseCase(IEliminarHogarUseCase):
@@ -14,15 +12,9 @@ class EliminarHogarUseCase(IEliminarHogarUseCase):
 
     rol_minimo = Rol.ADMIN
 
-    def __init__(
-        self,
-        *,
-        hogares: IHogarCommandRepository,
-        miembros: IMembresiaCommandRepository,
-        eventos: IPublicadorEventos,
-        uow: IUnidadDeTrabajo,
-    ):
-        self.hogares, self.miembros, self.eventos, self.uow = hogares, miembros, eventos, uow
+    def __init__(self, *, hogares: IHogarCommandRepository, uow: IUnidadDeTrabajo):
+        # Solo lo que usa: no publica nada (lo hacen los receivers de cascada) ni toca las membresías una a una
+        self.hogares, self.uow = hogares, uow
 
     def ejecutar(self, entrada: EliminarHogarInputDTO) -> None:
         entrada.actor.exigir(self.rol_minimo)

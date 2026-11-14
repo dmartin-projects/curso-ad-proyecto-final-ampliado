@@ -31,12 +31,14 @@ def test_reprocesar_descarta_el_gasto_sin_revisar_audita_y_pide_procesarlo():
         mundo.reprocesar.ejecutar(ReprocesarTicketInputDTO(HOGAR, actor(), t.id))  # pendiente: no
 
 
-def test_reprocesar_no_toca_un_gasto_ya_revisado():
+def test_reprocesar_no_duplica_un_gasto_ya_revisado():
+    """Soltarlo y procesar otra vez crearía otro gasto al lado del bueno: un 409, y nada cambia."""
     mundo = Mundo()
     t = mundo.ticket()
     mundo.procesar.ejecutar(ProcesarTicketInputDTO(t.id))  # procesado y revisado… y luego alguien lo pasa a error
     guardado = mundo.tickets.obtener(HOGAR, t.id)
     guardado.estado = E.ERROR
     mundo.tickets.guardar(guardado)
-    mundo.reprocesar.ejecutar(ReprocesarTicketInputDTO(HOGAR, actor(), t.id))
-    assert len(mundo.gastos.gastos) == 1
+    with pytest.raises(EstadoNoPermitidoException, match="ya está revisado"):
+        mundo.reprocesar.ejecutar(ReprocesarTicketInputDTO(HOGAR, actor(), t.id))
+    assert len(mundo.gastos.gastos) == 1 and mundo.tickets.obtener(HOGAR, t.id).estado == E.ERROR

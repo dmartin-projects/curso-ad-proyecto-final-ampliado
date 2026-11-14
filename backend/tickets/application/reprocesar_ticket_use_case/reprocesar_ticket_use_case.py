@@ -9,6 +9,7 @@ from tickets.application.reprocesar_ticket_use_case.dtos.reprocesar_ticket_input
 from tickets.application.reprocesar_ticket_use_case.i_reprocesar_ticket_use_case import IReprocesarTicketUseCase
 from tickets.application.shared.dtos.ticket_output_dto import TicketOutputDTO
 from tickets.domain.events.ticket_pendiente_event import TicketPendienteEvent
+from tickets.domain.exceptions.estado_no_permitido_exception import EstadoNoPermitidoException
 from tickets.domain.repositories.i_ticket_command_repository import ITicketCommandRepository
 
 
@@ -38,8 +39,12 @@ class ReprocesarTicketUseCase(IReprocesarTicketUseCase):
             ticket = self.tickets.obtener(entrada.hogar_id, entrada.ticket_id, bloquear=True)
             antes = ticket.instantanea()
             gasto = ticket.reprocesar(repetir_ocr=entrada.repetir_ocr)
-            if gasto is not None:
-                self.gastos.descartar(hogar_id=entrada.hogar_id, actor=entrada.actor, movimiento_id=gasto)
+            # Uno ya revisado (alguien lo corrigió desde movimientos) no se descarta, y reprocesar crearía OTRO al lado:
+            # un 409, y la transacción deshace lo de arriba
+            if gasto is not None and not self.gastos.descartar(
+                hogar_id=entrada.hogar_id, actor=entrada.actor, movimiento_id=gasto
+            ):
+                raise EstadoNoPermitidoException("Su gasto ya está revisado: corrígelo desde los movimientos.")
             self.tickets.guardar(ticket)
             self.auditoria.registrar(Accion.MODIFICAR, ticket, entrada.actor.usuario_id, antes=antes)
             self.eventos.publicar(TicketPendienteEvent(ticket.id))

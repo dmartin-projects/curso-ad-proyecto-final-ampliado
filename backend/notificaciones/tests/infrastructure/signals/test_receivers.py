@@ -18,6 +18,8 @@ from finanzas.application.eliminar_movimiento_use_case.dtos.eliminar_movimiento_
 )
 from finanzas.infrastructure import container
 from finanzas.infrastructure.signals.finanzas_signals import movimientos_cambiados
+from importaciones.infrastructure.signals.importaciones_signals import importacion_terminada
+from importaciones.models import Importacion
 from notificaciones.models import Notificacion
 
 pytestmark = pytest.mark.django_db
@@ -132,3 +134,24 @@ def test_borrar_una_subcategoria_rearma_la_alerta_de_la_madre(escenario, cliente
     assert r.status_code == 204
     p.refresh_from_db()
     assert p.alerta_enviada is False  # el gasto se queda sin categoría (SET_NULL): Súper ya no está superado
+
+
+def test_la_notificacion_de_una_importacion_fallida_es_un_texto_fijo_y_el_motivo_va_en_datos(hogar_con_roles):
+    """El mensaje se traduce al idioma de quien la recibe; el motivo (en castellano, de fallar) no: va en datos."""
+    hogar, roles = hogar_con_roles
+    imp = Importacion.objects.create(
+        hogar=hogar,
+        cuenta=CuentaFactory(hogar=hogar),
+        archivo="importaciones/x.csv",
+        nombre_original="octubre.csv",
+        formato="csv",
+        huella_archivo="f" * 64,
+        subido_por=roles["miembro"],
+        estado=Importacion.Estado.ERROR,
+        error="No se encuentran las columnas de fecha, concepto e importe.",
+    )
+    importacion_terminada.send(sender=Importacion, importacion=imp)
+    n = Notificacion.objects.get(usuario=roles["miembro"], tipo=T.IMPORTACION_ERROR)
+    assert n.titulo == "Error al importar octubre.csv"
+    assert n.mensaje.startswith("No se pudo completar la importación") and "columnas" not in n.mensaje
+    assert n.datos["error"] == imp.error

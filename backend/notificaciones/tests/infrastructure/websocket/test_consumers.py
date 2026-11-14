@@ -149,3 +149,17 @@ async def test_desactivar_la_cuenta_cierra_sus_sockets(sesion_con_mfa):
 
     assert await sync_to_async(desactivar)() == 200
     assert await ws.receive_output() == {"type": "websocket.close", "code": 4401}
+
+
+async def test_ping_y_lo_que_no_es_un_objeto_json_cierra_con_1003():
+    """Lo que no es un objeto JSON en texto cierra con 1003. Sin el receive() propio, la excepción tumbaba el
+    consumer y dejaba un traceback en el log por cada mensaje."""
+    usuario = await sync_to_async(UsuarioFactory)()
+    for basura in ({"text_data": "no es json"}, {"text_data": "[1, 2]"}, {"bytes_data": b"\x00"}):
+        ws, conectado, _ = await conectar(usuario)
+        assert conectado
+        await ws.receive_json_from()  # conectado
+        await ws.send_json_to({"accion": "ping"})
+        assert await ws.receive_json_from() == {"tipo": "pong"}
+        await ws.send_to(**basura)
+        assert await ws.receive_output() == {"type": "websocket.close", "code": 1003}

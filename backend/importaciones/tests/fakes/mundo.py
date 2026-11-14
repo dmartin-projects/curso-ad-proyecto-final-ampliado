@@ -27,6 +27,9 @@ from importaciones.application.finalizar_importacion_use_case.finalizar_importac
     FinalizarImportacionUseCase,
 )
 from importaciones.application.importar_lote_use_case.importar_lote_use_case import ImportarLoteUseCase
+from importaciones.application.rescatar_importaciones_atascadas_use_case.rescatar_importaciones_atascadas_use_case import (  # noqa: E501
+    RescatarImportacionesAtascadasUseCase,
+)
 from importaciones.application.subir_extracto_use_case.subir_extracto_use_case import SubirExtractoUseCase
 from importaciones.domain.bo.importacion import Importacion
 from importaciones.domain.enums.estado_importacion import EstadoImportacion
@@ -63,6 +66,7 @@ class Mundo:
         self.deshacer = DeshacerImportacionUseCase(
             importaciones=self.importaciones, movimientos=self.movimientos, auditoria=self.auditoria, uow=self.uow
         )
+        self.rescatar = RescatarImportacionesAtascadasUseCase(**comun, **reloj)
 
     def importacion(self, estado=EstadoImportacion.PENDIENTE, hogar_id=HOGAR) -> Importacion:
         i = Importacion(

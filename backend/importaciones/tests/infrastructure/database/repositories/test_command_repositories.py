@@ -111,3 +111,23 @@ def test_filas_separar_pendientes_y_contadores(entorno):
     entorno.importaciones.sumar(i.id, procesadas=1, creados=1, conciliados=0, duplicados=1)
     leida = entorno.importaciones.por_id(i.id)
     assert (leida.procesadas, leida.creados, leida.conciliados, leida.duplicados) == (3, 2, 1, 1)
+
+
+def test_atascadas_tocar_y_lo_que_falta(entorno):
+    """Módulo 75: lo que nadie toca desde hace una hora, y de una importación interrumpida, lo que falta."""
+    from datetime import timedelta
+
+    quieta, hecha = nueva(entorno, "a"), nueva(entorno, "b")
+    entorno.importaciones.reclamar(quieta.id, de=E.PENDIENTE, a=E.ANALIZANDO)
+    entorno.importaciones.fallar(hecha.id, "boom", AHORA)
+    for i in (quieta, hecha):
+        entorno.importaciones.tocar(i.id, AHORA - timedelta(hours=2))
+    assert [(i, e) for i, e, _ in entorno.importaciones.atascadas(AHORA - timedelta(hours=1))] == [
+        (quieta.id, E.ANALIZANDO)
+    ]
+    entorno.importaciones.tocar(quieta.id, AHORA)
+    assert entorno.importaciones.atascadas(AHORA - timedelta(hours=1)) == []
+
+    entorno.importaciones.crear_filas(quieta.id, filas(Accion.CREAR, Accion.DUPLICADA, Accion.CREAR))
+    todas = sorted(entorno.importaciones.filas_a_importar(quieta.id))
+    assert entorno.importaciones.filas_sin_importar(quieta.id) == todas  # sin movimiento aún: las dos CREAR

@@ -10,4 +10,5 @@ class ImportacionesConfig(AppConfig):
             analizar_importacion_task,
             finalizar_importacion_task,
             importar_lote_task,
+            rescatar_importaciones_atascadas_task,
         )

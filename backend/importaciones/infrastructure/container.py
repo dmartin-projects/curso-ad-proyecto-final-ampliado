@@ -50,6 +50,12 @@ from importaciones.application.obtener_importacion_use_case.i_obtener_importacio
 from importaciones.application.obtener_importacion_use_case.obtener_importacion_use_case import (
     ObtenerImportacionUseCase,
 )
+from importaciones.application.rescatar_importaciones_atascadas_use_case.i_rescatar_importaciones_atascadas_use_case import (  # noqa: E501
+    IRescatarImportacionesAtascadasUseCase,
+)
+from importaciones.application.rescatar_importaciones_atascadas_use_case.rescatar_importaciones_atascadas_use_case import (  # noqa: E501
+    RescatarImportacionesAtascadasUseCase,
+)
 from importaciones.application.subir_extracto_use_case.i_subir_extracto_use_case import ISubirExtractoUseCase
 from importaciones.application.subir_extracto_use_case.subir_extracto_use_case import SubirExtractoUseCase
 from importaciones.infrastructure.database.repositories.importacion_command_repository_orm import (
@@ -71,6 +77,10 @@ def _comun() -> dict:
 
 def subir_extracto() -> ISubirExtractoUseCase:
     return SubirExtractoUseCase(movimientos=MovimientosEnFinanzas(), **_comun())
+
+
+def rescatar_importaciones_atascadas() -> IRescatarImportacionesAtascadasUseCase:
+    return RescatarImportacionesAtascadasUseCase(reloj=RelojDjango(), **_comun())
 
 
 def fallar_importacion() -> IFallarImportacionUseCase:

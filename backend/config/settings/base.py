@@ -202,6 +202,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "eventos.tasks.limpiar_eventos_publicados",
         "schedule": crontab(minute=45, hour=3),
     },
+    "rescatar-importaciones-atascadas": {  # módulo 75: lo mismo con los extractos
+        "task": "importaciones.tasks.rescatar_importaciones_atascadas",
+        "schedule": crontab(minute="7-59/15"),
+    },
     "rescatar-tickets-atascados": {  # módulo 74: lo que se quedó en pendiente o procesando sin nadie
         "task": "tickets.tasks.rescatar_tickets_atascados",
         "schedule": crontab(minute="*/15"),

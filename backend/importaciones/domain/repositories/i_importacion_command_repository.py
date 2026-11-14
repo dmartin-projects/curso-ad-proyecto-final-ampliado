@@ -32,6 +32,18 @@ class IImportacionCommandRepository(ABC):
         """A error, si aún podía fallar (UPDATE condicional). Devuelve su formato, o None si ya había terminado."""
 
     @abstractmethod
+    def atascadas(self, antes_de: datetime) -> list[tuple[int, EstadoImportacion, datetime]]:
+        """(id, estado, cuándo se subió) de las pendientes, analizando o importando que nadie toca desde `antes_de`."""
+
+    @abstractmethod
+    def tocar(self, importacion_id: int, ahora: datetime) -> None:
+        """La marca como vista: el siguiente barrido no la vuelve a lanzar mientras esta entrega no llegue."""
+
+    @abstractmethod
+    def filas_sin_importar(self, importacion_id: int) -> list[int]:
+        """Las que aún no tienen movimiento (sin las duplicadas): lo que falta de una importación interrumpida."""
+
+    @abstractmethod
     def guardar(self, importacion: Importacion) -> None: ...
 
     @abstractmethod

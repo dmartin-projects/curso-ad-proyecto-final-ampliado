@@ -1,11 +1,12 @@
 # importaciones/infrastructure/database/repositories/importacion_command_repository_orm.py — IImportacionCommandRepository con el ORM (módulo 88)
 from django.db import IntegrityError, transaction
 from django.db.models import F
+from django.utils import timezone
 
 from core.infrastructure.database.guardado import nombre_constraint
 from importaciones.domain.bo.importacion import Importacion
 from importaciones.domain.enums.accion import Accion
-from importaciones.domain.enums.estado_importacion import PUEDEN_FALLAR
+from importaciones.domain.enums.estado_importacion import PUEDEN_FALLAR, EstadoImportacion
 from importaciones.domain.enums.formato import Formato
 from importaciones.domain.exceptions.extracto_repetido_exception import ExtractoRepetidoException
 from importaciones.domain.exceptions.importacion_no_encontrada_exception import ImportacionNoEncontradaException
@@ -63,7 +64,24 @@ class ImportacionCommandRepositoryORM(IImportacionCommandRepository):
         return self._una(ImportacionModel.objects.filter(pk=importacion_id), bloquear)
 
     def reclamar(self, importacion_id, de, a) -> bool:
-        return bool(ImportacionModel.objects.filter(pk=importacion_id, estado=de).update(estado=a))
+        # actualizado a mano: update() no toca auto_now, y rescatar_atascadas mira esa fecha
+        return bool(
+            ImportacionModel.objects.filter(pk=importacion_id, estado=de).update(estado=a, actualizado=timezone.now())
+        )
+
+    def atascadas(self, antes_de):
+        filas = ImportacionModel.objects.filter(estado__in=PUEDEN_FALLAR, actualizado__lt=antes_de)
+        return [
+            (pk, EstadoImportacion(estado), creado)
+            for pk, estado, creado in filas.values_list("pk", "estado", "creado")
+        ]
+
+    def tocar(self, importacion_id, ahora):
+        ImportacionModel.objects.filter(pk=importacion_id).update(actualizado=ahora)
+
+    def filas_sin_importar(self, importacion_id):
+        filas = FilaImportacionModel.objects.filter(importacion_id=importacion_id, movimiento__isnull=True)
+        return list(filas.exclude(accion=Accion.DUPLICADA).order_by("pk").values_list("pk", flat=True))
 
     def fallar(self, importacion_id, mensaje, ahora) -> Formato | None:
         actualizadas = ImportacionModel.objects.filter(pk=importacion_id, estado__in=PUEDEN_FALLAR).update(
@@ -136,6 +154,7 @@ class ImportacionCommandRepositoryORM(IImportacionCommandRepository):
             creados=F("creados") + creados,
             conciliados=F("conciliados") + conciliados,
             duplicados=F("duplicados") + duplicados,
+            actualizado=timezone.now(),  # este lote está vivo: la importación no está atascada
         )
 
     def movimientos(self, importacion_id, accion):

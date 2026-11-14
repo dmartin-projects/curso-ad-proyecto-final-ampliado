@@ -1,4 +1,6 @@
 # importaciones/tests/fakes/importacion_command_repository_fake.py — IImportacionCommandRepository en memoria (módulo 88)
+from datetime import UTC, datetime
+
 from core.tests.fakes.almacen_en_memoria import AlmacenEnMemoria, copia
 from importaciones.domain.enums.accion import Accion
 from importaciones.domain.enums.estado_importacion import PUEDEN_FALLAR, EstadoImportacion
@@ -15,6 +17,8 @@ class ImportacionCommandRepositoryFake(AlmacenEnMemoria, IImportacionCommandRepo
         self.archivos: dict[int, bytes] = {}
         self.filas: dict[int, object] = {}  # id de fila → Fila (con importacion_id)
         self._siguiente_fila = 1
+        self.actualizado: dict[int, object] = {}  # módulo 75: cuándo se tocó (los tests lo fijan)
+        self.creado: dict[int, object] = {}
 
     def crear(self, importacion, contenido):
         if any(
@@ -26,6 +30,7 @@ class ImportacionCommandRepositoryFake(AlmacenEnMemoria, IImportacionCommandRepo
         importacion.archivo = f"importaciones/{importacion.id}.csv"
         self.archivos[importacion.id] = contenido
         self._datos[importacion.id] = copia(importacion)
+        self.creado[importacion.id] = datetime.now(UTC)  # como el auto_now_add del modelo
 
     def obtener(self, hogar_id, importacion_id, *, bloquear=False):
         i = self._datos.get(importacion_id)
@@ -51,6 +56,19 @@ class ImportacionCommandRepositoryFake(AlmacenEnMemoria, IImportacionCommandRepo
             return None
         i.estado, i.error, i.terminado_en = EstadoImportacion.ERROR, mensaje, ahora
         return i.formato
+
+    def atascadas(self, antes_de):
+        return [
+            (i.id, i.estado, self.creado[i.id])
+            for i in self._datos.values()
+            if i.estado in PUEDEN_FALLAR and i.id in self.actualizado and self.actualizado[i.id] < antes_de
+        ]
+
+    def tocar(self, importacion_id, ahora):
+        self.actualizado[importacion_id] = ahora
+
+    def filas_sin_importar(self, importacion_id):
+        return [f.id for f in self._de(importacion_id) if f.movimiento_id is None and f.accion != Accion.DUPLICADA]
 
     def guardar(self, importacion):
         self._datos[importacion.id] = copia(importacion)

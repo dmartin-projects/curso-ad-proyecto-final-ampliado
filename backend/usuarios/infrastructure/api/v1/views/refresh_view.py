@@ -14,6 +14,8 @@ from usuarios.infrastructure.api.v1.views.vista_publica_auth import VistaPublica
 
 
 class RefreshView(VistaPublicaAuth):
+    throttle_scope = "refresh"  # revisión de seguridad: también estas puertas públicas tienen límite
+
     def post(self, request, **kwargs):
         refresh = request.COOKIES.get(settings.JWT_REFRESH_COOKIE["key"])
         if not refresh:

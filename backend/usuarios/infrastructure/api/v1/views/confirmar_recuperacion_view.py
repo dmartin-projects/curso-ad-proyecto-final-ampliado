@@ -10,6 +10,8 @@ from usuarios.infrastructure.api.v1.views.vista_publica_auth import VistaPublica
 
 
 class ConfirmarRecuperacionView(VistaPublicaAuth):  # base de la sección 4
+    throttle_scope = "enlace"  # revisión de seguridad: también estas puertas públicas tienen límite
+
     def post(self, request, **kwargs):
         # Por un serializer: tipos y longitudes comprobados (un 400), nunca request.data.get (un 500 con {"uid": 5})
         datos = EnlaceSerializer(data=request.data)

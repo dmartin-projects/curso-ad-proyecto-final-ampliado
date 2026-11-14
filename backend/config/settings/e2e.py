@@ -42,7 +42,7 @@ ASISTENTE_MODELOS_RESERVA = []
 # Los tests entran muchas veces por minuto: el límite real de "login" (5/min, módulo 35) los haría fallar
 REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {
     **REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"],
-    **{alcance: "1000/min" for alcance in ("login", "mfa", "passkey", "asistente")},
+    **{alcance: "1000/min" for alcance in ("login", "mfa", "passkey", "asistente", "enlace", "refresh", "social")},
 }
 EXIGIR_CASOS_DE_USO = True  # módulo 88: los E2E también fallan si algo escribe sin use case
 # Módulo 90: el authorization server, en el origen de la app (como en producción, donde Vercel reenvía /api/*),

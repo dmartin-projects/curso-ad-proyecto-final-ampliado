@@ -257,3 +257,15 @@ def test_lo_que_no_es_texto_en_las_vistas_publicas_no_es_un_500(ruta, cuerpo, co
     check_token(u, 5), validate_password(123) o email__iexact=[…] eran un 500. Ahora los lee un serializer."""
     r = APIClient(raise_request_exception=False).post(A + ruta, cuerpo, format="json")
     assert r.status_code == codigo
+
+
+@pytest.mark.parametrize("ruta", ["/api/v1/auth/recuperar-password/confirmar/", "/api/v1/auth/completar-registro/"])
+def test_los_enlaces_del_correo_tienen_limite_por_ip(api, ruta):
+    # El token no se adivina, pero sin límite cada intento cuesta un hash de contraseña (y llena el log)
+    from django.core.cache import cache
+
+    cache.clear()
+    codigos = [
+        api.post(ruta, {"uid": "x", "token": "y", "password": "otra-clave-larga"}).status_code for _ in range(11)
+    ]
+    assert codigos[:10] == [400] * 10 and codigos[10] == 429

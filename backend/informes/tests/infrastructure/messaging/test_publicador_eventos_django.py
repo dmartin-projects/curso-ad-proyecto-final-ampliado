@@ -15,13 +15,17 @@ pytestmark = pytest.mark.django_db
 OCT = date(2026, 10, 1)
 
 
-def test_generar_guarda_notifica_y_envia_por_email(hogar_con_datos, django_capture_on_commit_callbacks):
+def test_generar_guarda_notifica_y_envia_por_email(hogar_con_datos, django_capture_on_commit_callbacks, monkeypatch):
     hogar, roles = hogar_con_datos
+    eventos = []
+    monkeypatch.setattr("notificaciones.infrastructure.signals.receivers.emitir_a_hogar", lambda *a: eventos.append(a))
 
     with django_capture_on_commit_callbacks(execute=True):
         informe = InformeMensual.objects.get(
             pk=container.generar_informe().ejecutar(GenerarInformeInputDTO(hogar.pk, Mes.de(OCT))).id
         )
+
+    assert eventos == [(hogar.pk, "informes_cambiados", {"id": informe.pk})]  # la lista se refresca sola
 
     assert informe.tamano > 1000 and informe.archivo.name.startswith(f"informes/{hogar.pk}/2026-10-")
     assert Notificacion.objects.filter(tipo="informe_listo").count() == 3  # admin, miembro y lector

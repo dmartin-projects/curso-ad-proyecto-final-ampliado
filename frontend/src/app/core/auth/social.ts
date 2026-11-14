@@ -16,7 +16,8 @@ export const ERRORES_SOCIALES: Record<string, string> = {
   email_no_verificado:
     'Tu cuenta de {proveedor} no tiene un email verificado. Verifícalo allí y vuelve a intentarlo.',
   cuenta_existente:
-    'Ya tienes una cuenta en Gastos con ese email. Entra con tu contraseña y vincula {proveedor} desde «Métodos de acceso».',
+    // Sin decir si la cuenta tiene contraseña o es un registro a medias: eso solo lo sabe quien la abrió
+    'Ya tienes una cuenta en Gastos con ese email. Entra con tu contraseña y vincula {proveedor} desde «Métodos de acceso». Si no terminaste el registro, ábrelo desde el correo que te enviamos.',
   cuenta_desactivada: 'Esta cuenta está desactivada.',
   identidad_de_otra_cuenta: 'Esa cuenta de {proveedor} ya está vinculada a otro usuario de Gastos.',
   proveedor_ya_vinculado: 'Ya tienes otra cuenta de {proveedor} vinculada: desvincúlala antes.',

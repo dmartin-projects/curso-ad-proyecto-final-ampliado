@@ -70,6 +70,10 @@ describe('Login con proveedores', () => {
     expect(pagina.querySelector('[role=alert]')?.textContent).toContain(
       'Entra con tu contraseña y vincula Google desde «Métodos de acceso»',
     );
+    // Y el camino de quien se registró y no lo terminó (esa cuenta no tiene contraseña), sin decir cuál es el caso
+    expect(pagina.querySelector('[role=alert]')?.textContent).toContain(
+      'ábrelo desde el correo que te enviamos',
+    );
   });
 });
 

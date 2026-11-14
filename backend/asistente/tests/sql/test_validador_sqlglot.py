@@ -39,7 +39,7 @@ def test_lo_que_el_arbol_no_deja(sql, error):
 @pytest.mark.parametrize(
     "sql",
     [
-        "select c.nombre, sum(m.importe) as total from movimientos m join categorias c on c.id = m.categoria_id "
+        "select c.nombre, sum(m.importe) as total from movimientos m join categorias c on c.nombre = m.categoria "
         "group by 1 order by 2",
         "with mes as (select date_trunc('month', fecha) as mes, sum(importe) as t from movimientos group by 1) "
         "select to_char(mes, 'YYYY-MM'), t from mes",

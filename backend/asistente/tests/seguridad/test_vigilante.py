@@ -70,7 +70,7 @@ class DetectorQueRechaza(DetectorFake):
 def test_un_4xx_del_clasificador_es_sospechoso(caplog):
     with caplog.at_level(logging.WARNING):
         assert Vigilante(DetectorQueRechaza()).sospechoso("MERCADONA LECHE 1,15", "detalle_ticket") == 1.0
-    assert "no ha podido revisar detalle_ticket (detector-fake: 400): se retira" in caplog.text
+    assert "no ha podido revisar detalle_ticket (detector-fake: 400): se trata como sospechoso" in caplog.text
 
 
 # ── El clasificador de Groq, con un cliente falso que contesta como Prompt Guard 2 ──

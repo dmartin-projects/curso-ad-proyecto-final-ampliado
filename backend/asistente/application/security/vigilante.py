@@ -49,7 +49,10 @@ class Vigilante:
             return None
         except LLMException as e:
             logger.warning(
-                "El clasificador (%s) no ha podido revisar %s (%s): se retira", self.detector.modelo, origen, e
+                "El clasificador (%s) no ha podido revisar %s (%s): se trata como sospechoso",
+                self.detector.modelo,
+                origen,
+                e,
             )
             self._no_revisado(origen, "retirado_por_error")
             return 1.0

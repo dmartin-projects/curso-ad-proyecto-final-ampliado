@@ -7,3 +7,4 @@ class RegistrarPasskeyInputDTO:
     usuario_id: int
     nombre: str
     respuesta: dict  # la de navigator.credentials.create(), en JSON (toJSON())
+    sid: str | None = None  # la misma sesión que pidió el reto

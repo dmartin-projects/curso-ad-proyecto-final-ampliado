@@ -9,6 +9,7 @@ from usuarios.domain.bo.passkey import Passkey
 from usuarios.domain.events.seguridad_cambiada_event import SeguridadCambiadaEvent
 from usuarios.domain.exceptions.passkey_no_valida_exception import PasskeyNoValidaException
 from usuarios.domain.repositories.i_passkey_command_repository import IPasskeyCommandRepository
+from usuarios.domain.services.ambitos_de_reto import ambito_registro
 
 
 class RegistrarPasskeyUseCase(IRegistrarPasskeyUseCase):
@@ -24,7 +25,7 @@ class RegistrarPasskeyUseCase(IRegistrarPasskeyUseCase):
         self.passkeys, self.webauthn, self.retos, self.eventos, self.uow = passkeys, webauthn, retos, eventos, uow
 
     def ejecutar(self, entrada: RegistrarPasskeyInputDTO) -> int:
-        challenge = self.retos.consumir(f"registro:{entrada.usuario_id}")
+        challenge = self.retos.consumir(ambito_registro(entrada.usuario_id, entrada.sid))
         if challenge is None:
             raise PasskeyNoValidaException()
         nueva = self.webauthn.comprobar_registro(entrada.respuesta, challenge)  # PasskeyNoValidaException

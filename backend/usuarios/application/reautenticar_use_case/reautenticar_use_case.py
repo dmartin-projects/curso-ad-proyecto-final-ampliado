@@ -11,6 +11,7 @@ from usuarios.application.shared.fallo_cerrado import fallo_cerrado
 from usuarios.domain.enums.factor import Factor
 from usuarios.domain.exceptions.codigo_no_valido_exception import CodigoNoValidoException
 from usuarios.domain.exceptions.sesion_cerrada_exception import SesionCerradaException
+from usuarios.domain.services.ambitos_de_reto import ambito_reautenticar
 
 
 class ReautenticarUseCase(IReautenticarUseCase):
@@ -41,7 +42,7 @@ class ReautenticarUseCase(IReautenticarUseCase):
         with fallo_cerrado(), self.uow:
             hecho = self.comprobar.comprobar(
                 entrada.usuario_id, entrada.factor, codigo=entrada.codigo, respuesta=entrada.respuesta,
-                ambito=f"reautenticar:{entrada.usuario_id}",
+                ambito=ambito_reautenticar(entrada.usuario_id, entrada.sid),
             )  # fmt: skip
             if not hecho.error:
                 nueva = autenticacion.con(entrada.factor, self.reloj.ahora(), sincronizada=hecho.sincronizada)

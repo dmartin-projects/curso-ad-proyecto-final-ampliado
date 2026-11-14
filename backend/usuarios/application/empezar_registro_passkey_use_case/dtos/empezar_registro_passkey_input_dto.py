@@ -7,3 +7,4 @@ class EmpezarRegistroPasskeyInputDTO:
     usuario_id: int
     cuenta: str
     nombre: str
+    sid: str | None = None  # la sesión que la registra: cada una, su reto (dos pestañas no se lo pisan)

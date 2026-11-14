@@ -10,6 +10,7 @@ from usuarios.domain.exceptions.codigo_no_valido_exception import CodigoNoValido
 from usuarios.domain.exceptions.contrasena_incorrecta_exception import ContrasenaIncorrectaException
 from usuarios.domain.exceptions.passkey_no_valida_exception import PasskeyNoValidaException
 from usuarios.domain.exceptions.sesion_cerrada_exception import SesionCerradaException
+from usuarios.domain.services.ambitos_de_reto import ambito_reautenticar
 from usuarios.tests.application.escenarios_mfa import con_mfa, entrar, firma, registrar_passkey, segundo
 from usuarios.tests.fakes.mundo import Mundo
 
@@ -47,7 +48,7 @@ def test_reautenticar_con_passkey_exige_la_verificacion_del_usuario():
     ana = con_mfa(mundo)
     registrar_passkey(mundo, ana)
     sesion, _ = segundo(mundo, entrar(mundo, ana).clave)
-    opciones = mundo.pedir_reto.ejecutar(PedirRetoInputDTO(f"reautenticar:{ana}", ana))
+    opciones = mundo.pedir_reto.ejecutar(PedirRetoInputDTO(ambito_reautenticar(ana, sesion.sid), ana))
     assert mundo.webauthn.pedidos[-1] == {"permitir": [b"cred-1"], "uv": True}  # huella o PIN: no basta con tocarla
     with pytest.raises(PasskeyNoValidaException):  # el portátil con la sesión abierta y la llave puesta
         mundo.reautenticar.ejecutar(
@@ -56,7 +57,20 @@ def test_reautenticar_con_passkey_exige_la_verificacion_del_usuario():
             )
         )
     assert mundo.segundos.guardados[ana].fallos == 1
-    opciones = mundo.pedir_reto.ejecutar(PedirRetoInputDTO(f"reautenticar:{ana}", ana))
+    opciones = mundo.pedir_reto.ejecutar(PedirRetoInputDTO(ambito_reautenticar(ana, sesion.sid), ana))
     respuesta = firma(mundo, opciones, contador=2, usuario_id=ana)
     nueva = mundo.reautenticar.ejecutar(ReautenticarInputDTO(ana, sesion.sid, Factor.PASSKEY, respuesta=respuesta))
     assert nueva.momento > sesion.autenticacion.momento
+
+
+def test_cada_sesion_tiene_su_reto_de_reautenticacion():
+    # Dos pestañas (dos sesiones) de la misma persona piden reto: el de la segunda no invalida el de la primera
+    mundo = Mundo()
+    ana = con_mfa(mundo)
+    registrar_passkey(mundo, ana)
+    una, _ = segundo(mundo, entrar(mundo, ana).clave)
+    otra, _ = segundo(mundo, entrar(mundo, ana).clave, Factor.RECUPERACION, mundo.codigos_de_ana[0])  # otra pestaña
+    opciones_una = mundo.pedir_reto.ejecutar(PedirRetoInputDTO(ambito_reautenticar(ana, una.sid), ana))
+    mundo.pedir_reto.ejecutar(PedirRetoInputDTO(ambito_reautenticar(ana, otra.sid), ana))
+    respuesta = firma(mundo, opciones_una, contador=2, usuario_id=ana)
+    assert mundo.reautenticar.ejecutar(ReautenticarInputDTO(ana, una.sid, Factor.PASSKEY, respuesta=respuesta))

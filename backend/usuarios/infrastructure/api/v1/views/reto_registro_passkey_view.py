@@ -5,11 +5,14 @@ from usuarios.application.empezar_registro_passkey_use_case.dtos.empezar_registr
     EmpezarRegistroPasskeyInputDTO,
 )
 from usuarios.infrastructure import container
+from usuarios.infrastructure.api.sessions.peticion import sid_de
 from usuarios.infrastructure.api.v1.views.con_step_up import ConStepUp
 
 
 class RetoRegistroPasskeyView(ConStepUp):
     def post(self, request, **kwargs):
         usuario = request.user
-        entrada = EmpezarRegistroPasskeyInputDTO(usuario.pk, usuario.email, usuario.get_full_name())
+        entrada = EmpezarRegistroPasskeyInputDTO(
+            usuario.pk, usuario.email, usuario.get_full_name(), sid=sid_de(request)
+        )
         return Response(container.empezar_registro_passkey().ejecutar(entrada))

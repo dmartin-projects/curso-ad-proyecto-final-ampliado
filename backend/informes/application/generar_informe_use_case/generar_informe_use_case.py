@@ -30,10 +30,15 @@ class GenerarInformeUseCase(IGenerarInformeUseCase):
     def ejecutar(self, entrada: GenerarInformeInputDTO) -> InformeOutputDTO:
         hogar_id, mes = entrada.hogar_id, entrada.mes
         pdf = self.maquetador.pdf(hogar_id, mes)  # FUERA de la transacción: puede tardar segundos
-        with self.uow:
-            informe = self.informes.del_mes(hogar_id, mes) or Informe(hogar_id=hogar_id, mes=mes)
-            informe.generado_por_id, informe.tamano = entrada.usuario_id, len(pdf)
-            enviar = informe.mandar(entrada.enviar, self.reloj.ahora())
-            anterior = self.informes.guardar(informe, pdf)
-            self.eventos.publicar(InformeGeneradoEvent(informe.id, enviar, anterior))
+        archivo = self.informes.subir(hogar_id, mes, pdf)  # también fuera: con S3 es red
+        try:
+            with self.uow:
+                informe = self.informes.del_mes(hogar_id, mes) or Informe(hogar_id=hogar_id, mes=mes)
+                informe.generado_por_id, informe.tamano = entrada.usuario_id, len(pdf)
+                enviar = informe.mandar(entrada.enviar, self.reloj.ahora())
+                anterior = self.informes.guardar(informe, archivo)
+                self.eventos.publicar(InformeGeneradoEvent(informe.id, enviar, anterior))
+        except BaseException:
+            self.informes.descartar(archivo)  # solo si ningún informe lo referencia: no quedan huérfanos
+            raise
         return InformeOutputDTO.desde_bo(informe)

@@ -20,6 +20,8 @@ class PedirInformeUseCase(IPedirInformeUseCase):
 
     def ejecutar(self, entrada: PedirInformeInputDTO) -> Mes:
         entrada.actor.exigir(self.rol_minimo)
+        if entrada.enviar:  # un email con adjunto a cada miembro: cosa de quien administra el hogar
+            entrada.actor.exigir(Rol.ADMIN)
         mes = comprobar_mes(entrada.mes, self.reloj.hoy())
         with self.uow:
             self.eventos.publicar(InformePedidoEvent(entrada.hogar_id, mes, entrada.actor.usuario_id, entrada.enviar))

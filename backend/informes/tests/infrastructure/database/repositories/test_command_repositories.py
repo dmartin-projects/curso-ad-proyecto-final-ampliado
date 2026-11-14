@@ -21,8 +21,27 @@ def test_uno_por_hogar_y_mes(entorno):
     repo, hogar = entorno
     assert repo.del_mes(hogar, Mes(2026, 10)) is None
     nuevo = Informe(hogar, Mes(2026, 10), tamano=3)
-    assert repo.guardar(nuevo, b"pdf") is None and nuevo.id and nuevo.archivo
+    assert repo.guardar(nuevo, repo.subir(hogar, Mes(2026, 10), b"pdf")) is None and nuevo.id and nuevo.archivo
     leido = repo.del_mes(hogar, Mes(2026, 10))
     assert (leido.id, leido.tamano, leido.archivo) == (nuevo.id, 3, nuevo.archivo)
-    assert repo.guardar(leido, b"otro") == nuevo.archivo  # el viejo, para borrarlo al confirmar
+    otro = repo.subir(hogar, Mes(2026, 10), b"otro")
+    assert otro != nuevo.archivo  # un nombre nuevo cada vez
+    assert repo.guardar(leido, otro) == nuevo.archivo  # el viejo, para borrarlo al confirmar
     assert repo.del_mes(hogar, Mes(2026, 9)) is None
+
+
+def test_descartar_solo_borra_lo_que_no_usa_ningun_informe(entorno):
+    repo, hogar = entorno
+    usado, suelto = repo.subir(hogar, Mes(2026, 10), b"pdf"), repo.subir(hogar, Mes(2026, 10), b"pdf")
+    repo.guardar(Informe(hogar, Mes(2026, 10), tamano=3), usado)
+    repo.descartar(usado)  # un on_commit que falló con el informe ya guardado: se queda
+    repo.descartar(suelto)  # la transacción no se confirmó: fuera
+    assert existe(repo, usado) and not existe(repo, suelto)
+
+
+def existe(repo, archivo) -> bool:
+    if isinstance(repo, InformeCommandRepositoryFake):
+        return archivo in repo.archivos
+    from django.core.files.storage import default_storage
+
+    return default_storage.exists(archivo)

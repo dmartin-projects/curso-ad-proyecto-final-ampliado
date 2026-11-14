@@ -19,8 +19,11 @@ def actor(rol: Rol = Rol.MIEMBRO, usuario_id: int = 7) -> Actor:
 
 def test_pedir_exige_miembro_y_mes_no_futuro(mundo):
     pedir, _, _, eventos = mundo
-    assert pedir.ejecutar(PedirInformeInputDTO(1, actor(), OCT, enviar=True)) == OCT
-    assert eventos.publicados == [InformePedidoEvent(1, OCT, 7, True)]
+    assert pedir.ejecutar(PedirInformeInputDTO(1, actor(), OCT)) == OCT
+    assert pedir.ejecutar(PedirInformeInputDTO(1, actor(Rol.ADMIN, 8), OCT, enviar=True)) == OCT
+    assert eventos.publicados == [InformePedidoEvent(1, OCT, 7, False), InformePedidoEvent(1, OCT, 8, True)]
+    with pytest.raises(SinPermisoException):  # enviarlo a todos los miembros es cosa de quien administra
+        pedir.ejecutar(PedirInformeInputDTO(1, actor(), OCT, enviar=True))
     with pytest.raises(MesFuturoException):
         pedir.ejecutar(PedirInformeInputDTO(1, actor(), Mes(2026, 11)))
     with pytest.raises(SinPermisoException):

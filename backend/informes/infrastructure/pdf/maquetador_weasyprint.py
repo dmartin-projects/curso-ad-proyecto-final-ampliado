@@ -4,7 +4,7 @@ from datetime import date
 from django.conf import settings
 from django.template.loader import render_to_string
 from django.utils import timezone, translation
-from weasyprint import HTML
+from weasyprint import HTML, URLFetcher
 
 from core.domain.vo.mes import Mes
 from finanzas.domain.repositories.queries.dashboard_query import DashboardQuery
@@ -28,7 +28,9 @@ def contexto(hogar: Hogar, mes: date) -> dict:
 def pdf(hogar: Hogar, mes: date, idioma: str | None = None) -> bytes:
     with translation.override(idioma or settings.LANGUAGE_CODE):
         html = render_to_string("informes/mensual.html", contexto(hogar, mes))
-    return HTML(string=html).write_pdf()
+    # Sin red ni disco: el informe no necesita nada de fuera (estilos y datos van dentro del HTML), y así una URL
+    # que acabara en el HTML o el CSS no podría pedir http://169.254.169.254/… (SSRF) ni leer file:///etc/… del servidor
+    return HTML(string=html, url_fetcher=URLFetcher(allowed_protocols={"data"})).write_pdf()
 
 
 class MaquetadorWeasyPrint(IMaquetador):

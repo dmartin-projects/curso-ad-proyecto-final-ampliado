@@ -30,3 +30,21 @@ def test_api_generar_listar_y_descargar(hogar_con_datos, cliente, django_capture
     assert lector.get(base + "2026-09/pdf/").status_code == 404
     assert lector.get(base + "2026-13/pdf/").status_code == 404
     assert cliente(roles["ajeno"]).get(base).status_code == 404
+
+
+def test_api_enviar_solo_admin_y_con_limite(hogar_con_datos, cliente, monkeypatch):
+    """Cada generación es un PDF en el worker; con enviar, un email con adjunto a cada miembro."""
+    from django.core.cache import cache
+    from rest_framework.throttling import ScopedRateThrottle
+
+    hogar, roles = hogar_con_datos
+    base = f"/api/v1/hogares/{hogar.pk}/informes/"
+    assert cliente(roles["miembro"]).post(base, {"mes": "2026-10", "enviar": True}).status_code == 403
+    assert cliente(roles["admin"]).post(base, {"mes": "2026-10", "enviar": True}).status_code == 202
+
+    cache.clear()
+    monkeypatch.setattr(
+        ScopedRateThrottle, "THROTTLE_RATES", {**ScopedRateThrottle.THROTTLE_RATES, "informes": "2/hour"}
+    )
+    codigos = [cliente(roles["miembro"]).post(base, {"mes": "2026-10"}).status_code for _ in range(3)]
+    assert codigos == [202, 202, 429]

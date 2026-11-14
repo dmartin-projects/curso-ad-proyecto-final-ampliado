@@ -19,13 +19,23 @@ class InformeCommandRepositoryORM(IInformeCommandRepository):
             return None
         return informe_a_bo(fila)
 
-    def guardar(self, informe: Informe, pdf: bytes) -> str | None:
+    def subir(self, hogar_id: int, mes: Mes, pdf: bytes) -> str:
+        campo = InformeMensualModel._meta.get_field("archivo")
+        destino = campo.generate_filename(InformeMensualModel(hogar_id=hogar_id, mes=mes.inicio), "informe.pdf")
+        return campo.storage.save(destino, ContentFile(pdf))  # ruta_informe: un nombre nuevo cada vez
+
+    def guardar(self, informe: Informe, archivo: str) -> str | None:
         fila = InformeMensualModel.objects.filter(pk=informe.id).first() or InformeMensualModel(
             hogar_id=informe.hogar_id, mes=informe.mes.inicio
         )
         anterior = fila.archivo.name or None
         fila.generado_por_id, fila.tamano, fila.enviado_en = informe.generado_por_id, informe.tamano, informe.enviado_en
-        fila.archivo.save("informe.pdf", ContentFile(pdf), save=False)  # ruta_informe: un nombre nuevo cada vez
+        fila.archivo.name = archivo
         fila.save()
         informe.id, informe.archivo = fila.pk, fila.archivo.name
         return anterior
+
+    def descartar(self, archivo: str) -> None:
+        # (y no "si hubo una excepción": un on_commit que falle llega aquí con el informe ya guardado)
+        if not InformeMensualModel.objects.filter(archivo=archivo).exists():
+            InformeMensualModel._meta.get_field("archivo").storage.delete(archivo)

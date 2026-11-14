@@ -32,6 +32,11 @@ class InformeViewSet(DelHogarViewSet):
     def get_serializer_class(self):
         return GenerarInformeSerializer if self.action == "create" else InformeSerializer
 
+    def get_throttles(self):
+        # cada generación es un PDF de 1-2 s en el worker (y, con enviar, un email con adjunto a cada miembro)
+        self.throttle_scope = "informes" if self.action == "create" else None
+        return super().get_throttles()
+
     def _leer(self):
         """El informe del mes de la URL (AAAA-MM), o 404."""
         anio, mes = map(int, self.kwargs["mes"].split("-"))

@@ -252,6 +252,7 @@ REST_FRAMEWORK = {
         "recuperar": "3/hour",
         "errores_cliente": "30/min",  # los informes de Angular (módulo 51)
         "subidas": "60/hour",
+        "informes": "10/hour",  # generar un informe bajo demanda (módulo 78)
         "social": "20/min",  # módulo 91: empezar un inicio de sesión con un proveedor
         "mfa": "10/min",  # módulo 92: el segundo factor y el step-up (además del bloqueo por cuenta)
         "passkey": "20/min",  # módulo 92: entrar con una passkey (cada reto se guarda en Redis)

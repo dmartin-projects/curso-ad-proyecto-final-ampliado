@@ -1,5 +1,7 @@
 """GenerarInformeUseCase con fakes (módulo 88)."""
 
+import pytest
+
 from core.domain.vo.mes import Mes
 from informes.application.generar_informe_use_case.dtos.generar_informe_input_dto import GenerarInformeInputDTO
 from informes.domain.events.informe_generado_event import InformeGeneradoEvent
@@ -25,3 +27,17 @@ def test_el_informe_automatico_se_manda_una_vez(mundo):
     generar.ejecutar(GenerarInformeInputDTO(1, OCT))  # Beat, otra vez (relanzada o reentregada)
     assert [e.enviar for e in eventos.publicados if isinstance(e, InformeGeneradoEvent)] == [True, False]
     assert primero.id is not None
+
+
+def test_si_la_transaccion_falla_el_pdf_ya_subido_se_descarta(mundo, monkeypatch):
+    """El PDF se sube antes de la transacción (con S3 es red); si esta no se confirma, no queda huérfano."""
+    _, generar, informes, _ = mundo
+    primero = generar.ejecutar(GenerarInformeInputDTO(1, OCT, enviar=False))
+
+    def se_cae(*args):
+        raise RuntimeError("la base de datos se cae")
+
+    monkeypatch.setattr(informes, "guardar", se_cae)
+    with pytest.raises(RuntimeError):
+        generar.ejecutar(GenerarInformeInputDTO(1, OCT, usuario_id=7))
+    assert informes.archivos == {primero.archivo}  # el nuevo, fuera; el que usa el informe, intacto

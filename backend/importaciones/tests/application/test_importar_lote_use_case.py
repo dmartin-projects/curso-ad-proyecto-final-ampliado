@@ -44,8 +44,14 @@ def test_confirmar_e_importar_por_lotes_conciliando_lo_apuntado_a_mano():
     )  # entrega duplicada de un lote
     mundo.finalizar.ejecutar(FinalizarImportacionInputDTO(imp.id))
 
+    assert mundo.importaciones.retenidas == [imp.id] * 3  # cada lote, antes de leer el estado
     guardada = mundo.importaciones.por_id(imp.id)
-    assert (guardada.estado, guardada.procesadas, guardada.creados, guardada.conciliados) == (E.COMPLETADA, 6, 3, 1)
+    assert (guardada.estado, guardada.procesadas, guardada.creados, guardada.conciliados) == (
+        E.COMPLETADA,
+        4,
+        3,
+        1,
+    )  # la entrega duplicada no suma
     assert sum(1 for m in mundo.movimientos.movimientos.values() if m["huella"]) == 4  # tres nuevas y la conciliada
     assert {m.get("creado_por") for m in mundo.movimientos.movimientos.values()} == {None, 7}
     assert mundo.eventos.de_tipo(LoteImportadoEvent) and mundo.eventos.de_tipo(ImportacionTerminadaEvent) == [

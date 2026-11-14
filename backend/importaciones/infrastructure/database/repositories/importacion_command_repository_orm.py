@@ -1,5 +1,5 @@
 # importaciones/infrastructure/database/repositories/importacion_command_repository_orm.py — IImportacionCommandRepository con el ORM (módulo 88)
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models import F
 from django.utils import timezone
 
@@ -62,6 +62,12 @@ class ImportacionCommandRepositoryORM(IImportacionCommandRepository):
 
     def por_id(self, importacion_id, *, bloquear=False):
         return self._una(ImportacionModel.objects.filter(pk=importacion_id), bloquear)
+
+    def retener(self, importacion_id) -> None:
+        # FOR KEY SHARE: choca con el FOR UPDATE de deshacer, pero no con el UPDATE de sumar() de otro lote (que
+        # toma FOR NO KEY UPDATE): los lotes siguen corriendo a la vez
+        with connection.cursor() as c:
+            c.execute("SELECT 1 FROM importaciones_importacion WHERE id = %s FOR KEY SHARE", [importacion_id])
 
     def reclamar(self, importacion_id, de, a) -> bool:
         # actualizado a mano: update() no toca auto_now, y rescatar_atascadas mira esa fecha

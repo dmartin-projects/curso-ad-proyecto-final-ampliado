@@ -1,7 +1,10 @@
+import threading
+import time
 from datetime import date
 from decimal import Decimal
 
 import pytest
+from django.db import connection
 
 from conftest import CategoriaFactory, CuentaFactory, MovimientoFactory
 from core.models import RegistroAuditoria
@@ -9,6 +12,9 @@ from finanzas.infrastructure.signals.finanzas_signals import movimientos_cambiad
 from finanzas.models import Comercio, Movimiento
 from importaciones.application.importar_lote_use_case.dtos.importar_lote_input_dto import ImportarLoteInputDTO
 from importaciones.infrastructure import container
+from importaciones.infrastructure.database.repositories.importacion_command_repository_orm import (
+    ImportacionCommandRepositoryORM,
+)
 from importaciones.models import FilaImportacion, Importacion
 from importaciones.tests.conftest import CSV_BANCO_A, archivo
 
@@ -141,10 +147,6 @@ def test_el_mismo_extracto_no_se_sube_dos_veces(escenario, subir):
 
 
 def test_dos_subidas_simultaneas_del_mismo_extracto(escenario, subir, monkeypatch):
-    from importaciones.infrastructure.database.repositories.importacion_command_repository_orm import (
-        ImportacionCommandRepositoryORM,
-    )
-
     hogar, roles, cuenta = escenario
     original = ImportacionCommandRepositoryORM.crear
 
@@ -169,6 +171,8 @@ def test_archivo_binario_se_rechaza_y_csv_ilegible_acaba_en_error(escenario, sub
     hogar, roles, cuenta = escenario
     assert subir(hogar, roles["miembro"], cuenta, b"PK\x03\x04\x00\x00", "extracto.xlsx").status_code == 400
 
+    # Un CSV en UTF-16 lleva bytes nulos, pero con su BOM es texto: se acepta
+    assert subir(hogar, roles["miembro"], cuenta, "Fecha;Concepto;Importe\n".encode("utf-16")).status_code == 202
     r = subir(hogar, roles["miembro"], cuenta, b"nombre;edad\nana;30\n")
 
     imp = Importacion.objects.get(pk=r.data["id"])
@@ -184,6 +188,54 @@ def test_una_entrega_duplicada_de_un_lote_no_crea_nada(escenario, subir, cliente
     assert container.importar_lote().ejecutar(ImportarLoteInputDTO(imp.pk, ids))["creados"] == 5
     assert container.importar_lote().ejecutar(ImportarLoteInputDTO(imp.pk, ids))["creados"] == 0
     assert Movimiento.objects.count() == 5
+    assert Importacion.objects.get(pk=imp.pk).procesadas == 5  # la segunda entrega no las vuelve a contar
+
+
+@pytest.mark.django_db(transaction=True)
+def test_deshacer_espera_al_lote_que_esta_creando_movimientos(escenario, subir, cliente, monkeypatch):
+    """Otro lote ha fallado (la importación está en error) mientras este sigue creando: deshacer tiene que esperar a
+    que termine y borrar también lo suyo. Sin retener(), deshacer acababa antes y los 5 movimientos se quedaban, de
+    una importación ya deshecha. PostgreSQL de verdad y dos hilos (cada uno, su conexión)."""
+    hogar, roles, cuenta = escenario
+    imp = Importacion.objects.get(pk=subir(hogar, roles["miembro"], cuenta).data["id"])
+    ids = list(imp.filas.values_list("pk", flat=True))
+    Importacion.objects.filter(pk=imp.pk).update(estado=E.IMPORTANDO)
+    dentro = threading.Event()
+    original = ImportacionCommandRepositoryORM.filas_pendientes
+
+    def filas_despacio(self, importacion_id, fila_ids):
+        filas = original(self, importacion_id, fila_ids)
+        dentro.set()
+        time.sleep(0.5)  # el lote, a mitad: ha leído el estado y aún no ha hecho commit
+        return filas
+
+    monkeypatch.setattr(ImportacionCommandRepositoryORM, "filas_pendientes", filas_despacio)
+    respuesta = {}
+
+    def lote():
+        try:
+            container.importar_lote().ejecutar(ImportarLoteInputDTO(imp.pk, ids))
+        finally:
+            connection.close()
+
+    def deshacer():
+        try:
+            Importacion.objects.filter(pk=imp.pk).update(estado=E.ERROR)  # otro lote falló entretanto
+            respuesta["status"] = cliente(roles["admin"]).post(url(hogar, f"{imp.pk}/deshacer/")).status_code
+        finally:
+            connection.close()
+
+    a = threading.Thread(target=lote)
+    a.start()
+    assert dentro.wait(5)
+    b = threading.Thread(target=deshacer)
+    b.start()
+    a.join(10)
+    b.join(10)
+
+    assert respuesta["status"] == 200
+    assert Importacion.objects.get(pk=imp.pk).estado == E.DESHECHA
+    assert not Movimiento.objects.filter(cuenta=cuenta).exists()
 
 
 def test_confirmar_dos_veces_es_409(escenario, subir, cliente, en_commit):

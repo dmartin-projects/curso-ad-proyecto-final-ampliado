@@ -20,6 +20,8 @@ class SubirImportacionSerializer(DelHogarMixin, serializers.Serializer):
         archivo.seek(0)
         if cabecera.startswith(b"%PDF-"):
             self.context["formato"] = ImportacionModel.Formato.PDF
+        elif cabecera.startswith((b"\xff\xfe", b"\xfe\xff")):  # CSV en UTF-16 con BOM: lleva bytes nulos, y es texto
+            self.context["formato"] = ImportacionModel.Formato.CSV
         elif b"\x00" in cabecera:  # un CSV es texto: un byte nulo delata un binario (xlsx, imagen…)
             raise serializers.ValidationError("Sube el extracto en CSV o PDF.")
         else:

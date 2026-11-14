@@ -19,6 +19,7 @@ class ImportacionCommandRepositoryFake(AlmacenEnMemoria, IImportacionCommandRepo
         self._siguiente_fila = 1
         self.actualizado: dict[int, object] = {}  # módulo 75: cuándo se tocó (los tests lo fijan)
         self.creado: dict[int, object] = {}
+        self.retenidas: list[int] = []  # los lotes que la retuvieron (módulo 75)
 
     def crear(self, importacion, contenido):
         if any(
@@ -42,6 +43,9 @@ class ImportacionCommandRepositoryFake(AlmacenEnMemoria, IImportacionCommandRepo
         if importacion_id not in self._datos:
             raise ImportacionNoEncontradaException()
         return copia(self._datos[importacion_id])
+
+    def retener(self, importacion_id):
+        self.retenidas.append(importacion_id)
 
     def reclamar(self, importacion_id, de, a):
         i = self._datos[importacion_id]

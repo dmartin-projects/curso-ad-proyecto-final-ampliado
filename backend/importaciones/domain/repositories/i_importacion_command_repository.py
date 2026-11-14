@@ -24,6 +24,11 @@ class IImportacionCommandRepository(ABC):
         """Para los procesos (tareas): el id no viene de fuera."""
 
     @abstractmethod
+    def retener(self, importacion_id: int) -> None:
+        """Un lote la retiene hasta su commit: deshacer (que la bloquea) espera a que el lote termine, y así borra
+        también lo que crea. Los lotes no se esperan entre sí."""
+
+    @abstractmethod
     def reclamar(self, importacion_id: int, de: EstadoImportacion, a: EstadoImportacion) -> bool:
         """Cambia el estado SOLO si sigue siendo `de` (UPDATE condicional): una entrega duplicada no hace nada."""
 

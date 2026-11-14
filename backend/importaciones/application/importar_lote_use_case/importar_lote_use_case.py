@@ -28,7 +28,8 @@ class ImportarLoteUseCase(IImportarLoteUseCase):
     def ejecutar(self, entrada: ImportarLoteInputDTO) -> dict:
         importacion_id, fila_ids = entrada.importacion_id, entrada.fila_ids
         with self.uow:
-            importacion = self.importaciones.por_id(importacion_id)
+            self.importaciones.retener(importacion_id)  # deshacer espera a este lote (módulo 75)
+            importacion = self.importaciones.por_id(importacion_id)  # el estado, ya retenida
             if importacion.estado != E.IMPORTANDO:
                 return {"omitido": True}
             filas = self.importaciones.filas_pendientes(importacion_id, fila_ids)
@@ -53,6 +54,7 @@ class ImportarLoteUseCase(IImportarLoteUseCase):
 
             self.importaciones.guardar_filas(filas)
             hechos = {"creados": len(a_crear), "conciliados": len(filas) - len(a_crear) - len(duplicadas)}
-            self.importaciones.sumar(importacion_id, procesadas=len(fila_ids), duplicados=len(duplicadas), **hechos)
+            # las filas de esta ejecución, no las pedidas: una entrega duplicada del lote no las cuenta otra vez
+            self.importaciones.sumar(importacion_id, procesadas=len(filas), duplicados=len(duplicadas), **hechos)
             self.eventos.publicar(LoteImportadoEvent(importacion_id))
         return hechos | {"duplicados": len(duplicadas)}

@@ -506,7 +506,7 @@
         "w": 8,
         "h": 8
       },
-      "description": "Ejercicio 2: pendientes o procesando sin cambios desde hace más de 15 min (max: lo exporta cada proceso)",
+      "description": "Ejercicio 2: pendientes o procesando sin cambios desde hace más de 30 min (max: lo exporta cada proceso)",
       "targets": [
         {
           "refId": "A",

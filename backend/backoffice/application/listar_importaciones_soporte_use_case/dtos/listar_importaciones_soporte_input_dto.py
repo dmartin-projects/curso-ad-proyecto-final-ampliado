@@ -7,3 +7,4 @@ from backoffice.domain.repositories.queries.listado_soporte_query import Listado
 @dataclass(frozen=True)
 class ListarImportacionesSoporteInputDTO:
     query: ListadoSoporteQuery
+    solo_paradas: bool = False

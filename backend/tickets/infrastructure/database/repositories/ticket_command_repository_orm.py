@@ -96,6 +96,10 @@ class TicketCommandRepositoryORM(ITicketCommandRepository):
     def tocar(self, ticket_id, ahora):
         TicketModel.objects.filter(pk=ticket_id).update(actualizado=ahora)
 
+    def reanudar(self, ticket_id, antes_de, ahora):
+        filas = TicketModel.objects.filter(pk=ticket_id, estado__in=SIN_TERMINAR, actualizado__lt=antes_de)
+        return bool(filas.update(intentos=0, actualizado=ahora))
+
     def leer_archivo(self, ticket: Ticket) -> bytes:
         with TicketModel.objects.get(pk=ticket.id).archivo.open("rb") as f:
             return f.read()

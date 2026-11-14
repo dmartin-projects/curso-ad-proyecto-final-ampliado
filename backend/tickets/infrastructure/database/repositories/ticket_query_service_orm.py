@@ -40,7 +40,7 @@ def _a_read_model(t: TicketModel) -> TicketListado:
 
 
 def atascados():
-    """Pendientes o procesando sin moverse desde hace 15 minutos (soporte, módulo 79; métrica, módulo 84)."""
+    """Pendientes o procesando sin moverse desde hace ATASCADO, 30 minutos (soporte, módulo 79; métrica, módulo 84)."""
     return TicketModel.objects.filter(estado__in=SIN_TERMINAR, actualizado__lt=timezone.now() - ATASCADO)
 
 

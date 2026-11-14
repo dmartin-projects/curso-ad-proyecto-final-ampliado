@@ -24,6 +24,7 @@ from backoffice.infrastructure.api.v1.serializers.ticket_soporte_serializer impo
 from backoffice.infrastructure.api.v1.views.listado_soporte_mixin import ListadoSoporteMixin
 from core.domain.vo.actor import Actor
 from core.infrastructure.api.views import consultas
+from tickets.application.desatascar_ticket_use_case.dtos.desatascar_ticket_input_dto import DesatascarTicketInputDTO
 from tickets.application.reprocesar_ticket_use_case.dtos.reprocesar_ticket_input_dto import ReprocesarTicketInputDTO
 from tickets.domain.exceptions.estado_no_permitido_exception import (
     EstadoNoPermitidoException as TicketNoReprocesableException,
@@ -47,7 +48,7 @@ class TicketSoporteViewSet(ListadoSoporteMixin, viewsets.ReadOnlyModelViewSet):
     ordering = ["-creado"]
 
     @extend_schema(
-        parameters=[OpenApiParameter("atascado", bool, description="Más de 15 min sin terminar")],
+        parameters=[OpenApiParameter("atascado", bool, description="Más de 30 min sin moverse")],
     )
     def list(self, request, *args, **kwargs):
         atascados = request.query_params.get("atascado") == "true"
@@ -62,7 +63,9 @@ class TicketSoporteViewSet(ListadoSoporteMixin, viewsets.ReadOnlyModelViewSet):
     @extend_schema(request=IdsSerializer, responses=ResultadoLoteSerializer)
     @action(detail=False, methods=["post"])
     def reprocesar(self, request, *args, **kwargs):
-        """Reprocesa varios tickets (los que no estén en error o en revisión se omiten)."""
+        """Reprocesa varios tickets: los de error o revisión empiezan de cero; los atascados se vuelven a encolar.
+
+        Se omiten los procesados y los que siguen vivos (en pendiente o procesando, pero moviéndose)."""
         ids = IdsSerializer(data=request.data)
         ids.is_valid(raise_exception=True)
         hechos = omitidos = 0
@@ -71,6 +74,12 @@ class TicketSoporteViewSet(ListadoSoporteMixin, viewsets.ReadOnlyModelViewSet):
         for ticket_id, hogar_id in encontrados:
             try:  # el mismo use case que la API: reglas, gasto propuesto descartado, tarea encolada y auditoría
                 tickets.reprocesar_ticket().ejecutar(ReprocesarTicketInputDTO(hogar_id, soporte, ticket_id))
+                hechos += 1
+                continue
+            except TicketNoReprocesableException:
+                pass
+            try:  # no estaba en error ni en revisión: ¿está parado?
+                tickets.desatascar_ticket().ejecutar(DesatascarTicketInputDTO(hogar_id, soporte, ticket_id))
                 hechos += 1
             except TicketNoReprocesableException:
                 omitidos += 1

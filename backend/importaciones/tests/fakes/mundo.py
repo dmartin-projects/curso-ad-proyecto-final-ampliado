@@ -22,6 +22,9 @@ from importaciones.application.confirmar_importacion_use_case.confirmar_importac
 from importaciones.application.deshacer_importacion_use_case.deshacer_importacion_use_case import (
     DeshacerImportacionUseCase,
 )
+from importaciones.application.detener_importacion_use_case.detener_importacion_use_case import (
+    DetenerImportacionUseCase,
+)
 from importaciones.application.fallar_importacion_use_case.fallar_importacion_use_case import FallarImportacionUseCase
 from importaciones.application.finalizar_importacion_use_case.finalizar_importacion_use_case import (
     FinalizarImportacionUseCase,
@@ -67,6 +70,7 @@ class Mundo:
             importaciones=self.importaciones, movimientos=self.movimientos, auditoria=self.auditoria, uow=self.uow
         )
         self.rescatar = RescatarImportacionesAtascadasUseCase(**comun, **reloj)
+        self.detener = DetenerImportacionUseCase(auditoria=self.auditoria, **comun, **reloj)
 
     def importacion(self, estado=EstadoImportacion.PENDIENTE, hogar_id=HOGAR) -> Importacion:
         i = Importacion(

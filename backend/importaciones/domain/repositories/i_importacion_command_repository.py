@@ -28,8 +28,12 @@ class IImportacionCommandRepository(ABC):
         """Cambia el estado SOLO si sigue siendo `de` (UPDATE condicional): una entrega duplicada no hace nada."""
 
     @abstractmethod
-    def fallar(self, importacion_id: int, mensaje: str, ahora: datetime) -> Formato | None:
-        """A error, si aún podía fallar (UPDATE condicional). Devuelve su formato, o None si ya había terminado."""
+    def fallar(
+        self, importacion_id: int, mensaje: str, ahora: datetime, *, quieta_desde: datetime | None = None
+    ) -> Formato | None:
+        """A error, si aún podía fallar (UPDATE condicional). Devuelve su formato, o None si ya había terminado.
+
+        Con `quieta_desde`, además solo si nadie la toca desde entonces: soporte no corta una que avanza (módulo 79)."""
 
     @abstractmethod
     def atascadas(self, antes_de: datetime) -> list[tuple[int, EstadoImportacion, datetime]]:

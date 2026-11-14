@@ -83,10 +83,11 @@ class ImportacionCommandRepositoryORM(IImportacionCommandRepository):
         filas = FilaImportacionModel.objects.filter(importacion_id=importacion_id, movimiento__isnull=True)
         return list(filas.exclude(accion=Accion.DUPLICADA).order_by("pk").values_list("pk", flat=True))
 
-    def fallar(self, importacion_id, mensaje, ahora) -> Formato | None:
-        actualizadas = ImportacionModel.objects.filter(pk=importacion_id, estado__in=PUEDEN_FALLAR).update(
-            estado="error", error=mensaje, terminado_en=ahora
-        )
+    def fallar(self, importacion_id, mensaje, ahora, *, quieta_desde=None) -> Formato | None:
+        filas = ImportacionModel.objects.filter(pk=importacion_id, estado__in=PUEDEN_FALLAR)
+        if quieta_desde is not None:  # soporte (módulo 79): solo si nadie la toca desde entonces
+            filas = filas.filter(actualizado__lt=quieta_desde)
+        actualizadas = filas.update(estado="error", error=mensaje, terminado_en=ahora)
         if not actualizadas:
             return None
         return Formato(ImportacionModel.objects.filter(pk=importacion_id).values_list("formato", flat=True).get())

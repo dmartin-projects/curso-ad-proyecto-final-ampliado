@@ -113,6 +113,18 @@ def test_filas_separar_pendientes_y_contadores(entorno):
     assert (leida.procesadas, leida.creados, leida.conciliados, leida.duplicados) == (3, 2, 1, 1)
 
 
+def test_fallar_solo_si_esta_quieta(entorno):
+    """Módulo 79: soporte detiene una importación parada; una que alguien acaba de tocar, no."""
+    from datetime import timedelta
+
+    i = nueva(entorno, "a")
+    entorno.importaciones.tocar(i.id, AHORA - timedelta(minutes=5))
+    assert entorno.importaciones.fallar(i.id, "parada", AHORA, quieta_desde=AHORA - timedelta(minutes=30)) is None
+    entorno.importaciones.tocar(i.id, AHORA - timedelta(hours=1))
+    assert entorno.importaciones.fallar(i.id, "parada", AHORA, quieta_desde=AHORA - timedelta(minutes=30)) == "csv"
+    assert entorno.importaciones.por_id(i.id).estado == E.ERROR
+
+
 def test_atascadas_tocar_y_lo_que_falta(entorno):
     """Módulo 75: lo que nadie toca desde hace una hora, y de una importación interrumpida, lo que falta."""
     from datetime import timedelta

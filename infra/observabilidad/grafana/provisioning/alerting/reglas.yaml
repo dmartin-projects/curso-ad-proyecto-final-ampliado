@@ -57,7 +57,7 @@ groups:
         condition: C
         for: 15m # un ticket recién subido puede esperar en la cola; atascado de verdad, no se mueve
         annotations:
-          summary: "{{ $values.A }} ticket(s) llevan más de 15 minutos pendientes o procesando"
+          summary: "{{ $values.A }} ticket(s) llevan más de 30 minutos pendientes o procesando"
           description: "Soporte → Tickets atascados → Reprocesar (módulo 79). ¿Está vivo worker-ocr?"
         labels: { severidad: aviso }
         noDataState: OK

@@ -113,6 +113,20 @@ def test_atascados_y_tocar(entorno):
     assert entorno.tickets.atascados(AHORA - timedelta(hours=1)) == []
 
 
+def test_reanudar_solo_lo_quieto(entorno):
+    """Módulo 79: soporte vuelve a encolar un ticket parado; uno que alguien acaba de tocar, no."""
+    from datetime import timedelta
+
+    t = nuevo(entorno, huella="a")
+    entorno.tickets.reclamar(t.id)  # intentos = 1
+    entorno.tickets.tocar(t.id, AHORA - timedelta(minutes=5))
+    assert not entorno.tickets.reanudar(t.id, AHORA - timedelta(minutes=30), AHORA)
+    entorno.tickets.tocar(t.id, AHORA - timedelta(hours=1))
+    assert entorno.tickets.reanudar(t.id, AHORA - timedelta(minutes=30), AHORA)
+    assert entorno.tickets.obtener(entorno.hogar, t.id).intentos == 0
+    assert entorno.tickets.atascados(AHORA - timedelta(minutes=30)) == []  # tocado
+
+
 @pytest.mark.django_db
 def test_reclamar_cuenta_como_tocarlo():
     """update() no toca auto_now: sin poner `actualizado` a mano, un ticket que se reintenta parecería atascado."""

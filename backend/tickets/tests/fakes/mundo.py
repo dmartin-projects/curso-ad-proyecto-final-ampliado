@@ -12,6 +12,7 @@ from core.tests.fakes.reloj_fake import RelojFake
 from core.tests.fakes.unidad_de_trabajo_fake import UnidadDeTrabajoFake
 from tickets.application.borrar_ticket_use_case.borrar_ticket_use_case import BorrarTicketUseCase
 from tickets.application.confirmar_ticket_use_case.confirmar_ticket_use_case import ConfirmarTicketUseCase
+from tickets.application.desatascar_ticket_use_case.desatascar_ticket_use_case import DesatascarTicketUseCase
 from tickets.application.procesar_ticket_use_case.procesar_ticket_use_case import ProcesarTicketUseCase
 from tickets.application.reprocesar_ticket_use_case.reprocesar_ticket_use_case import ReprocesarTicketUseCase
 from tickets.application.rescatar_tickets_atascados_use_case.rescatar_tickets_atascados_use_case import (
@@ -57,6 +58,7 @@ class Mundo:
         self.reprocesar = ReprocesarTicketUseCase(gastos=self.gastos, auditoria=self.auditoria, **comun)
         self.borrar = BorrarTicketUseCase(**comun)
         self.rescatar = RescatarTicketsAtascadosUseCase(reloj=RelojFake(HOY, AHORA), **comun)
+        self.desatascar = DesatascarTicketUseCase(auditoria=self.auditoria, reloj=RelojFake(HOY, AHORA), **comun)
 
     def ticket(self, estado=EstadoTicket.PENDIENTE, hogar_id=HOGAR, **extra) -> Ticket:
         """Un ticket ya subido (sin pasar por SubirTicketUseCase: así cada test prueba UN use case)."""

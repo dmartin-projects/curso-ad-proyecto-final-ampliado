@@ -47,6 +47,11 @@ class ITicketCommandRepository(ABC):
         """Lo marca como visto: el siguiente barrido no lo vuelve a encolar mientras esta entrega no llegue."""
 
     @abstractmethod
+    def reanudar(self, ticket_id: int, antes_de: datetime, ahora: datetime) -> bool:
+        """Si sigue sin terminar y nadie lo toca desde `antes_de`: intentos a 0 y tocado (UPDATE condicional).
+        True si lo ha hecho. Para que soporte lo vuelva a encolar sin esperar al barrido (módulo 79)."""
+
+    @abstractmethod
     def leer_archivo(self, ticket: Ticket) -> bytes: ...
 
     @abstractmethod

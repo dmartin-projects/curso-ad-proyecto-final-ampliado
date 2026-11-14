@@ -2,6 +2,7 @@
 #
 # pendiente ─▶ analizando ─▶ vista_previa ─(confirmar)─▶ importando ─▶ completada ─(deshacer)─▶ deshecha
 #                  └────────────────────────────────────────┴─▶ error ─(deshacer)─▶ deshecha
+from datetime import timedelta
 from enum import StrEnum
 
 
@@ -17,3 +18,5 @@ class EstadoImportacion(StrEnum):
 
 E = EstadoImportacion
 PUEDEN_FALLAR = (E.PENDIENTE, E.ANALIZANDO, E.IMPORTANDO)
+# sin moverse tanto, está parada (soporte, módulo 79): una viva toca la fecha al analizar y en cada lote
+PARADA = timedelta(minutes=30)

@@ -15,7 +15,7 @@ from tickets.infrastructure import container
 
 
 def contar_atascados() -> int:
-    # El mismo criterio que la pantalla de soporte (15 min, ATASCADO): la regla es de los tickets (domain)
+    # El mismo criterio que la pantalla de soporte (30 min, ATASCADO): la regla es de los tickets (domain)
     return container.contar_tickets_atascados().ejecutar(ContarTicketsAtascadosInputDTO())
 
 
@@ -40,5 +40,5 @@ def registrar() -> None:
         "gastos.tickets.atascados",
         callbacks=[_observar],
         unit="{ticket}",
-        description="Tickets pendientes o procesando sin cambios desde hace más de 15 minutos",
+        description="Tickets pendientes o procesando sin cambios desde hace más de 30 minutos",
     )

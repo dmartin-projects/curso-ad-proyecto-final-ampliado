@@ -1,7 +1,10 @@
 # backoffice/infrastructure/database/repositories/importacion_soporte_query_service_orm.py — IImportacionSoporteQueryService con el ORM (módulo 88)
+from django.utils import timezone
+
 from backoffice.domain.read_models.importacion_soporte import ImportacionSoporte
 from backoffice.domain.repositories.i_importacion_soporte_query_service import IImportacionSoporteQueryService
 from backoffice.infrastructure.database.repositories.listados import listar
+from importaciones.domain.enums.estado_importacion import PARADA, PUEDEN_FALLAR
 from importaciones.models import Importacion as ImportacionModel
 
 BUSQUEDA = ("=id", "hogar__nombre", "nombre_original")
@@ -29,8 +32,11 @@ class ImportacionSoporteQueryServiceORM(IImportacionSoporteQueryService):
     def _todas():
         return ImportacionModel.objects.select_related("hogar")
 
-    def listar(self, query):
-        return listar(self._todas(), query, BUSQUEDA, _a_read_model)
+    def listar(self, query, *, solo_paradas=False):
+        qs = self._todas()
+        if solo_paradas:
+            qs = qs.filter(estado__in=PUEDEN_FALLAR, actualizado__lt=timezone.now() - PARADA)
+        return listar(qs, query, BUSQUEDA, _a_read_model)
 
     def detalle(self, importacion_id):
         fila = self._todas().filter(pk=importacion_id).first()

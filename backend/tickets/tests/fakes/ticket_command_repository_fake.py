@@ -63,6 +63,13 @@ class TicketCommandRepositoryFake(AlmacenEnMemoria, ITicketCommandRepository):
     def tocar(self, ticket_id, ahora):
         self.actualizado[ticket_id] = ahora
 
+    def reanudar(self, ticket_id, antes_de, ahora):
+        t = self._datos[ticket_id]
+        if t.estado not in SIN_TERMINAR or self.actualizado.get(ticket_id, ahora) >= antes_de:
+            return False
+        t.intentos, self.actualizado[ticket_id] = 0, ahora
+        return True
+
     def leer_archivo(self, ticket):
         return self.archivos[ticket.archivo]
 

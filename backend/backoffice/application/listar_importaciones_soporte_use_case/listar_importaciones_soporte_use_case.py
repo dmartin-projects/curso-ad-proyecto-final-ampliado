@@ -19,5 +19,6 @@ class ListarImportacionesSoporteUseCase(IListarImportacionesSoporteUseCase):
 
     def ejecutar(self, entrada: ListarImportacionesSoporteInputDTO) -> PaginaOutputDTO[ImportacionSoporteOutputDTO]:
         return PaginaOutputDTO.desde_pagina(
-            self.importaciones.listar(entrada.query), ImportacionSoporteOutputDTO.desde_read_model
+            self.importaciones.listar(entrada.query, solo_paradas=entrada.solo_paradas),
+            ImportacionSoporteOutputDTO.desde_read_model,
         )

@@ -50,9 +50,11 @@ class ImportacionCommandRepositoryFake(AlmacenEnMemoria, IImportacionCommandRepo
         i.estado = a
         return True
 
-    def fallar(self, importacion_id, mensaje, ahora):
+    def fallar(self, importacion_id, mensaje, ahora, *, quieta_desde=None):
         i = self._datos[importacion_id]
         if i.estado not in PUEDEN_FALLAR:
+            return None
+        if quieta_desde is not None and self.actualizado.get(importacion_id, ahora) >= quieta_desde:
             return None
         i.estado, i.error, i.terminado_en = EstadoImportacion.ERROR, mensaje, ahora
         return i.formato

@@ -20,6 +20,12 @@ from importaciones.application.deshacer_importacion_use_case.deshacer_importacio
 from importaciones.application.deshacer_importacion_use_case.i_deshacer_importacion_use_case import (
     IDeshacerImportacionUseCase,
 )
+from importaciones.application.detener_importacion_use_case.detener_importacion_use_case import (
+    DetenerImportacionUseCase,
+)
+from importaciones.application.detener_importacion_use_case.i_detener_importacion_use_case import (
+    IDetenerImportacionUseCase,
+)
 from importaciones.application.fallar_importacion_use_case.fallar_importacion_use_case import FallarImportacionUseCase
 from importaciones.application.fallar_importacion_use_case.i_fallar_importacion_use_case import (
     IFallarImportacionUseCase,
@@ -81,6 +87,10 @@ def subir_extracto() -> ISubirExtractoUseCase:
 
 def rescatar_importaciones_atascadas() -> IRescatarImportacionesAtascadasUseCase:
     return RescatarImportacionesAtascadasUseCase(reloj=RelojDjango(), **_comun())
+
+
+def detener_importacion() -> IDetenerImportacionUseCase:
+    return DetenerImportacionUseCase(auditoria=AuditoriaDjango(), reloj=RelojDjango(), **_comun())
 
 
 def fallar_importacion() -> IFallarImportacionUseCase:

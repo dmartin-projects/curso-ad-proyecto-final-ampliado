@@ -6,7 +6,6 @@ extensions:
     client_auth:
       username: ${env:GRAFANA_CLOUD_INSTANCE_ID}
       password: ${env:GRAFANA_CLOUD_TOKEN}
-  health_check: { endpoint: 0.0.0.0:13133 } # para el healthcheck de Docker
 
 receivers:
   otlp:
@@ -31,7 +30,8 @@ exporters:
     auth: { authenticator: basicauth/grafana_cloud }
 
 service:
-  extensions: [basicauth/grafana_cloud, health_check]
+  # (sin health_check: la imagen es distroless, sin shell ni curl, y Docker no tendría con qué consultarlo)
+  extensions: [basicauth/grafana_cloud]
   pipelines:
     traces:
       receivers: [otlp]

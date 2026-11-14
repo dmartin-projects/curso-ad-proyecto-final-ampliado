@@ -5,7 +5,7 @@
 services:
   kafka:
     image: apache/kafka:4.3.2
-    ports: ["9092:9092"]
+    ports: ["127.0.0.1:9092:9092"] # solo desde este equipo, como todo lo de desarrollo
     environment:
       # Un solo nodo que es a la vez broker y controller (KRaft: Kafka ya no usa ZooKeeper)
       KAFKA_NODE_ID: 1
@@ -36,7 +36,7 @@ services:
 
   kafka-ui:
     image: kafbat/kafka-ui:v1.5.0
-    ports: ["8090:8080"]
+    ports: ["127.0.0.1:8090:8080"]
     environment:
       KAFKA_CLUSTERS_0_NAME: gastos
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:19092

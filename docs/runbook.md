@@ -71,6 +71,14 @@ dc up -d --no-deps $APP
 dc exec -T web python manage.py publicar_estado      # un evento por cada movimiento y membresía que hay ahora
 ```
 
+**En un servidor nuevo** (recuperación de desastre: un PostgreSQL vacío), antes del `pg_restore`, el rol del *text-to-SQL* (módulo 101). `pg_dump` guarda sus `GRANT` y sus políticas de RLS, pero no el rol, que es del *cluster*, ni sus ajustes ni sus permisos sobre la base de datos. Sin él, la restauración da errores de "*role does not exist*" en esas líneas, la RLS queda activada sin políticas y `migrate` no lo arregla (las migraciones constan como aplicadas):
+
+```bash
+dc run --rm --no-deps migrate python manage.py rehacer_rol_sql   # idempotente: el rol sin login y sus ajustes
+# … el pg_restore de arriba …
+dc run --rm migrate                                               # migrate, y preparar_rol_sql le pone la contraseña
+```
+
 Ensayo (una vez al trimestre, fuera de producción): restaurar la última copia en un PostgreSQL vacío y comparar recuentos (`select count(*) from finanzas_movimiento`) con producción.
 
 ## Rotar `DJANGO_SECRET_KEY`

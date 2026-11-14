@@ -49,6 +49,33 @@ describe('Mensaje (módulo 97)', () => {
     expect([confirmadas, seguidas]).toEqual([[4], ['¿Y en agosto?']]);
   });
 
+  it('las cifras de la respuesta, como tarjetas (módulo 97)', () => {
+    const el: HTMLElement = montar({
+      rol: 'modelo',
+      texto: 'En septiembre, 776,59 €; en octubre, 505,14 €.',
+      datos: {
+        cifras: [
+          { concepto: 'Septiembre', importe: '776,59 €' },
+          { concepto: 'Octubre', importe: '505,14 €' },
+        ],
+      },
+    }).nativeElement;
+    const tarjetas = Array.from(
+      el.querySelectorAll('dl[aria-label="Cifras de la respuesta"] > div'),
+    );
+    expect(
+      tarjetas.map((t) => [t.querySelector('dt')?.textContent, t.querySelector('dd')?.textContent]),
+    ).toEqual([
+      ['Septiembre', '776,59 €'],
+      ['Octubre', '505,14 €'],
+    ]);
+  });
+
+  it('sin tarjetas si la respuesta no trae cifras', () => {
+    const el: HTMLElement = montar({ rol: 'modelo', texto: 'x', datos: {} }).nativeElement;
+    expect(el.querySelector('dl')).toBeNull();
+  });
+
   it('sin seguimiento si no es la última respuesta', () => {
     const el: HTMLElement = montar(
       { rol: 'modelo', texto: 'x', datos: { seguimiento: ['¿Y?'] } },

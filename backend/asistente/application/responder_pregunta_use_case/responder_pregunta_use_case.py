@@ -7,7 +7,7 @@
 3. la pregunta se guarda ANTES de llamar al modelo: si algo falla, se ve qué se preguntó;
 4. el agente responde con el historial, en streaming; cada paso sale por el emisor (ObservadorDelChat), y un archivo
    exportado queda ligado a la pregunta en cuanto se guarda (si la pregunta no termina, se borra con la conversación);
-5. la respuesta se guarda con sus turnos intermedios (ocultos), los artefactos y las preguntas de seguimiento;
+5. la respuesta se guarda con sus turnos intermedios (ocultos), los artefactos, sus cifras y las preguntas de seguimiento;
 6. tras la primera respuesta, el título, con el modelo auxiliar;
 7. lo gastado, por modelo, se apunta SIEMPRE (también si se cancela o falla a mitad): se ha pagado (módulo 98);
 8. módulo 99: viaja con la memoria (los recuerdos de la persona y el resumen de lo antiguo), y al terminar se programa
@@ -268,6 +268,10 @@ class ResponderPreguntaUseCase(IResponderPreguntaUseCase):
             "fuentes": observador.fuentes,  # ejercicio 2 del 100
             "consultas": observador.consultas,  # módulo 101
             "avisos": observador.avisos,  # módulo 102
+            # Módulo 97: las cifras, como tarjetas bajo la respuesta. Solo las que están en el texto (estructurar.py)
+            "cifras": [{"concepto": c.concepto, "importe": c.importe} for c in r.estructurada.cifras]
+            if r.estructurada
+            else [],
             "seguimiento": list(r.estructurada.seguimiento) if r.estructurada else [],
             "motivo": str(r.motivo),
             "uso": {

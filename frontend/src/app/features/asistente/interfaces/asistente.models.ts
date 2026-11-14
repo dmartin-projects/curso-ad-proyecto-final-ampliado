@@ -54,6 +54,12 @@ export interface ConsultaDelChat {
   recortado: boolean;
 }
 
+/** Módulo 97: una cifra de la respuesta, para pintarla como tarjeta (el backend ya comprobó que está en el texto). */
+export interface CifraDelChat {
+  concepto: string; // «Gasto de septiembre»
+  importe: string; // tal como lo dice la respuesta: «776,59 €»
+}
+
 export interface PropuestaDelChat {
   id: number;
   tipo: string;
@@ -71,6 +77,7 @@ export interface DatosDelMensaje {
   citas_inventadas?: string[]; // módulo 100b: citas [D9·p4] que no salieron de la búsqueda
   consultas?: ConsultaDelChat[];
   avisos?: string[]; // módulo 102: lo que se ha descartado por seguridad
+  cifras?: CifraDelChat[];
   seguimiento?: string[];
 }
 

@@ -79,6 +79,7 @@ describe('ChatStore (módulo 97)', () => {
       evento: 'fin',
       mensaje: 9,
       texto: 'En septiembre 776,59 €.',
+      cifras: [{ concepto: 'Septiembre', importe: '776,59 €' }],
       seguimiento: ['¿Y agosto?'],
     });
 
@@ -88,6 +89,7 @@ describe('ChatStore (módulo 97)', () => {
       9,
       ['¿Y agosto?'],
     ]);
+    expect(respuesta.datos.cifras).toEqual([{ concepto: 'Septiembre', importe: '776,59 €' }]);
     expect(respuesta.datos.propuestas).toEqual([
       { id: 4, tipo: 'movimiento', resumen: 'Gasto', estado: 'pendiente' },
     ]);

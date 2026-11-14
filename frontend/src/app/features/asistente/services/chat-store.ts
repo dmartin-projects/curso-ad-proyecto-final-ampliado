@@ -136,7 +136,7 @@ export const ChatStore = signalStore(
               id: ev.mensaje,
               rol: 'modelo',
               texto: ev.texto,
-              datos: { ...s.datos, seguimiento: ev.seguimiento },
+              datos: { ...s.datos, cifras: ev.cifras, seguimiento: ev.seguimiento },
             };
             return {
               ...VACIO,

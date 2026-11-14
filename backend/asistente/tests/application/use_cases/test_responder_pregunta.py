@@ -40,8 +40,9 @@ from core.domain.vo.mes import Mes
 from core.tests.fakes.unidad_de_trabajo_fake import UnidadDeTrabajoFake
 
 
-def estructurada(texto: str, seguimiento=("¿Y por categorías?",)) -> LLMFake:
-    return LLMFake.responder(json.dumps({"texto": texto, "cifras": [], "seguimiento": list(seguimiento)}))
+def estructurada(texto: str, seguimiento=("¿Y por categorías?",), cifras=()) -> LLMFake:
+    cifras = [{"concepto": c, "importe": i} for c, i in cifras]
+    return LLMFake.responder(json.dumps({"texto": texto, "cifras": cifras, "seguimiento": list(seguimiento)}))
 
 
 class Chat:
@@ -97,7 +98,11 @@ def test_un_grafico_y_la_respuesta_en_streaming():
         [
             LLMFake.llamar("grafico", tipo="lineas", titulo="Gastos", fuente="tendencia", argumentos={"meses": 2}),
             LLMFake.responder("Bajáis de 776,59 € a 505,14 €."),
-            estructurada("Bajáis de 776,59 € a 505,14 €."),
+            # la tercera cifra no está en el texto (calculada al estructurar): no llega a la interfaz
+            estructurada(
+                "Bajáis de 776,59 € a 505,14 €.",
+                cifras=(("Septiembre", "776,59 €"), ("Octubre", "505,14 €"), ("Diferencia", "271,45 €")),
+            ),
         ]
     )
     mensaje_id = chat.preguntar("Dibuja cómo vamos")
@@ -111,10 +116,14 @@ def test_un_grafico_y_la_respuesta_en_streaming():
         "Bajáis de 776,59 € a 505,14 €.",
         ["¿Y por categorías?"],
     )
+    assert fin["cifras"] == [
+        {"concepto": "Septiembre", "importe": "776,59 €"},
+        {"concepto": "Octubre", "importe": "505,14 €"},
+    ]
     # Lo que se guarda: pregunta y respuesta visibles; la tool call y su resultado, ocultos pero en el historial
     visibles = chat.conversaciones.visibles(chat.conversacion.id)
     assert [m.texto for m in visibles] == ["Dibuja cómo vamos", "Bajáis de 776,59 € a 505,14 €."]
-    assert visibles[1].datos["graficos"] == [grafico]
+    assert visibles[1].datos["graficos"] == [grafico] and visibles[1].datos["cifras"] == fin["cifras"]
     assert len(chat.conversaciones.historial(chat.conversacion.id)) == 4  # usuario, tool call, resultado, respuesta
     assert '"grafico":"listo"' in chat.conversaciones.historial(chat.conversacion.id)[2].resultados[0].contenido
 

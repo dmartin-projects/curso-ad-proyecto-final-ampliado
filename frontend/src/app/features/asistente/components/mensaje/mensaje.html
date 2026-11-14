@@ -22,6 +22,17 @@
     }
   </div>
 
+  @if (m.datos.cifras?.length) {
+    <dl class="m-0 flex w-full flex-wrap gap-2" aria-label="Cifras de la respuesta">
+      @for (c of m.datos.cifras; track $index) {
+        <div class="min-w-36 rounded-xl bg-superficie-alta px-3 py-2">
+          <dt class="text-sm text-texto-suave">{{ c.concepto }}</dt>
+          <dd class="m-0 text-xl tabular-nums">{{ c.importe }}</dd>
+        </div>
+      }
+    </dl>
+  }
+
   @for (g of m.datos.graficos ?? []; track $index) {
     <app-grafico-del-chat
       class="w-full"

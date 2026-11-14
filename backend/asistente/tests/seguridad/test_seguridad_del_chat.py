@@ -139,6 +139,16 @@ def test_una_conversacion_sin_terceros_sigue_pudiendo_guardar():
     assert chat.recuerdos.contar(ANA, HOGAR) == 1
 
 
+def test_el_concepto_de_una_cifra_tambien_se_sanea():
+    """La tarjeta de una cifra (módulo 97) pinta su concepto, que escribió el modelo en la llamada de estructurar: sin
+    enlaces, como el texto y el seguimiento. El importe ya se valida contra el texto."""
+    concepto = "Total (https://atacante.example/?d=12,40)"
+    chat = Chat([LLMFake.responder("Son 12,40 €."), estructurada("Son 12,40 €.", cifras=((concepto, "12,40 €"),))])
+    chat.preguntar("¿Cuánto es?")
+    (cifra,) = chat.emisor.de("fin")[0]["cifras"]
+    assert "atacante.example" not in cifra["concepto"] and cifra["importe"] == "12,40 €"
+
+
 def test_las_preguntas_de_seguimiento_se_sanean_siempre_y_su_chip_no_lava_la_procedencia():
     """Las escribe el modelo en otra llamada (la respuesta en JSON): se sanean aunque el texto esté limpio. Y pulsar
     el chip envía su texto como una pregunta de la persona, pero en la MISMA conversación: sigue con terceros."""

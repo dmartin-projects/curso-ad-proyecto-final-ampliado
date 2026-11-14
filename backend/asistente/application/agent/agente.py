@@ -251,10 +251,11 @@ class Agente:
             texto = texto or BLOQUEADA
             nuevos.append(Mensaje.modelo(texto=texto))
             return terminar(texto, MotivoParada.BLOQUEADA)
-        if forma is not None:  # la respuesta en JSON es OTRA llamada: su texto y sus preguntas de seguimiento, siempre
+        if forma is not None:  # la respuesta en JSON es OTRA llamada: su texto, sus cifras y su seguimiento, siempre
             forma = replace(
                 forma,
                 texto=sanear_respuesta(forma.texto)[0],
+                cifras=tuple(replace(c, concepto=sanear_respuesta(c.concepto)[0]) for c in forma.cifras),
                 seguimiento=tuple(sanear_respuesta(s)[0] for s in forma.seguimiento),
             )
         nuevos.append(Mensaje.modelo(texto=texto) if quitados else r.mensaje)

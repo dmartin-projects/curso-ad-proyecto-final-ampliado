@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.forms.models import model_to_dict
 from rest_framework import mixins, viewsets
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from backoffice.application.listar_usuarios_soporte_use_case.dtos.listar_usuarios_soporte_input_dto import (
@@ -60,6 +60,10 @@ class UsuarioSoporteViewSet(ListadoSoporteMixin, mixins.UpdateModelMixin, viewse
     def perform_update(self, serializer):
         if serializer.instance == self.request.user:
             raise ValidationError({"is_active": ["No puedes desactivar tu propia cuenta."]})
+        # change_usuario no basta para tocar a alguien de más nivel: el grupo "Administración" (ejercicio 4 del 79) no
+        # puede desactivar a un superusuario y dejar el sistema sin ninguno
+        if serializer.instance.is_superuser and not self.request.user.is_superuser:
+            raise PermissionDenied("Solo un superusuario puede cambiar a otro superusuario.")
         antes = model_to_dict(serializer.instance, fields=["is_active"])
         usuario = serializer.save()
         # un usuario desactivado deja de poder usar su access token en la siguiente petición:

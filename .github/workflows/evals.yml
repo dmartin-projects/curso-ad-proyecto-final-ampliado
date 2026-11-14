@@ -14,9 +14,13 @@ concurrency:
   group: evals
   cancel-in-progress: false
 
+permissions:
+  contents: read # usa un secreto: el token del job, solo para leer el repositorio
+
 jobs:
   golden:
     runs-on: ubuntu-latest
+    timeout-minutes: 30 # unas veinte llamadas con PAUSA: unos 12 min; una llamada colgada no ocupa el job 6 horas
     environment: evals # el secreto GROQ_API_KEY, solo para este job
     defaults:
       run:

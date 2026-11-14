@@ -90,8 +90,11 @@ jobs:
           SENTRY_DSN: ""
           OAUTH_ISSUER: https://gastos.example.com/api/oauth # módulo 90
           OIDC_RSA_PRIVATE_KEY: ci # el check no la lee: solo tiene que existir
-          MFA_CLAVES: ci # módulo 92: ídem
-        run: uv run python manage.py check --deploy --fail-level WARNING
+        # MFA_CLAVES: una clave de Fernet de verdad, generada aquí y tirada al acabar (el check la valida)
+        run: |
+          MFA_CLAVES="$(uv run python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+          export MFA_CLAVES
+          uv run python manage.py check --deploy --fail-level WARNING
 
       - name: Auditoría de dependencias
         # Las del PROYECTO, las de uv.lock: sin -r, pip-audit audita el entorno donde corre, que con uvx es el suyo

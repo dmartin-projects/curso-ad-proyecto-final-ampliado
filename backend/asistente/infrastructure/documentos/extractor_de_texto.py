@@ -32,6 +32,8 @@ from asistente.domain.vo.pagina_de_texto import PaginaDeTexto
 logger = logging.getLogger(__name__)
 MIN_CARACTERES = 40  # menos en una página: escaneada (o en blanco), se pasa por OCR
 MAX_PAGINAS = 200
+MAX_PIXELES = 40_000_000  # una página, al renderizarla para el OCR (un A3 a 300 ppp son 35 millones)
+MAX_DESCOMPRIMIDO = 100 * 1024 * 1024  # un .docx, una vez descomprimido: una "zip bomb" pesa poco y ocupa gigas
 SEGUNDOS = 600  # lo que puede tardar en leerse un documento (el OCR, unos segundos por página escaneada)
 
 
@@ -137,7 +139,10 @@ def _pagina_pdf(pagina) -> str:
 def _png_de_pagina(contenido: bytes, indice: int) -> bytes:
     pdf = pdfium.PdfDocument(contenido)
     try:
-        imagen = pdf[indice].render(scale=300 / 72).to_pil()  # 300 ppp: lo que pide Tesseract para texto normal
+        pagina = pdf[indice]
+        ancho, alto = pagina.get_size()  # en puntos (1/72 de pulgada): un MediaBox enorme sería una imagen enorme
+        escala = min(300 / 72, (MAX_PIXELES / max(ancho * alto, 1)) ** 0.5)  # 300 ppp, o menos si no cabe
+        imagen = pagina.render(scale=escala).to_pil()
         salida = io.BytesIO()
         imagen.save(salida, format="PNG")
         return salida.getvalue()
@@ -147,6 +152,9 @@ def _png_de_pagina(contenido: bytes, indice: int) -> bytes:
 
 def _docx(contenido: bytes) -> str:
     try:
+        with zipfile.ZipFile(io.BytesIO(contenido)) as z:  # lo que ocupará, antes de descomprimir nada
+            if sum(i.file_size for i in z.infolist()) > MAX_DESCOMPRIMIDO:
+                raise DocumentoIlegibleException("El archivo de Word es demasiado grande una vez descomprimido.")
         documento = Document(io.BytesIO(contenido))
     except (zipfile.BadZipFile, KeyError, ValueError) as e:
         raise DocumentoIlegibleException("El archivo de Word está dañado.") from e

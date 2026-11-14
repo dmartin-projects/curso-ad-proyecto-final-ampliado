@@ -2,6 +2,7 @@
 
 import pytest
 
+from asistente.application.indexar_documento_use_case.dtos.indexar_documento_input_dto import IndexarDocumentoInputDTO
 from asistente.application.subir_documento_use_case.dtos.subir_documento_input_dto import SubirDocumentoInputDTO
 from asistente.domain.services.trocear_documento import MAX_CARACTERES, trocear_documento
 from asistente.domain.vo.pagina_de_texto import PaginaDeTexto
@@ -106,3 +107,13 @@ def test_una_tabla_larga_se_parte_por_filas_con_su_cabecera():
     assert len(tablas) > 1 and all(t.texto.startswith("| Mes | Cuota |") for t in tablas)
     assert all(len(t.texto) <= MAX_CARACTERES for t in trozos) and {t.pagina for t in trozos} == {4}
     assert sum(t.texto.count("€") for t in tablas) == 119  # ninguna fila perdida ni repetida
+
+
+def test_renunciar_lo_deja_ilegible_con_el_motivo_sin_abrirlo():
+    """El worker ha muerto con él varias veces (la tarea lo cuenta): ni se lee."""
+    casa = CasaConDocumentos()
+    documento_id = casa.subir_e_indexar(ANA, CONTRATO)
+    casa.reescribir(documento_id, "esto ni se mira")
+    r = casa.indexar_.ejecutar(IndexarDocumentoInputDTO(HOGAR, documento_id, renunciar="Agota la memoria."))
+    assert (r.estado, casa.documentos.documentos[documento_id].motivo) == ("ilegible", "Agota la memoria.")
+    assert not casa.indice.trozos

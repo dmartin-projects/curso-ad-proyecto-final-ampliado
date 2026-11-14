@@ -38,15 +38,12 @@ class IndexarDocumentoUseCase(IIndexarDocumentoUseCase):
 
     def ejecutar(self, entrada: IndexarDocumentoInputDTO) -> IndexarDocumentoOutputDTO:
         documento = self.documentos.obtener(entrada.hogar_id, entrada.documento_id)
+        if entrada.renunciar:
+            return self._ilegible(entrada, entrada.renunciar)
         try:
             paginas = self.extractor.extraer(self.almacen.leer(documento.ruta), documento.formato)
         except DocumentoIlegibleException as e:
-            with self.uow:
-                documento = self.documentos.obtener(entrada.hogar_id, entrada.documento_id, bloquear=True)
-                self.indice.borrar_documento(documento.id)  # lo de una versión anterior ya no vale
-                documento.ilegible(e.mensaje)
-                self.documentos.guardar(documento)
-            return IndexarDocumentoOutputDTO(documento.estado.value, 0, 0, 0, 0, "")
+            return self._ilegible(entrada, e.mensaje)
         trozos = trocear_documento(documento.id, documento.nombre, paginas)
         modelo = self._modelo()
         with self.uow:
@@ -74,6 +71,14 @@ class IndexarDocumentoUseCase(IIndexarDocumentoUseCase):
         return IndexarDocumentoOutputDTO(
             documento.estado.value, len(trozos), len(cambiados), embebidos, len(sobran), modelo
         )
+
+    def _ilegible(self, entrada: IndexarDocumentoInputDTO, motivo: str) -> IndexarDocumentoOutputDTO:
+        with self.uow:
+            documento = self.documentos.obtener(entrada.hogar_id, entrada.documento_id, bloquear=True)
+            self.indice.borrar_documento(documento.id)  # lo de una versión anterior ya no vale
+            documento.ilegible(motivo)
+            self.documentos.guardar(documento)
+        return IndexarDocumentoOutputDTO(documento.estado.value, 0, 0, 0, 0, "")
 
     def _modelo(self) -> str:
         if self.embeddings is None:

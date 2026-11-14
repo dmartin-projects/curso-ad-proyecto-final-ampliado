@@ -10,6 +10,8 @@ import json
 import logging
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 
 import httpx2
 import openai
@@ -233,10 +235,25 @@ def _describir(e: BaseException | None) -> str:
 
 
 def _retry_after(respuesta: httpx2.Response) -> float | None:
+    """Los segundos que pide esperar el proveedor, en las tres formas que lee el propio SDK: `retry-after-ms`,
+    `retry-after` en segundos y `retry-after` como fecha HTTP. Groq manda segundos; otro proveedor, quizá no, y sin
+    esto LLMConReserva no abriría el circuito el tiempo que diga, sino al tercer fallo."""
+    cabeceras = respuesta.headers
     try:
-        return float(respuesta.headers["retry-after"])
+        if "retry-after-ms" in cabeceras:
+            return float(cabeceras["retry-after-ms"]) / 1000
+        valor = cabeceras["retry-after"]
     except (KeyError, ValueError):
         return None
+    try:
+        return float(valor)
+    except ValueError:
+        pass
+    try:
+        cuando = parsedate_to_datetime(valor)
+    except (TypeError, ValueError):
+        return None
+    return max(0.0, (cuando - datetime.now(UTC)).total_seconds())
 
 
 # ── De nuestros tipos a los de Chat Completions ──

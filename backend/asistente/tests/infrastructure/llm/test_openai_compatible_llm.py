@@ -234,3 +234,21 @@ def test_un_4xx_es_culpa_de_la_peticion_y_no_se_reintenta(status):
     with pytest.raises(PeticionLLMException, match=f"{status} model_not_found The model `gpt-9` does not exist"):
         adapter(servidor).generar(peticion())
     assert len(servidor.peticiones) == 1
+
+
+def test_retry_after_en_las_tres_formas_que_lee_el_sdk():
+    """Revisión del 94: segundos, milisegundos y fecha HTTP; con una fecha, antes daba None (y el circuito no se abría
+    el tiempo pedido)."""
+    from datetime import UTC, datetime, timedelta
+    from email.utils import format_datetime
+
+    from asistente.infrastructure.llm.openai_compatible_llm import _retry_after
+
+    def con(**cabeceras):
+        return httpx2.Response(429, headers={k.replace("_", "-"): v for k, v in cabeceras.items()})
+
+    assert _retry_after(con(retry_after="7")) == 7
+    assert _retry_after(con(retry_after_ms="1500", retry_after="9")) == 1.5
+    dentro_de_un_minuto = format_datetime(datetime.now(UTC) + timedelta(seconds=60), usegmt=True)
+    assert 55 < _retry_after(con(retry_after=dentro_de_un_minuto)) <= 60
+    assert _retry_after(con(retry_after="manana")) is None and _retry_after(con()) is None

@@ -16,7 +16,7 @@ from usuarios.infrastructure.database.models.codigo_recuperacion_model import (
 ALFABETO = "ABCDEFGHJKMNPQRSTWXYZ23456789"
 
 
-ITERACIONES = 100_000  # PBKDF2: 59 bits de azar no necesitan el millón de una contraseña humana; generar 10, al momento
+ITERACIONES = 100_000  # PBKDF2: 58 bits de azar no necesitan el millón de una contraseña humana; generar 10, al momento
 
 
 def _derivar(verificador: str, sal: str, iteraciones: int = ITERACIONES) -> str:

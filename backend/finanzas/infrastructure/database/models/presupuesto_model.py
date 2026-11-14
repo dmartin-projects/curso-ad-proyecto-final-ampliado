@@ -1,4 +1,6 @@
 # finanzas/infrastructure/database/models/presupuesto_model.py (módulos 76 y 87)
+# Ojo (módulo 101): las vistas de asistente_sql usan columnas de esta tabla (SQL de asistente/migrations/0005). Cambiar
+# el tipo de una o borrarla falla ("used by a view"): la migración tiene que soltar y recrear esas vistas.
 from django.db import models
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _

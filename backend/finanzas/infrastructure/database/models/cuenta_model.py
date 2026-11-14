@@ -1,4 +1,6 @@
 # finanzas/infrastructure/database/models/cuenta_model.py — modelo de Django: el esquema de la tabla (módulos 72 y 87)
+# Ojo (módulo 101): las vistas de asistente_sql usan columnas de esta tabla (SQL de asistente/migrations/0005). Cambiar
+# el tipo de una o borrarla falla ("used by a view"): la migración tiene que soltar y recrear esas vistas.
 #
 # Los modelos son PERSISTENCIA, no el dominio: las reglas viven en finanzas/domain y los repositorios traducen entre
 # un BO y su fila. El archivo lleva el sufijo _model; la clase conserva su nombre (Cuenta): es el nombre del modelo

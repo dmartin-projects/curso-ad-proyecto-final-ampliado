@@ -112,6 +112,24 @@ def test_el_hogar_se_calcula_una_vez_por_consulta_y_no_una_por_fila():
     assert "Seq Scan" in plan and "InitPlan" in plan, plan
 
 
+def test_las_vistas_solo_usan_columnas_que_el_rol_puede_leer():
+    """security_invoker: la vista se lee con los permisos del rol. Una columna nueva en una vista que no esté en su GRANT
+    sería un "permission denied" en la primera pregunta. Y la lista dice qué columnas de finanzas atan las vistas."""
+    from django.db import connection
+
+    with connection.cursor() as c:
+        c.execute(
+            "select table_name, column_name from information_schema.view_column_usage where view_schema = 'asistente_sql'"
+        )
+        usadas = set(c.fetchall())
+        c.execute(
+            "select table_name, column_name from information_schema.column_privileges "
+            "where grantee = 'gastos_asistente_sql' and privilege_type = 'SELECT'"
+        )
+        concedidas = set(c.fetchall())
+    assert usadas and usadas <= concedidas, usadas - concedidas
+
+
 def test_una_sola_sentencia_aunque_el_validador_fallara(dos_hogares):
     """Sin el validador (arbol=False), un ";" con un COMMIT en medio quitaría el solo lectura y el timeout si se
     enviara por el protocolo simple. Con un parámetro (el LIMIT), psycopg usa el extendido: PostgreSQL no acepta

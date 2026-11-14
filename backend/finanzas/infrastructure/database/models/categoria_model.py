@@ -1,4 +1,6 @@
 # finanzas/infrastructure/database/models/categoria_model.py (módulos 72 y 87)
+# Ojo (módulo 101): las vistas de asistente_sql usan columnas de esta tabla (SQL de asistente/migrations/0005). Cambiar
+# el tipo de una o borrarla falla ("used by a view"): la migración tiene que soltar y recrear esas vistas.
 #
 # Las constraints se quedan: son la última línea de defensa (y el repositorio traduce las que puede saltar el
 # usuario a errores del dominio).

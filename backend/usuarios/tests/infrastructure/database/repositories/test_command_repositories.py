@@ -245,3 +245,19 @@ def test_logins_pendientes_y_retos(mfa):
     mfa.retos.guardar("entrar:abc", b"reto")
     assert mfa.retos.consumir("entrar:otro") is None
     assert mfa.retos.consumir("entrar:abc") == b"reto" and mfa.retos.consumir("entrar:abc") is None
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("metodo", ["crear_pendiente", "crear_verificada"])
+def test_otra_constraint_no_se_disfraza_de_email_ya_registrado(monkeypatch, metodo):
+    # Solo el email repetido es EmailYaRegistradoException; cualquier otra constraint sale tal cual (un 500 que se ve)
+    from django.db import IntegrityError
+
+    cuentas = CuentaCommandRepositoryORM()
+
+    def falla(*args, **kwargs):
+        raise IntegrityError("otra constraint")
+
+    monkeypatch.setattr(cuentas.Usuario.objects, "create_user", falla)
+    with pytest.raises(IntegrityError):
+        getattr(cuentas, metodo)(email="nueva@example.com", nombre="Ana", apellidos="")

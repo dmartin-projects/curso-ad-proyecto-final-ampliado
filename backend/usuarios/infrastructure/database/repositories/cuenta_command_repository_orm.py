@@ -29,8 +29,12 @@ class CuentaCommandRepositoryORM(ICuentaCommandRepository):
                 return self.Usuario.objects.create_user(
                     email=email, nombre=nombre, apellidos=apellidos, password=None, is_active=False
                 ).pk
-        except IntegrityError as e:  # dos registros a la vez con el mismo email: la constraint unique de email
-            raise EmailYaRegistradoException() from e
+        except IntegrityError as e:
+            # Dos registros a la vez con el mismo email: el segundo choca con la constraint (unique o la de Lower).
+            # Solo eso es "ya registrado": se pregunta si el email ya está, y cualquier otra constraint se relanza
+            if self.por_email(email) is not None:
+                raise EmailYaRegistradoException() from e
+            raise
 
     def completar_registro(self, usuario_id, password):
         usuario = self.Usuario.objects.get(pk=usuario_id)
@@ -55,7 +59,9 @@ class CuentaCommandRepositoryORM(ICuentaCommandRepository):
                     email=email, nombre=nombre, apellidos=apellidos, password=None, is_active=True
                 ).pk
         except IntegrityError as e:
-            raise EmailYaRegistradoException() from e
+            if self.por_email(email) is not None:  # como en crear_pendiente: solo el email repetido
+                raise EmailYaRegistradoException() from e
+            raise
 
     def activa(self, usuario_id):
         return self.Usuario.objects.filter(pk=usuario_id, is_active=True).exists()

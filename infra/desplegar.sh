@@ -24,7 +24,7 @@ EDGE="docker compose --project-directory ../edge -p gastos-edge -f ../edge/compo
 SERVICIOS="web worker worker-ocr worker-asistente beat tasks-worker relay estadisticas-api estadisticas-consumidor"  # 107: worker-asistente
 
 echo "▶ $ENTORNO: desplegando $VERSION"
-ANTERIOR=$(cat .version-actual 2>/dev/null || echo latest)
+ANTERIOR=$(cat .version-actual 2>/dev/null || true)  # vacío en el primer despliegue: no hay a qué volver
 
 # ── 1. La puerta (Caddy, compartida): registrar este entorno y que esté arriba ──
 docker network inspect gastos-edge >/dev/null 2>&1 || docker network create gastos-edge
@@ -72,6 +72,10 @@ for _ in $(seq 1 30); do
   sleep 2
 done
 
+if [[ -z $ANTERIOR ]]; then  # "latest" sería la imagen recién publicada: la misma que no responde
+  echo "❌ $ENTORNO: la versión $VERSION no responde, y es el primer despliegue: no hay versión anterior. Mira los logs."
+  exit 1
+fi
 echo "❌ $ENTORNO: la versión $VERSION no responde: volviendo a $ANTERIOR"
 # shellcheck disable=SC2086
 VERSION=$ANTERIOR $COMPOSE up -d --no-deps $SERVICIOS

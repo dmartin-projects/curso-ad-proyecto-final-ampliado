@@ -10,13 +10,15 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
-  packages: write
+  contents: read # cada job pide lo suyo: solo `imagenes` escribe en GHCR
 
 concurrency: staging # nunca dos despliegues a la vez en el mismo entorno
 
 jobs:
   imagenes:
+    permissions:
+      contents: read
+      packages: write # el único job que publica: los que despliegan no pueden tocar las imágenes
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     strategy:
       matrix:

@@ -9,13 +9,15 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: read
-  packages: write
+  contents: read # cada job pide lo suyo: solo `imagenes` escribe en GHCR
 
 concurrency: produccion
 
 jobs:
   imagenes:
+    permissions:
+      contents: read
+      packages: write # el único job que publica: los que despliegan no pueden tocar las imágenes
     runs-on: ubuntu-latest
     steps:
       - uses: docker/setup-buildx-action@v3

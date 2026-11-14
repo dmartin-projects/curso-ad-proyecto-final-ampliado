@@ -10,6 +10,10 @@ class IGraficoFijadoCommandRepository(ABC):
         """El de ese hogar, o GraficoNoEncontradoException."""
 
     @abstractmethod
+    def contar(self, hogar_id: int) -> int:
+        """Cuántos tiene fijados ese hogar."""
+
+    @abstractmethod
     def guardar(self, grafico: GraficoFijado) -> None: ...
 
     @abstractmethod

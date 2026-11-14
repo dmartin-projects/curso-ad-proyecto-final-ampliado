@@ -16,6 +16,9 @@ class GraficoFijadoCommandRepositoryORM(IGraficoFijadoCommandRepository):
             f.hogar_id, f.usuario_id, EspecificacionDeGrafico(f.tipo, f.titulo, f.fuente, f.argumentos), id=f.pk
         )
 
+    def contar(self, hogar_id):
+        return GraficoFijadoModel.objects.filter(hogar_id=hogar_id).count()
+
     def guardar(self, grafico):
         e = grafico.especificacion
         fila = GraficoFijadoModel(

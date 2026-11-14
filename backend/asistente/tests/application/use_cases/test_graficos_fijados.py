@@ -11,6 +11,8 @@ from asistente.application.listar_graficos_fijados_use_case.dtos.listar_graficos
 from asistente.application.listar_graficos_fijados_use_case.listar_graficos_fijados_use_case import (
     ListarGraficosFijadosUseCase,
 )
+from asistente.domain.bo.grafico_fijado import MAX_POR_HOGAR
+from asistente.domain.exceptions.demasiados_graficos_exception import DemasiadosGraficosException
 from asistente.tests.fakes.consultas_de_finanzas_fake import resumen
 from asistente.tests.fakes.grafico_fijado_repositorio_fake import GraficoFijadoRepositorioFake
 from asistente.tests.fakes.mundo import ANA, HOGAR, SEPTIEMBRE, Mundo, membresias, reloj
@@ -55,6 +57,17 @@ def test_fijar_cambia_el_dashboard_de_todos_un_lector_no(montaje):
     _, fijar, _ = montaje
     with pytest.raises(SinPermisoException):
         fijar.ejecutar(FijarGraficoInputDTO(HOGAR, Actor(ANA, Rol.LECTOR), POR_CATEGORIA))
+
+
+def test_el_dashboard_tiene_tope(montaje):
+    """Cada gráfico fijado es una consulta cada vez que alguien abre el dashboard, y la API acepta la especificación
+    del cliente: sin tope, se podrían fijar cien sin pasar por el chat."""
+    _, fijar, _ = montaje
+    for _ in range(MAX_POR_HOGAR):
+        fijar.ejecutar(FijarGraficoInputDTO(HOGAR, Actor(ANA, Rol.MIEMBRO), POR_CATEGORIA))
+    with pytest.raises(DemasiadosGraficosException) as e:
+        fijar.ejecutar(FijarGraficoInputDTO(HOGAR, Actor(ANA, Rol.MIEMBRO), POR_CATEGORIA))
+    assert e.value.status == 409
 
 
 def test_lo_que_no_se_puede_dibujar_no_se_fija(montaje):

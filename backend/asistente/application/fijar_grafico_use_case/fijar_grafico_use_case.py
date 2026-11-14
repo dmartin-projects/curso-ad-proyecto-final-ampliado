@@ -6,7 +6,8 @@ from asistente.application.fijar_grafico_use_case.dtos.fijar_grafico_input_dto i
 from asistente.application.fijar_grafico_use_case.i_fijar_grafico_use_case import IFijarGraficoUseCase
 from asistente.application.ports.i_membresias import IMembresias
 from asistente.application.shared.dtos.grafico_fijado_output_dto import GraficoFijadoOutputDTO
-from asistente.domain.bo.grafico_fijado import GraficoFijado
+from asistente.domain.bo.grafico_fijado import MAX_POR_HOGAR, GraficoFijado
+from asistente.domain.exceptions.demasiados_graficos_exception import DemasiadosGraficosException
 from asistente.domain.exceptions.tool_exception import ToolException
 from asistente.domain.repositories.i_grafico_fijado_command_repository import IGraficoFijadoCommandRepository
 from asistente.domain.vo.especificacion_de_grafico import EspecificacionDeGrafico
@@ -34,6 +35,8 @@ class FijarGraficoUseCase(IFijarGraficoUseCase):
 
     def ejecutar(self, entrada: FijarGraficoInputDTO) -> GraficoFijadoOutputDTO:
         entrada.actor.exigir(self.rol_minimo)
+        if self.graficos.contar(entrada.hogar_id) >= MAX_POR_HOGAR:  # antes de calcular nada
+            raise DemasiadosGraficosException()
         e = entrada.especificacion
         try:
             especificacion = EspecificacionDeGrafico(e["tipo"], e["titulo"], e["fuente"], dict(e.get("argumentos", {})))

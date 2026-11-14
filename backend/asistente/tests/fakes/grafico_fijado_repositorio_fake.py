@@ -15,6 +15,9 @@ class GraficoFijadoRepositorioFake(AlmacenEnMemoria, IGraficoFijadoCommandReposi
             raise GraficoNoEncontradoException()
         return copia(g)
 
+    def contar(self, hogar_id):
+        return sum(1 for g in self._datos.values() if g.hogar_id == hogar_id)
+
     def guardar(self, grafico):
         self._asignar_id(grafico)
         self._datos[grafico.id] = copia(grafico)

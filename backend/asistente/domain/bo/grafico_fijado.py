@@ -3,6 +3,9 @@ from dataclasses import dataclass
 
 from asistente.domain.vo.especificacion_de_grafico import EspecificacionDeGrafico
 
+# Cada uno se recalcula (una tool) cada vez que alguien abre el dashboard: sin tope, cien gráficos son cien consultas
+MAX_POR_HOGAR = 12
+
 
 @dataclass(eq=False)
 class GraficoFijado:

@@ -6,6 +6,16 @@ from asistente.application.security.delimitar import sin_etiquetas
 MAX_TEXTO = 4000  # caracteres del OCR que viajan: un ticket largo cabe de sobra, un PDF de 40 páginas no
 TIPOS = ("image/jpeg", "image/png", "image/webp", "application/pdf")  # los que lee el OCR del módulo 74
 MAX_BYTES = 10 * 1024 * 1024
+# Firmas ("magic bytes"), como las subidas de tickets del módulo 74: el tipo lo dice el contenido, no el Content-Type
+# que declara el cliente (cualquier archivo puede llegar como image/png, y se guardaría en el almacén)
+FIRMAS = {b"%PDF-": "application/pdf", b"\xff\xd8\xff": "image/jpeg", b"\x89PNG\r\n\x1a\n": "image/png"}
+
+
+def tipo_por_contenido(contenido: bytes) -> str | None:
+    """Uno de TIPOS, o None si el contenido no es una foto ni un PDF."""
+    if contenido[:4] == b"RIFF" and contenido[8:12] == b"WEBP":
+        return "image/webp"
+    return next((tipo for firma, tipo in FIRMAS.items() if contenido.startswith(firma)), None)
 
 
 @dataclass(frozen=True, slots=True)

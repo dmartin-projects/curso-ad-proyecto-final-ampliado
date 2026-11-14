@@ -17,6 +17,7 @@ from asistente.domain.enums.tipo_propuesta import TipoPropuesta
 from asistente.domain.exceptions.tool_exception import ToolException
 from asistente.domain.read_models.cuenta_del_hogar import CuentaDelHogar
 from asistente.domain.vo.propuesta_preparada import PropuestaPreparada
+from core.domain.enums.rol import Rol
 
 MAXIMO = Decimal("100000")
 
@@ -67,6 +68,13 @@ class ProponerMovimientoTool(Tool):
         if fecha > contexto.hoy:
             raise ToolException(
                 f"La fecha {fecha} es futura (hoy es {contexto.hoy}): solo se apunta lo que ya ha pasado."
+            )
+        # El actor del contexto es siempre LECTOR (el agente solo lee); el rol de verdad, para no preparar lo que esta
+        # persona no podrá confirmar. La seguridad no depende de esto: al confirmar, finanzas comprueba el rol
+        if Rol(contexto.hogar.rol) == Rol.LECTOR:
+            raise ToolException(
+                "Esta persona es lectora en el hogar: no puede apuntar gastos ni ingresos. Díselo, y que se lo pida a "
+                "un miembro o a quien administra el hogar."
             )
         cuenta = self._cuenta(contexto, args.cuenta)
         categoria = categoria_por_nombre(self.finanzas, contexto, args.categoria) if args.categoria else None

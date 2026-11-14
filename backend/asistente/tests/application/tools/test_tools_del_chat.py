@@ -1,6 +1,7 @@
 """Módulo 97: las tools nuevas. Las de consulta (listar_cuentas, listar_miembros) y las del canal del chat, que
 además del resultado para el modelo producen un artefacto para la interfaz (grafico, exportar, proponer_movimiento)."""
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -21,7 +22,7 @@ from asistente.domain.vo.archivo_exportado import ArchivoExportado
 from asistente.domain.vo.propuesta_preparada import PropuestaPreparada
 from asistente.domain.vo.serie import Serie
 from asistente.tests.fakes.consultas_de_finanzas_fake import resumen
-from asistente.tests.fakes.mundo import HOGAR, OCTUBRE, SEPTIEMBRE, contexto
+from asistente.tests.fakes.mundo import CASA, HOGAR, OCTUBRE, SEPTIEMBRE, contexto
 from core.domain.vo.mes import Mes
 
 
@@ -104,6 +105,14 @@ def test_proponer_movimiento_no_apunta_nada(mundo):
         "Gasto de 3,50 €: «Churros», en Ocio, el 29/10/2026, en Cuenta común",
         {"cuenta_id": 1, "fecha": "2026-10-29", "importe": "-3.50", "concepto": "Churros", "categoria_id": 3},
     )
+
+
+def test_a_quien_es_lector_no_se_le_prepara_lo_que_no_podra_confirmar(mundo):
+    lectora = replace(CASA, rol="lector")
+    with pytest.raises(ToolException, match="es lectora en el hogar"):
+        tool(mundo, "proponer_movimiento").ejecutar(
+            contexto(lectora), ProponerMovimientoArgumentos(importe="3.50", concepto="Churros")
+        )
 
 
 @pytest.mark.parametrize(

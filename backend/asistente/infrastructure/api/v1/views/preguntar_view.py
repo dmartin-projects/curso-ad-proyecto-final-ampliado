@@ -17,7 +17,7 @@ from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 
-from asistente.application.chat.adjunto import MAX_BYTES, TIPOS, Adjunto
+from asistente.application.chat.adjunto import MAX_BYTES, Adjunto, tipo_por_contenido
 from asistente.application.consultar_cuota_use_case.dtos.consultar_cuota_input_dto import ConsultarCuotaInputDTO
 from asistente.application.obtener_conversacion_use_case.dtos.obtener_conversacion_input_dto import (
     ObtenerConversacionInputDTO,
@@ -98,6 +98,9 @@ class PreguntarView(HogarDesdeUrlMixin, APIView):
     def _adjunto(archivo) -> Adjunto | None:
         if archivo is None:
             return None
-        if archivo.content_type not in TIPOS or archivo.size > MAX_BYTES:
+        if archivo.size > MAX_BYTES:
             raise ValidationError({"archivo": [AdjuntoNoValidoException.mensaje]})
-        return Adjunto(archivo.name, archivo.content_type, archivo.read())
+        contenido = archivo.read()
+        if (tipo := tipo_por_contenido(contenido)) is None:  # el contenido, no el Content-Type del cliente
+            raise ValidationError({"archivo": [AdjuntoNoValidoException.mensaje]})
+        return Adjunto(archivo.name, tipo, contenido)

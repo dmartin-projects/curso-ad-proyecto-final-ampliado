@@ -83,6 +83,11 @@ def test_un_adjunto_que_no_es_una_foto_ni_un_pdf(casa, cliente, llm):
     archivo = SimpleUploadedFile("virus.exe", b"MZ", content_type="application/octet-stream")
     r = cliente(ana).post(url(hogar, "conversaciones", cid, "preguntar"), {"texto": "mira", "archivo": archivo})
     assert r.status_code == 400 and "archivo" in r.json()["errors"]
+    # Lo que dice el cliente no basta: el tipo lo da el contenido, antes de guardar nada en el almacén
+    disfrazado = SimpleUploadedFile("foto.png", b"MZ ejecutable", content_type="image/png")
+    r = cliente(ana).post(url(hogar, "conversaciones", cid, "preguntar"), {"texto": "mira", "archivo": disfrazado})
+    assert r.status_code == 400 and "archivo" in r.json()["errors"]
+    assert llm.peticiones == []
 
 
 def test_carpetas_y_mover_una_conversacion(casa, cliente):
@@ -136,21 +141,24 @@ def test_una_propuesta_confirmada_apunta_el_gasto_con_el_rol_de_quien_confirma(c
     assert leida["mensajes"][1]["datos"]["propuestas"][0]["estado"] == "confirmada"
 
 
-def test_un_lector_puede_preguntar_pero_no_confirmar(casa, cliente, llm):
-    ana, hogar = casa
+def test_un_lector_puede_preguntar_pero_no_se_le_prepara_lo_que_no_podra_confirmar(casa, cliente, llm):
+    """Antes, la propuesta salía con su botón y confirmarla era un 403. Ahora la tool se lo dice al modelo, y el
+    modelo a la persona. El 403 sigue ahí (test_un_lector_no_apunta_ni_a_traves_del_asistente, en el use case)."""
+    _, hogar = casa
     lector = UsuarioFactory()
     MembresiaFactory(hogar=hogar, usuario=lector, rol="lector")
     c = cliente(lector)
     cid = c.post(url(hogar), {}, format="json").json()["conversacion"]["id"]
     llm.guion += [
         LLMFake.llamar("proponer_movimiento", importe="1", concepto="Pan"),
-        LLMFake.responder("Preparado."),
-        estructurada("Preparado."),
+        LLMFake.responder("En este hogar eres lector: pídeselo a un miembro."),
+        estructurada("En este hogar eres lector: pídeselo a un miembro."),
     ]
     respuesta = c.post(url(hogar, "conversaciones", cid, "preguntar"), {"texto": "Apunta 1 € de pan"}, format="json")
-    (propuesta,) = [d for t, d in eventos(respuesta) if t == "propuesta"]
-    assert c.post(url(hogar, "propuestas", propuesta["id"], "confirmar")).status_code == 403
-    assert cliente(ana).post(url(hogar, "propuestas", propuesta["id"], "confirmar")).status_code == 404  # no es suya
+    tipos = [t for t, _ in eventos(respuesta)]
+    assert "propuesta" not in tipos and tipos[-1] == "fin"
+    resultado = llm.peticiones[1].mensajes[-1].resultados[0]
+    assert "es lectora en el hogar" in resultado.contenido
 
 
 def test_fijar_un_grafico_lo_ven_todos_recalculado(casa, cliente):

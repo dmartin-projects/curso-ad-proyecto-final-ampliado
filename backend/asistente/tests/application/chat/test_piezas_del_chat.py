@@ -1,7 +1,9 @@
 """Módulo 97: las piezas del chat que no necesitan base de datos: el texto de un adjunto, el título, las etiquetas y
 el observador que convierte los pasos del agente en eventos."""
 
-from asistente.application.chat.adjunto import MAX_TEXTO, con_adjunto
+import pytest
+
+from asistente.application.chat.adjunto import MAX_TEXTO, con_adjunto, tipo_por_contenido
 from asistente.application.chat.etiquetas import ETIQUETAS
 from asistente.application.chat.observador_del_chat import ObservadorDelChat
 from asistente.application.chat.titular import titular, titulo_de_respaldo
@@ -73,3 +75,18 @@ def test_el_observador_emite_y_corta_si_la_persona_se_ha_ido():
         pass
     else:
         raise AssertionError("tenía que cortar")
+
+
+@pytest.mark.parametrize(
+    "contenido, tipo",
+    [
+        (b"%PDF-1.7\n", "application/pdf"),
+        (b"\xff\xd8\xff\xe0", "image/jpeg"),
+        (b"\x89PNG\r\n\x1a\n\x00", "image/png"),
+        (b"RIFF\x10\x00\x00\x00WEBPVP8 ", "image/webp"),
+        (b"MZ\x90\x00", None),  # un ejecutable que dice ser image/png
+        (b"<svg onload=alert(1)>", None),
+    ],
+)
+def test_el_tipo_de_un_adjunto_lo_dice_su_contenido(contenido, tipo):
+    assert tipo_por_contenido(contenido) == tipo

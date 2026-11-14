@@ -151,3 +151,32 @@ def test_los_avisos_del_propio_sdk_no_se_envian_por_otlp(telemetria):
     logging.getLogger("gastos.pruebas").warning("esto sí")
     cuerpos = [log.body for log in telemetria.logs()]
     assert "esto sí" in cuerpos and "no hay collector" not in cuerpos
+
+
+def test_el_mensaje_de_una_excepcion_no_sale_en_los_logs(telemetria):
+    """El DETAIL de un IntegrityError lleva el email: sale el tipo y dónde, no el mensaje."""
+    from django.db import IntegrityError
+
+    try:
+        raise IntegrityError("duplicate key value\nDETAIL:  Key (email)=(ana@example.com) already exists.")
+    except IntegrityError:
+        logging.getLogger("gastos.pruebas").exception("No se pudo crear el usuario")
+    [enviado] = [log for log in telemetria.logs() if log.body == "No se pudo crear el usuario"]
+
+    assert "ana@example.com" not in str(dict(enviado.attributes))
+    assert "exception.message" not in enviado.attributes
+    pila = enviado.attributes["exception.stacktrace"]
+    assert pila.startswith("Traceback") and "test_telemetria.py" in pila  # dónde, sí
+    assert pila.splitlines()[-1] == "django.db.utils.IntegrityError"  # qué tipo, sí
+
+
+def test_la_pila_de_excepciones_encadenadas_tampoco_lleva_mensajes():
+    try:
+        try:
+            raise KeyError("ana@example.com")
+        except KeyError as e:
+            raise ValueError("email ana@example.com no válido") from e
+    except ValueError as error:
+        pila = modulo.pila_sin_mensajes(error)
+    assert "ana@" not in pila
+    assert pila.count("Traceback") == 2 and "builtins.KeyError" in pila and pila.endswith("builtins.ValueError")

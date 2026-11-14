@@ -19,6 +19,7 @@ beat y los comandos de manage.py pasan todos por ahí.
 import logging
 import os
 import re
+import traceback
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +45,6 @@ def configurar(servicio: str, *, exportadores=None) -> bool:
 
     from opentelemetry import metrics, trace
     from opentelemetry._logs import set_logger_provider
-    from opentelemetry.instrumentation.logging.handler import LoggingHandler
     from opentelemetry.sdk._logs import LoggerProvider
     from opentelemetry.sdk._logs.export import BatchLogRecordProcessor, SimpleLogRecordProcessor
     from opentelemetry.sdk.metrics import MeterProvider
@@ -99,7 +99,7 @@ def configurar(servicio: str, *, exportadores=None) -> bool:
 
         logs.add_log_record_processor(BatchLogRecordProcessor(OTLPLogExporter()))
     set_logger_provider(logs)
-    manejador = LoggingHandler(level=logging.INFO, logger_provider=logs)
+    manejador = ManejadorSinDatos(level=logging.INFO, logger_provider=logs)  # sin los mensajes de las excepciones
     # Los avisos del propio SDK ("no puedo conectar con el collector") NO se envían por OTLP: con el
     # collector caído, cada aviso generaría otro envío fallido y otro aviso (lo detecta y lo corta con
     # "recursive logging", pero llena la consola). Siguen saliendo por la consola, que es donde sirven.
@@ -188,6 +188,47 @@ class SinDatosPersonales(_Base):
             valor = (span.attributes or {}).get(clave)
             if isinstance(valor, str) and "=" in valor:
                 span.set_attribute(clave, _sin_valores(valor))
+
+
+def pila_sin_mensajes(error: BaseException) -> str:
+    """La pila de una excepción con DÓNDE (archivo, línea, función) y QUÉ tipo, sin mensajes ni código.
+
+    El mensaje es donde más datos personales se escapan: el DETAIL de un IntegrityError lleva el email
+    repetido, un ValidationError el valor rechazado. Tampoco va la línea de código de cada frame (puede
+    llevar un literal). Con las excepciones encadenadas (raise … from, o una dentro de un except).
+    """
+    lineas: list[str] = []
+    actual: BaseException | None = error
+    while actual is not None:
+        bloque = ["Traceback (most recent call last):"]
+        for frame in traceback.extract_tb(actual.__traceback__):
+            bloque.append(f'  File "{frame.filename}", line {frame.lineno}, in {frame.name}')
+        bloque.append(f"{type(actual).__module__}.{type(actual).__qualname__}")
+        lineas = bloque + (["", "The above exception was the direct cause of:", ""] + lineas if lineas else [])
+        actual = actual.__cause__ or (None if actual.__suppress_context__ else actual.__context__)
+    return "\n".join(lineas)
+
+
+try:
+    from opentelemetry.instrumentation.logging.handler import LoggingHandler as _BaseManejador
+except ImportError:  # OpenTelemetry no instalado: la clase no se usa
+    _BaseManejador = object
+
+
+class ManejadorSinDatos(_BaseManejador):
+    """El LoggingHandler de OpenTelemetry, sin el mensaje de las excepciones (como SinDatosPersonales en los spans).
+
+    El original añade a cada logger.exception() exception.message y exception.stacktrace con el mensaje
+    dentro. Aquí sale el tipo y la pila (pila_sin_mensajes): para depurar basta saber qué y dónde; el
+    detalle está en Sentry, con su propio filtrado (send_default_pii=False).
+    """
+
+    def _get_attributes(self, record: logging.LogRecord):
+        atributos, evento = super()._get_attributes(record)
+        if record.exc_info and record.exc_info[1] is not None:
+            atributos.pop("exception.message", None)
+            atributos["exception.stacktrace"] = pila_sin_mensajes(record.exc_info[1])
+        return atributos, evento
 
 
 # ── Sentry → Grafana ──

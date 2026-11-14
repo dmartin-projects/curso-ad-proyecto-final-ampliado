@@ -85,7 +85,7 @@ Sesion = Annotated[Session, Depends(sesion)]
 
 
 def reloj() -> IReloj:
-    return RelojSistema()
+    return RelojSistema(ajustes().zona_horaria)
 
 
 Reloj = Annotated[IReloj, Depends(reloj)]

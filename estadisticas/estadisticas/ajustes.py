@@ -19,6 +19,9 @@ class Ajustes(BaseSettings):
     # Módulo 90: las claves públicas de Django, de su JWKS (con caché; un kid nuevo hace que se pidan otra vez)
     jwt_jwks_url: str = "http://localhost:8000/api/v1/auth/jwks/"
     jwt_issuer: str = "gastos"  # el ISSUER de SIMPLE_JWT
+    # "Hoy" (el mes en curso, hasta qué día cuenta): en la zona del proyecto, como TIME_ZONE de Django. El contenedor
+    # va en UTC: con date.today(), entre las 00:00 y las 02:00 de Madrid "hoy" sería ayer, y el día 1, el mes anterior
+    zona_horaria: str = "Europe/Madrid"
 
 
 @lru_cache

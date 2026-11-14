@@ -5,6 +5,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from pydantic import ValidationError
 
 from asistente.application.tools.comparar_con_ipc_tool import CompararConIpcArgumentos, CompararConIpcTool
 from asistente.application.tools.tipo_de_cambio_tool import TipoDeCambioArgumentos, TipoDeCambioTool
@@ -44,6 +45,14 @@ def test_si_el_servicio_no_responde_el_modelo_no_debe_inventar():
 def test_una_moneda_desconocida_es_un_error_de_dominio_con_su_mensaje():
     with pytest.raises(MonedaDesconocidaException):  # el bucle le da al modelo su mensaje público
         convertir(TipoDeCambioFake(), importe=Decimal("1"), de="XXX")
+
+
+@pytest.mark.parametrize("moneda", ["G$P", "12€", "a b"])
+def test_una_moneda_que_no_son_tres_letras_ni_llega_al_servicio(moneda):
+    with pytest.raises(ValidationError, match="no es un código de moneda"):
+        TipoDeCambioArgumentos(importe=Decimal("1"), de=moneda)
+    with pytest.raises(ValidationError, match="no es un código de moneda"):
+        TipoDeCambioArgumentos(importe=Decimal("1"), de="GBP", a=moneda)
 
 
 def test_una_fecha_futura_ni_se_pregunta():

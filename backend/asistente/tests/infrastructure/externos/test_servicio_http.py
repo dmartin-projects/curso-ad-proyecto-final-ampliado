@@ -59,3 +59,11 @@ def test_cada_servicio_tiene_su_circuito():
         with pytest.raises(ServicioExternoNoDisponibleException):
             uno.get_json("datos")
     assert uno.circuito.abierto and not otro.circuito.abierto
+
+
+@respx.mock
+def test_un_200_que_no_es_json_es_que_el_servicio_no_esta():
+    """La página HTML de mantenimiento de un proxy, con 200: no es un dato ni un error del usuario."""
+    respx.get(f"{URL}datos").respond(200, text="<html>Volvemos enseguida</html>")
+    with pytest.raises(ServicioExternoNoDisponibleException, match="respuesta no válida"):
+        servicio().get_json("datos")

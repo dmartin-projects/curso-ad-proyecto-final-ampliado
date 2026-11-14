@@ -6,7 +6,7 @@
 - un circuit breaker por servicio (el de core, con el estado en Redis: lo comparten todos los procesos). Tres
   preguntas seguidas sin respuesta y el servicio descansa un minuto: las siguientes ni lo intentan, y el agente no
   paga en cada una dos intentos y un timeout;
-- lo que no es un dato, traducido: un fallo del servicio (red, 5xx, circuito abierto) sale como
+- lo que no es un dato, traducido: un fallo del servicio (red, 5xx, circuito abierto, un 200 que no es JSON) sale como
   ServicioExternoNoDisponibleException; un 4xx sale como httpx.HTTPStatusError, porque solo el adapter sabe qué
   significa (para Frankfurter, un 404 es una moneda que no existe: un error del usuario, que no abre el circuito).
 """
@@ -49,7 +49,10 @@ class ServicioHttp:
         except httpx.TransportError as e:  # timeout, conexión rechazada, DNS…
             raise ServicioExternoNoDisponibleException(self.nombre, type(e).__name__) from e
         respuesta.raise_for_status()  # un 4xx: el adapter decide qué significa
-        return respuesta.json()
+        try:
+            return respuesta.json()
+        except ValueError as e:  # un 200 que no es JSON: la página de mantenimiento de un proxy, por ejemplo
+            raise ServicioExternoNoDisponibleException(self.nombre, "respuesta no válida") from e
 
     def _pedir(self, ruta: str, parametros: dict | None) -> httpx.Response:
         """Solo los fallos del SERVICIO salen como excepción y cuentan para el circuit breaker; un 4xx se devuelve

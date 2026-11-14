@@ -1,8 +1,10 @@
 # asistente/application/tools/tipo_de_cambio_tool.py — un importe en otra moneda, con el tipo del BCE (módulo 95)
+import re
 from datetime import date
 from decimal import Decimal
+from typing import Annotated
 
-from pydantic import Field
+from pydantic import AfterValidator, Field
 
 from asistente.application.agent.contexto_pregunta import ContextoPregunta
 from asistente.application.ports.i_tipo_de_cambio import ITipoDeCambio
@@ -13,10 +15,25 @@ from asistente.domain.exceptions.servicio_externo_no_disponible_exception import
 from asistente.domain.exceptions.tool_exception import ToolException
 
 
+def _moneda(texto: str | None) -> str | None:
+    """Tres letras: van a la clave de la caché y a la petición. En un validador y no en el schema (regla 6)."""
+    if texto is not None and not re.fullmatch(r"[A-Za-z]{3}", texto):
+        raise ValueError(f"«{texto}» no es un código de moneda: tres letras, como GBP o USD")
+    return texto
+
+
 class TipoDeCambioArgumentos(SinArgumentos):
     importe: Decimal = Field(gt=0, le=1_000_000, description="El importe a convertir, en positivo.")
-    de: str = Field(min_length=3, max_length=3, description="Moneda de origen, ISO 4217: GBP, USD…")
-    a: str | None = Field(None, min_length=3, max_length=3, description="Moneda de destino. Sin ella: la del hogar.")
+    de: Annotated[
+        str,
+        AfterValidator(_moneda),
+        Field(min_length=3, max_length=3, description="Moneda de origen, ISO 4217: GBP, USD…"),
+    ]
+    a: Annotated[
+        str | None,
+        AfterValidator(_moneda),
+        Field(min_length=3, max_length=3, description="Moneda de destino. Sin ella: la del hogar."),
+    ] = None
     # El formato y la validación de FechaOpcional; la descripción dice CUÁNDO mandarla, no solo cómo
     fecha: FechaOpcional = Field(
         None, description="AAAA-MM-DD. El día del pago, si el usuario lo dice: el tipo cambia cada día. Sin ella: hoy."

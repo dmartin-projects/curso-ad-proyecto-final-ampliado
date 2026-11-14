@@ -47,7 +47,9 @@ class TipoDeCambioFrankfurter(ITipoDeCambio):
         if (guardado := cache.get(clave)) is not None:
             return Decimal(guardado[0]), date.fromisoformat(guardado[1])
         datos = self._pedir(fecha.isoformat() if fecha else "latest", {"base": de, "symbols": a})
-        tipo, fecha_del_tipo = Decimal(str(datos["rates"][a])), date.fromisoformat(datos["date"])
+        if (publicado := datos.get("rates", {}).get(a)) is None:  # un 200 sin esa moneda: tampoco la publica
+            raise MonedaDesconocidaException()
+        tipo, fecha_del_tipo = Decimal(str(publicado)), date.fromisoformat(datos["date"])
         # Definitivo si es el de ese mismo día o el día ya pasó (un sábado se queda con el del viernes). El de hoy antes
         # de las 16:00 es el de ayer: guardarlo un mes bajo la clave de hoy daría mañana el tipo equivocado
         definitivo = fecha is not None and (fecha_del_tipo == fecha or fecha < date.today())

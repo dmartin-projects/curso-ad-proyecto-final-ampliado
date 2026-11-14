@@ -69,6 +69,13 @@ def test_una_moneda_que_no_existe(status, cuerpo):
 
 
 @respx.mock
+def test_un_200_sin_la_moneda_pedida_es_una_moneda_desconocida():
+    respx.get(f"{URL}latest").respond(json={"amount": 1.0, "base": "GBP", "date": "2026-09-11", "rates": {}})
+    with pytest.raises(MonedaDesconocidaException):
+        adapter().convertir(Decimal("1"), "GBP", "ZZZ")
+
+
+@respx.mock
 def test_un_5xx_se_reintenta_y_acaba_en_no_disponible():
     ruta = respx.get(f"{URL}latest").respond(503)
     with pytest.raises(ServicioExternoNoDisponibleException, match="Frankfurter .*: HTTP 503"):

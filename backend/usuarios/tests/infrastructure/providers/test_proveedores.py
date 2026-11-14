@@ -94,6 +94,16 @@ def test_google_acepta_su_iss_sin_esquema(proveedores):
     assert completar(Proveedor.GOOGLE, proveedores.google).sub == "1081"
 
 
+@pytest.mark.parametrize("en_la_vuelta, en_el_id_token", [("con", "sin"), ("sin", "con")])
+def test_google_el_iss_de_la_vuelta_y_el_del_id_token_en_formas_distintas(proveedores, en_la_vuelta, en_el_id_token):
+    # Ejercicio 1: "el de la vuelta es el que firma", sin rechazar a Google por escribirse con o sin https://
+    formas = {"con": "https://accounts.google.example", "sin": "accounts.google.example"}
+    proveedores.google.trampas = {"iss": formas[en_el_id_token]}
+    adapter = ProveedoresConfigurados().de(Proveedor.GOOGLE)
+    vuelta = proveedores.google.autorizar(adapter.url_de_autorizacion(transaccion()))
+    assert adapter.completar(transaccion(), vuelta | {"iss": formas[en_la_vuelta]}).sub == "1081"
+
+
 @pytest.mark.parametrize(
     "trampa",
     [

@@ -12,3 +12,7 @@ class Google(ProveedorOIDC):
     def emisores(self):
         # Google documenta los dos: "https://accounts.google.com" y "accounts.google.com" (sin esquema)
         return [self.emisor, self.emisor.removeprefix("https://")]
+
+    def mismo_emisor(self, de_la_vuelta, del_id_token):
+        # Con o sin esquema es el mismo: una forma en la vuelta y otra en el ID token no es otro emisor
+        return de_la_vuelta.removeprefix("https://") == del_id_token.removeprefix("https://")

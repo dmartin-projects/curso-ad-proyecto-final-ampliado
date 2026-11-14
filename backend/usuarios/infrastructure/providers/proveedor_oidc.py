@@ -54,6 +54,10 @@ class ProveedorOIDC(ClienteOAuth):
         """El `iss` del ID token (con sus claims al lado)."""
         return iss in self.emisores()
 
+    def mismo_emisor(self, de_la_vuelta: str, del_id_token: str) -> bool:
+        """¿El `iss` de la vuelta y el del ID token son el mismo emisor? Por defecto, iguales."""
+        return de_la_vuelta == del_id_token
+
     def iss_de_respuesta_valido(self, iss: str) -> bool:
         """El `iss` de la vuelta (RFC 9207), antes de canjear el code: todavía no hay ID token."""
         return iss in self.emisores()
@@ -106,7 +110,7 @@ class ProveedorOIDC(ClienteOAuth):
         verifier = transaccion.code_verifier if self._pkce(transaccion) else None
         tokens = self._canjear(self._metadatos()["token_endpoint"], parametros.get("code"), verifier)
         claims = self.validar_id_token(tokens.get("id_token"), transaccion.nonce, tokens["access_token"])
-        if iss is not None and iss != claims["iss"]:  # y el que firma el ID token es el mismo que ha respondido
+        if iss is not None and not self.mismo_emisor(iss, claims["iss"]):  # el que firma es el que ha respondido
             raise LoginSocialNoValidoException()
         return self._perfil(claims, parametros)
 

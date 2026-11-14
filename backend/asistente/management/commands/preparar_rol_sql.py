@@ -5,10 +5,13 @@ cambiar la variable y volver a ejecutar esto.
 
 El usuario de la app necesita CREATEROLE (o ser el dueño del rol) para cambiarle la contraseña."""
 
+import psycopg
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connections
 from psycopg import sql
+
+from asistente.infrastructure.sql.consultas_sql_postgres import _datos_de_conexion
 
 
 class Command(BaseCommand):
@@ -38,4 +41,11 @@ class Command(BaseCommand):
                     sql.Identifier(usuario), sql.Literal(verificador.decode())
                 )
             )
-        self.stdout.write(f"Rol {settings.ASISTENTE_SQL_USUARIO}: con login (máximo 10 conexiones).")
+        # Y que entra: mirar que hay contraseña no basta (un REVOKE CONNECT, un rol que no se restauró con la copia).
+        # Mejor saberlo en el despliegue que en la primera pregunta, con el modelo gastando sus llamadas en el error
+        try:
+            with psycopg.connect(**_datos_de_conexion()) as prueba:
+                prueba.execute("SELECT 1")
+        except psycopg.OperationalError as e:
+            raise CommandError(f"El rol {usuario} no puede conectarse: {e}") from e
+        self.stdout.write(f"Rol {usuario}: con login (máximo 10 conexiones), y conecta.")

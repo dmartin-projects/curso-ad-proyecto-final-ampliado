@@ -51,10 +51,13 @@ class MovimientoCommandRepositoryORM(IMovimientoCommandRepository):
             # Bloqueo optimista (módulo 39): solo sobre la versión que se leyó. FOR UPDATE: entre comparar y guardar
             # no se cuela nadie; el bloqueo dura lo que la transacción del use case, no lo que tarda el usuario
             filas = MovimientoModel.objects.select_for_update().values_list("version", flat=True)
-            if filas.get(pk=fila.pk) != movimiento.version:
+            version = filas.filter(pk=fila.pk).first()  # .get() sería un 500 si otra petición lo acaba de borrar
+            if version is None:
+                raise MovimientoNoEncontradoException()
+            if version != movimiento.version:
                 raise VersionCambiadaException()
             fila.version = F("version") + 1  # save() relee el número nuevo con RETURNING (Django 6.0)
-        guardar_fila(fila, [*CAMPOS, "version"], {})
+        guardar_fila(fila, [*CAMPOS, "version"], {}, no_encontrado=MovimientoNoEncontradoException)
         movimiento.id, movimiento.version = fila.pk, fila.version
 
     def eliminar(self, movimiento: Movimiento) -> None:

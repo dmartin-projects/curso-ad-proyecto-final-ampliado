@@ -38,7 +38,7 @@ class CategoriaCommandRepositoryORM(ICategoriaCommandRepository):
 
     def guardar(self, categoria: Categoria) -> None:
         fila = publicados_por_caso_de_uso(categoria_a_modelo(categoria))
-        guardar_fila(fila, CAMPOS, self.errores)
+        guardar_fila(fila, CAMPOS, self.errores, no_encontrado=CategoriaNoEncontradaException)
         categoria.id = fila.pk
 
     def crear_varias(self, categorias: list[Categoria]) -> None:

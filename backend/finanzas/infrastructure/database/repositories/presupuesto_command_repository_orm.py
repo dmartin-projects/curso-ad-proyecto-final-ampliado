@@ -23,7 +23,7 @@ class PresupuestoCommandRepositoryORM(IPresupuestoCommandRepository):
 
     def guardar(self, presupuesto: Presupuesto) -> None:
         fila = publicados_por_caso_de_uso(presupuesto_a_modelo(presupuesto))
-        guardar_fila(fila, CAMPOS, self.errores)
+        guardar_fila(fila, CAMPOS, self.errores, no_encontrado=PresupuestoNoEncontradoException)
         presupuesto.id = fila.pk
 
     def eliminar(self, presupuesto: Presupuesto) -> None:

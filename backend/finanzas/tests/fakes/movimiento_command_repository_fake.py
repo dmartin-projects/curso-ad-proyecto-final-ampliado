@@ -18,6 +18,8 @@ class MovimientoCommandRepositoryFake(AlmacenEnMemoria, IMovimientoCommandReposi
         ]
 
     def guardar(self, movimiento):
+        if movimiento.id is not None and movimiento.id not in self._datos:  # borrado entre obtener y guardar
+            raise MovimientoNoEncontradoException()
         if (actual := self._datos.get(movimiento.id)) is not None:  # como el del ORM: sobre la versión leída
             if actual.version != movimiento.version:
                 raise VersionCambiadaException()

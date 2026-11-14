@@ -22,6 +22,8 @@ class CategoriaCommandRepositoryFake(AlmacenEnMemoria, ICategoriaCommandReposito
         return any(c.padre_id == categoria_id for c in self._datos.values())
 
     def guardar(self, categoria):
+        if categoria.id is not None and categoria.id not in self._datos:  # borrado entre obtener y guardar, como el ORM
+            raise CategoriaNoEncontradaException()
         clave = (categoria.hogar_id, categoria.padre_id, categoria.nombre)
         if any((c.hogar_id, c.padre_id, c.nombre) == clave and c.id != categoria.id for c in self._datos.values()):
             raise CategoriaDuplicadaException()  # la UniqueConstraint categoria_unica_por_nivel

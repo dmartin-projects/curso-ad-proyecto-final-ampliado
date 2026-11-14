@@ -31,7 +31,9 @@ def _al_confirmar_movimientos_cambiados(sender, hogar_id: int, meses) -> None:
 
 
 def _avisar_presupuesto_superado(presupuesto_id: int, gastado) -> None:
-    presupuesto = PresupuestoModel.objects.select_related("categoria", "hogar").get(pk=presupuesto_id)
+    presupuesto = PresupuestoModel.objects.select_related("categoria", "hogar").filter(pk=presupuesto_id).first()
+    if presupuesto is None:  # lo han borrado entre el commit y este aviso: no hay a quién avisar
+        return
     presupuesto.gastado = gastado.cantidad
     finanzas_signals.presupuesto_superado.send(sender=PresupuestoModel, presupuesto=presupuesto)
 

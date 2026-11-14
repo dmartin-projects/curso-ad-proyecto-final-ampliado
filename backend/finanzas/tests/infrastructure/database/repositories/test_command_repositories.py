@@ -19,6 +19,7 @@ from finanzas.domain.exceptions.categoria_duplicada_exception import CategoriaDu
 from finanzas.domain.exceptions.categoria_no_encontrada_exception import CategoriaNoEncontradaException
 from finanzas.domain.exceptions.movimiento_no_encontrado_exception import MovimientoNoEncontradoException
 from finanzas.domain.exceptions.presupuesto_duplicado_exception import PresupuestoDuplicadoException
+from finanzas.domain.exceptions.presupuesto_no_encontrado_exception import PresupuestoNoEncontradoException
 from finanzas.infrastructure.database.repositories.categoria_command_repository_orm import (
     CategoriaCommandRepositoryORM,
 )
@@ -108,6 +109,30 @@ def test_movimiento_de_otro_hogar_o_borrado(entorno):
     entorno.movimientos.eliminar(m)
     with pytest.raises(MovimientoNoEncontradoException):
         entorno.movimientos.obtener(entorno.hogar, m.id)
+
+
+def test_guardar_lo_que_otra_peticion_acaba_de_borrar_es_no_encontrado(entorno):
+    # Leído por una petición y borrado por otra antes de guardar: un 404 del dominio, no un 500 (DoesNotExist o
+    # el DatabaseError de "update_fields did not affect any rows")
+    m = movimiento(entorno)
+    leido = entorno.movimientos.obtener(entorno.hogar, m.id)
+    entorno.movimientos.eliminar(m)
+    with pytest.raises(MovimientoNoEncontradoException):
+        entorno.movimientos.guardar(leido)
+
+    c = categoria(entorno, "Ocio")
+    leida = entorno.categorias.obtener(entorno.hogar, c.id)
+    entorno.categorias.eliminar(c)
+    leida.nombre = "Cine"
+    with pytest.raises(CategoriaNoEncontradaException):
+        entorno.categorias.guardar(leida)
+
+    p = Presupuesto(entorno.hogar, categoria(entorno, "Súper").id, OCTUBRE, Dinero("100"))
+    entorno.presupuestos.guardar(p)
+    leido_p = entorno.presupuestos.obtener(entorno.hogar, p.id)
+    entorno.presupuestos.eliminar(p)
+    with pytest.raises(PresupuestoNoEncontradoException):
+        entorno.presupuestos.guardar(leido_p)
 
 
 def test_actualizar_en_bloque_solo_del_hogar(entorno):

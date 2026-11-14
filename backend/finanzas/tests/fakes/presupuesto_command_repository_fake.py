@@ -21,6 +21,10 @@ class PresupuestoCommandRepositoryFake(AlmacenEnMemoria, IPresupuestoCommandRepo
         return copia(p)
 
     def guardar(self, presupuesto):
+        if (
+            presupuesto.id is not None and presupuesto.id not in self._datos
+        ):  # borrado entre obtener y guardar, como el ORM
+            raise PresupuestoNoEncontradoException()
         clave = (presupuesto.hogar_id, presupuesto.categoria_id, presupuesto.mes)
         if any((p.hogar_id, p.categoria_id, p.mes) == clave and p.id != presupuesto.id for p in self._datos.values()):
             raise PresupuestoDuplicadoException()

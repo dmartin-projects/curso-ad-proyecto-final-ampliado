@@ -511,6 +511,7 @@ ASISTENTE_EUROSTAT_URL = env(
 ASISTENTE_NAGER_URL = env("ASISTENTE_NAGER_URL", default="https://date.nager.at/api/v3/")  # ejercicio 1 del 95
 # Dólares por millón de tokens: entrada, salida (con el razonamiento) y entrada desde la caché. Los publicados en
 # console.groq.com/docs/models en octubre de 2026. Un modelo que no esté aquí sale con "coste desconocido".
+ASISTENTE_PRECIOS_REVISADOS = "2026-10"  # el mes en que se copiaron de las páginas de precios (el check avisa a los 6)
 ASISTENTE_PRECIOS = {
     "openai/gpt-oss-120b": ("0.15", "0.60", "0.075"),
     # Módulo 106: los de Anthropic (platform.claude.com/docs/en/about-claude/pricing, octubre de 2026). Haiku 5.5, el de

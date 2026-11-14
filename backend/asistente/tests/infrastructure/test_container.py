@@ -145,3 +145,13 @@ def test_un_modelo_sin_precio_no_deja_arrancar(settings):  # revisión del 98: s
     settings.ASISTENTE_MODELOS_RESERVA = ["modelo-nuevo"]
     [error] = modelos_con_precio()
     assert error.id == "asistente.E001" and "modelo-nuevo" in error.msg
+
+
+def test_unos_precios_de_hace_mas_de_seis_meses_avisan():  # revisión del 106: son datos que caducan
+    from datetime import date
+
+    from asistente.infrastructure.tarifas.comprobar_precios import precios_al_dia
+
+    assert precios_al_dia(hoy=date(2027, 4, 1)) == []
+    [aviso] = precios_al_dia(hoy=date(2027, 5, 1))
+    assert aviso.id == "asistente.W001" and "2026-10" in aviso.msg

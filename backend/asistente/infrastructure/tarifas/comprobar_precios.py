@@ -4,8 +4,12 @@ de los costes: lo gastado con él no contaría para el límite en dólares. Pasa
 se cambia el principal sin tocar la tabla. Mejor que no arranque (`manage.py check`, `migrate`, `runserver`) que
 descubrirlo en una factura."""
 
+from datetime import date
+
 from django.conf import settings
 from django.core import checks
+
+CADUCAN = 6  # meses: los proveedores cambian precios y modelos más a menudo
 
 
 @checks.register()
@@ -20,4 +24,22 @@ def modelos_con_precio(app_configs=None, **kwargs):
         )
         for m in dict.fromkeys(modelos)  # sin repetir, en su orden
         if m and m not in settings.ASISTENTE_PRECIOS
+    ]
+
+
+@checks.register()
+def precios_al_dia(app_configs=None, hoy: date | None = None, **kwargs):
+    """Un aviso (no un error: la app arranca) si los precios se revisaron hace más de CADUCAN meses. Son datos que
+    caducan: un precio viejo hace que las cuotas en dólares no sean las que se cobran."""
+    hoy = hoy or date.today()
+    anio, mes = map(int, settings.ASISTENTE_PRECIOS_REVISADOS.split("-"))
+    if (hoy.year - anio) * 12 + hoy.month - mes <= CADUCAN:
+        return []
+    return [
+        checks.Warning(
+            f"ASISTENTE_PRECIOS se revisó en {settings.ASISTENTE_PRECIOS_REVISADOS}: hace más de {CADUCAN} meses.",
+            hint="Compáralos con console.groq.com/docs/models y platform.claude.com/docs/en/about-claude/pricing, y "
+            "cambia ASISTENTE_PRECIOS_REVISADOS.",
+            id="asistente.W001",
+        )
     ]

@@ -82,7 +82,7 @@ class Mundo:
         )
         self.categorias = CategoriaCommandRepositoryFake()
         self.presupuestos = PresupuestoCommandRepositoryFake(self.movimientos, self.categorias)
-        self.comercios = ReconocedorComerciosFake(self.movimientos, self.categorias, mercadona=100)
+        self.comercios = ReconocedorComerciosFake(self.movimientos, self.categorias, HOGAR, mercadona=100)
         self.auditoria = AuditoriaFake()
         self.eventos = PublicadorEventosFake()
         self.uow = UnidadDeTrabajoFake(

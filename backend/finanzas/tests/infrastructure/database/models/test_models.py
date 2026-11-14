@@ -5,7 +5,7 @@ import pytest
 from django.contrib.postgres.search import TrigramSimilarity
 from django.db import IntegrityError, transaction
 
-from conftest import CategoriaFactory, CuentaFactory, MovimientoFactory, UsuarioFactory
+from conftest import CategoriaFactory, CuentaFactory, HogarFactory, MovimientoFactory, UsuarioFactory
 from core.domain.services.normalizacion import normalizar
 from core.infrastructure.signals.red_de_seguridad import escrituras_directas
 from finanzas.models import Categoria, Comercio, Movimiento, Presupuesto
@@ -61,8 +61,9 @@ def test_queryset_del_mes_y_total():
 
 
 def test_busqueda_trigram_de_comercios():
+    hogar = HogarFactory()
     for n in ["Mercadona", "Carrefour Express", "Mercado de San Miguel"]:
-        Comercio.objects.create(nombre=n)
+        Comercio.objects.create(hogar=hogar, nombre=n)
     mejor = (
         Comercio.objects.annotate(sim=TrigramSimilarity("nombre_normalizado", normalizar("MERCADONA SA 0042")))
         .filter(sim__gt=0.3)
@@ -70,6 +71,14 @@ def test_busqueda_trigram_de_comercios():
         .first()
     )
     assert mejor.nombre == "Mercadona"
+
+
+def test_el_nombre_de_un_comercio_es_unico_dentro_de_su_hogar():
+    casa, otra = HogarFactory(), HogarFactory()
+    Comercio.objects.create(hogar=casa, nombre="Mercadona")
+    Comercio.objects.create(hogar=otra, nombre="MERCADONA")  # otro hogar: el suyo
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Comercio.objects.create(hogar=casa, nombre="mercadona")  # mismo nombre normalizado, mismo hogar
 
 
 def test_adjunto_generico_y_auditoria():
@@ -100,7 +109,7 @@ def test_a_igualdad_de_veces_la_categoria_habitual_es_siempre_la_misma():
     hogar = cuenta.hogar
     antigua, nueva = CategoriaFactory(hogar=hogar, nombre="Comida"), CategoriaFactory(hogar=hogar, nombre="Hogar")
     with escrituras_directas():
-        mercadona = Comercio.objects.create(nombre="Mercadona")
+        mercadona = Comercio.objects.create(hogar=hogar, nombre="Mercadona")
     MovimientoFactory(cuenta=cuenta, comercio=mercadona, categoria=nueva)
     MovimientoFactory(cuenta=cuenta, comercio=mercadona, categoria=antigua)
     # empate a una: desempata el id, no el azar

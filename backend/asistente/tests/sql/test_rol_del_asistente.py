@@ -51,6 +51,18 @@ def test_ni_preguntando_por_otro_hogar_a_la_tabla_de_verdad(dos_hogares):
     assert r.filas == ((0,),)  # la RLS filtra también la tabla, no solo la vista
 
 
+def test_los_comercios_tambien_son_de_su_hogar(dos_hogares):
+    """Migración 0013: la misma política que el resto (el comercio dice de qué hogar es). Ve los suyos, aunque ningún
+    movimiento los use todavía, y ninguno de otro hogar."""
+    from finanzas.models import Comercio
+
+    nuestro, otro = dos_hogares
+    Comercio.objects.create(hogar=nuestro, nombre="Frutería de Ana")
+    Comercio.objects.create(hogar=otro, nombre="Bar Manolo")
+    r = consultar(nuestro, "select nombre from public.finanzas_comercio")
+    assert r.filas == (("Frutería de Ana",),)
+
+
 def test_no_puede_cambiarse_de_hogar(dos_hogares):
     """El hogar no está en una variable que la consulta pueda cambiar: está en una tabla que el rol no puede escribir."""
     nuestro, otro = dos_hogares

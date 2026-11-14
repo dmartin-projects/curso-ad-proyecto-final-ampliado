@@ -1,5 +1,5 @@
 # finanzas/infrastructure/database/services/reconocimiento_comercios.py — reconocer comercios con pg_trgm
-# (módulos 72, 74, 87 y 88)
+# (módulos 70, 72, 74, 87 y 88)
 #
 # Solo las usa finanzas, a través del port IReconocedorComercios (reconocedor_comercios_orm.py): los procesos
 # (tickets, importaciones) apuntan sus movimientos con ApuntarMovimientosUseCase.
@@ -15,8 +15,8 @@ from finanzas.infrastructure.database.models.movimiento_model import Movimiento
 SIMILITUD_MINIMA = 0.4
 
 
-def reconocer_comercio(texto: str) -> Comercio | None:
-    """El comercio conocido más parecido al texto ("MERCADONA S.A. 1234" → Mercadona), o None.
+def reconocer_comercio(hogar_id: int, texto: str) -> Comercio | None:
+    """El comercio de ese hogar más parecido al texto ("MERCADONA S.A. 1234" → Mercadona), o None.
 
     El filtro `trigram_similar` (operador % de pg_trgm) es el que aprovecha el índice GIN del módulo 72;
     la anotación solo sirve para ordenar los candidatos.
@@ -25,7 +25,7 @@ def reconocer_comercio(texto: str) -> Comercio | None:
     if not normalizado:
         return None
     return (
-        Comercio.objects.filter(nombre_normalizado__trigram_similar=normalizado)
+        Comercio.objects.filter(hogar_id=hogar_id, nombre_normalizado__trigram_similar=normalizado)
         .annotate(sim=TrigramSimilarity("nombre_normalizado", normalizado))
         .filter(sim__gte=SIMILITUD_MINIMA)
         .order_by("-sim")
@@ -33,16 +33,16 @@ def reconocer_comercio(texto: str) -> Comercio | None:
     )
 
 
-def reconocer_o_crear_comercio(nombre: str, nif: str = "") -> Comercio | None:
+def reconocer_o_crear_comercio(hogar_id: int, nombre: str, nif: str = "") -> Comercio | None:
     if not normalizar(nombre):
         return None
-    if comercio := reconocer_comercio(nombre):
+    if comercio := reconocer_comercio(hogar_id, nombre):
         return comercio
     try:
         with transaction.atomic():  # savepoint: si otro proceso lo crea a la vez, la restricción única salta
-            return Comercio.objects.create(nombre=nombre.strip()[:120], nif=nif)
+            return Comercio.objects.create(hogar_id=hogar_id, nombre=nombre.strip()[:120], nif=nif)
     except IntegrityError:
-        return Comercio.objects.get(nombre_normalizado=normalizar(nombre))
+        return Comercio.objects.get(hogar_id=hogar_id, nombre_normalizado=normalizar(nombre))
 
 
 def sugerir_categoria(hogar_id: int, comercio_id: int | None, nombre_sugerido: str = "") -> int | None:

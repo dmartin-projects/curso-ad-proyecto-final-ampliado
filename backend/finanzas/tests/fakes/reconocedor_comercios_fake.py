@@ -1,4 +1,4 @@
-# finanzas/tests/fakes/reconocedor_comercios_fake.py — IReconocedorComercios en memoria (módulos 87 y 88)
+# finanzas/tests/fakes/reconocedor_comercios_fake.py — IReconocedorComercios en memoria (módulos 70, 87 y 88)
 from collections import Counter
 
 from core.domain.services.normalizacion import normalizar
@@ -6,26 +6,31 @@ from finanzas.application.ports.i_reconocedor_comercios import IReconocedorComer
 
 
 class ReconocedorComerciosFake(IReconocedorComercios):
-    """Reconoce por "el nombre conocido está dentro del texto". La categoría habitual sale de los movimientos
-    revisados del fake de movimientos, como en el ORM (por eso recibe los otros dos fakes)."""
+    """Reconoce por "el nombre conocido está dentro del texto", entre los comercios de ESE hogar. La categoría
+    habitual sale de los movimientos revisados del fake de movimientos, como en el ORM (por eso recibe los otros
+    dos fakes). Los comercios del constructor son del hogar `hogar_id`."""
 
-    def __init__(self, movimientos=None, categorias=None, **comercios: int):  # mercadona=100
-        self._comercios = {normalizar(nombre): (pk, nombre.capitalize()) for nombre, pk in comercios.items()}
+    def __init__(self, movimientos=None, categorias=None, hogar_id=None, **comercios: int):  # mercadona=100
+        self._comercios: dict[int | None, dict[str, tuple[int, str]]] = {
+            hogar_id: {normalizar(nombre): (pk, nombre.capitalize()) for nombre, pk in comercios.items()}
+        }
         self._movimientos, self._categorias = movimientos, categorias
         self.creados: list[str] = []
 
-    def reconocer(self, texto):
+    def reconocer(self, hogar_id, texto):
         normalizado = normalizar(texto)
-        return next((pk for nombre, (pk, _) in self._comercios.items() if nombre and nombre in normalizado), None)
+        del_hogar = self._comercios.get(hogar_id, {})
+        return next((pk for nombre, (pk, _) in del_hogar.items() if nombre and nombre in normalizado), None)
 
     # ── Módulo 88 ──
-    def reconocer_o_crear(self, nombre, nif=""):
+    def reconocer_o_crear(self, hogar_id, nombre, nif=""):
         if not normalizar(nombre):
             return None
-        if (pk := self.reconocer(nombre)) is not None:
-            return pk, next(n for p, n in self._comercios.values() if p == pk)
+        del_hogar = self._comercios.setdefault(hogar_id, {})
+        if (pk := self.reconocer(hogar_id, nombre)) is not None:
+            return pk, next(n for p, n in del_hogar.values() if p == pk)
         pk = 1000 + len(self.creados)
-        self._comercios[normalizar(nombre)] = (pk, nombre.strip())
+        del_hogar[normalizar(nombre)] = (pk, nombre.strip())
         self.creados.append(nombre.strip())
         return pk, nombre.strip()
 

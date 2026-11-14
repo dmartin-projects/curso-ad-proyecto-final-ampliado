@@ -68,8 +68,6 @@ from finanzas.application.exportar_movimientos_use_case.i_exportar_movimientos_u
 )
 from finanzas.application.listar_categorias_use_case.i_listar_categorias_use_case import IListarCategoriasUseCase
 from finanzas.application.listar_categorias_use_case.listar_categorias_use_case import ListarCategoriasUseCase
-from finanzas.application.listar_comercios_use_case.i_listar_comercios_use_case import IListarComerciosUseCase
-from finanzas.application.listar_comercios_use_case.listar_comercios_use_case import ListarComerciosUseCase
 from finanzas.application.listar_cuentas_use_case.i_listar_cuentas_use_case import IListarCuentasUseCase
 from finanzas.application.listar_cuentas_use_case.listar_cuentas_use_case import ListarCuentasUseCase
 from finanzas.application.listar_movimientos_use_case.i_listar_movimientos_use_case import IListarMovimientosUseCase
@@ -131,7 +129,6 @@ from finanzas.infrastructure.database.repositories.categoria_command_repository_
     CategoriaCommandRepositoryORM,
 )
 from finanzas.infrastructure.database.repositories.categoria_query_service_orm import CategoriaQueryServiceORM
-from finanzas.infrastructure.database.repositories.comercio_query_service_orm import ComercioQueryServiceORM
 from finanzas.infrastructure.database.repositories.cuenta_command_repository_orm import CuentaCommandRepositoryORM
 from finanzas.infrastructure.database.repositories.cuenta_query_service_orm import CuentaQueryServiceORM
 from finanzas.infrastructure.database.repositories.dashboard_query_service_orm import DashboardQueryServiceORM
@@ -306,10 +303,6 @@ def listar_presupuestos() -> IListarPresupuestosUseCase:
 
 def obtener_presupuesto() -> IObtenerPresupuestoUseCase:
     return ObtenerPresupuestoUseCase(presupuestos=PresupuestoQueryServiceORM())
-
-
-def listar_comercios() -> IListarComerciosUseCase:
-    return ListarComerciosUseCase(comercios=ComercioQueryServiceORM())
 
 
 # ── Dashboard (lectura) ──

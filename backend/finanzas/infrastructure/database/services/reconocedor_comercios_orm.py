@@ -11,12 +11,12 @@ from finanzas.infrastructure.database.services.reconocimiento_comercios import (
 class ReconocedorComerciosORM(IReconocedorComercios):
     """El use case solo quiere un id; cómo se encuentra (trigram, índice GIN) es cosa de la infraestructura."""
 
-    def reconocer(self, texto: str) -> int | None:
-        comercio = reconocer_comercio(texto)
+    def reconocer(self, hogar_id: int, texto: str) -> int | None:
+        comercio = reconocer_comercio(hogar_id, texto)
         return comercio.pk if comercio else None
 
-    def reconocer_o_crear(self, nombre: str, nif: str = "") -> tuple[int, str] | None:
-        comercio = reconocer_o_crear_comercio(nombre, nif)
+    def reconocer_o_crear(self, hogar_id: int, nombre: str, nif: str = "") -> tuple[int, str] | None:
+        comercio = reconocer_o_crear_comercio(hogar_id, nombre, nif)
         return (comercio.pk, comercio.nombre) if comercio else None
 
     def categoria_habitual(self, hogar_id: int, comercio_id: int | None, sugerida: str = "") -> int | None:

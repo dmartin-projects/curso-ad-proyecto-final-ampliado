@@ -97,7 +97,7 @@ TRATADOS = {
 # …y lo que se queda tal cual, con el motivo
 SIN_DATOS_PERSONALES = {
     "finanzas.Categoria": "nombres de categoría (Comida, Ocio…)",
-    "finanzas.Comercio": "catálogo de comercios (nombre y NIF de empresas)",
+    "finanzas.Comercio": "comercios de cada hogar: nombre y NIF de empresas, como el concepto de un movimiento",
     "tickets.LineaTicket": "descripción de lo comprado: como el concepto de un movimiento",
     "importaciones.FilaImportacion": "concepto del banco: como el de un movimiento",
     "informes.InformeMensual": "ruta del PDF (el archivo no viaja: staging tiene su almacenamiento)",

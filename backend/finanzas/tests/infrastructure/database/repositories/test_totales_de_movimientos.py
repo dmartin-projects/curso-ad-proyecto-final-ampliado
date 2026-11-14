@@ -22,7 +22,7 @@ def hogar(hogar_con_roles):
     cuenta = CuentaFactory(hogar=hogar)
     comida = CategoriaFactory(hogar=hogar, nombre="Comida")
     fruta = CategoriaFactory(hogar=hogar, nombre="Fruta", padre=comida)
-    mercadona = Comercio.objects.create(nombre="Mercadona")
+    mercadona = Comercio.objects.create(hogar=hogar, nombre="Mercadona")
     for fecha, importe, categoria, comercio in [
         ("2026-09-01", "-10.00", comida, mercadona),
         ("2026-09-02", "-5.50", fruta, mercadona),

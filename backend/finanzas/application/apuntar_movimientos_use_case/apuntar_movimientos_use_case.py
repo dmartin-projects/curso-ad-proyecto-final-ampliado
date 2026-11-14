@@ -63,9 +63,9 @@ class ApuntarMovimientosUseCase(IApuntarMovimientosUseCase):
             if clave not in vistos:
                 comercio_id, nombre = None, None
                 if a.comercio:
-                    comercio_id, nombre = self.comercios.reconocer_o_crear(a.comercio, a.nif) or (None, None)
+                    comercio_id, nombre = self.comercios.reconocer_o_crear(hogar_id, a.comercio, a.nif) or (None, None)
                 else:
-                    comercio_id = self.comercios.reconocer(a.concepto)
+                    comercio_id = self.comercios.reconocer(hogar_id, a.concepto)
                 vistos[clave] = (
                     comercio_id,
                     nombre,

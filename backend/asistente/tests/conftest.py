@@ -69,7 +69,7 @@ def casa(db):
         categorias[nombre] = CategoriaFactory(
             hogar=hogar, nombre=nombre, padre=categorias.get(padre), es_ingreso=es_ingreso
         )
-    comercios = {n: Comercio.objects.create(nombre=n) for n in datos.COMERCIOS}
+    comercios = {n: Comercio.objects.create(hogar=hogar, nombre=n) for n in datos.COMERCIOS}
     for fecha, importe, concepto, categoria, comercio in datos.MOVIMIENTOS:
         MovimientoFactory(
             cuenta=cuenta,

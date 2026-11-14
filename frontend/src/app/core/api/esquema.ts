@@ -936,23 +936,6 @@ export interface paths {
         patch: operations["backoffice_usuarios_partial_update"];
         trace?: never;
     };
-    "/api/v1/comercios/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Autocompletado de comercios (global): /comercios/?search=merca */
-        get: operations["comercios_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/errores-cliente/": {
         parameters: {
             query?: never;
@@ -2740,24 +2723,6 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["Auditoria"][];
-            total_pages?: number;
-            page?: number;
-            page_size?: number;
-        };
-        PaginatedComercioList: {
-            /** @example 123 */
-            count: number;
-            /**
-             * Format: uri
-             * @example http://api.example.org/accounts/?page=4
-             */
-            next?: string | null;
-            /**
-             * Format: uri
-             * @example http://api.example.org/accounts/?page=2
-             */
-            previous?: string | null;
-            results: components["schemas"]["Comercio"][];
             total_pages?: number;
             page?: number;
             page_size?: number;
@@ -4798,32 +4763,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsuarioSoporte"];
-                };
-            };
-        };
-    };
-    comercios_list: {
-        parameters: {
-            query?: {
-                /** @description Un número de página dentro del conjunto de resultados paginado. */
-                page?: number;
-                /** @description Número de resultados a devolver por página. */
-                page_size?: number;
-                /** @description Un término de búsqueda. */
-                search?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedComercioList"];
                 };
             };
         };

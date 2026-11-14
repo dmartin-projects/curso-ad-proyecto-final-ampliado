@@ -5,7 +5,6 @@ from django.urls import path
 from rest_framework.routers import DefaultRouter
 
 from finanzas.infrastructure.api.v1.views.categoria_viewset import CategoriaViewSet
-from finanzas.infrastructure.api.v1.views.comercio_viewset import ComercioViewSet
 from finanzas.infrastructure.api.v1.views.cuenta_viewset import CuentaViewSet
 from finanzas.infrastructure.api.v1.views.dashboard_view import DashboardView
 from finanzas.infrastructure.api.v1.views.movimiento_viewset import MovimientoViewSet
@@ -17,7 +16,6 @@ router.register(f"{H}/cuentas", CuentaViewSet, basename="cuenta")
 router.register(f"{H}/categorias", CategoriaViewSet, basename="categoria")
 router.register(f"{H}/movimientos", MovimientoViewSet, basename="movimiento")
 router.register(f"{H}/presupuestos", PresupuestoViewSet, basename="presupuesto")
-router.register("comercios", ComercioViewSet, basename="comercio")
 
 urlpatterns = router.urls + [
     path("hogares/<int:hogar_pk>/dashboard/", DashboardView.as_view(), name="dashboard"),

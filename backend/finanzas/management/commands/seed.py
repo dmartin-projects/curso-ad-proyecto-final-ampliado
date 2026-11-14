@@ -48,7 +48,9 @@ class Command(BaseCommand):
         hogar_id = hogares.crear_hogar().ejecutar(CrearHogarInputDTO(usuario.pk, "Casa demo")).id
         cuenta = Cuenta.objects.create(hogar_id=hogar_id, nombre="Cuenta común")
         categorias = dict(Categoria.objects.filter(hogar_id=hogar_id).values_list("nombre", "id"))
-        comercios = [(Comercio.objects.get_or_create(nombre=n)[0], cat, r) for n, cat, r in COMERCIOS]
+        comercios = [
+            (Comercio.objects.get_or_create(hogar_id=hogar_id, nombre=n)[0], cat, r) for n, cat, r in COMERCIOS
+        ]
 
         hoy = date.today()
         nuevos = []

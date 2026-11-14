@@ -64,7 +64,7 @@ class RegistrarMovimientoUseCase(IRegistrarMovimientoUseCase):
             exigir_cuenta(self.cuentas, entrada.hogar_id, entrada.cuenta_id)
             if entrada.categoria_id is not None:
                 exigir_categoria(self.categorias, entrada.hogar_id, entrada.categoria_id, "categoria")
-            movimiento.comercio_id = self.comercios.reconocer(movimiento.concepto)
+            movimiento.comercio_id = self.comercios.reconocer(entrada.hogar_id, movimiento.concepto)
             self.movimientos.guardar(movimiento)
             self.auditoria.registrar(Accion.CREAR, movimiento, entrada.actor.usuario_id)
             self.eventos.publicar(MovimientoRegistradoEvent(movimiento.instantanea()))

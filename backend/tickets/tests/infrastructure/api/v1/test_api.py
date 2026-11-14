@@ -61,7 +61,7 @@ def test_subir_procesa_el_ticket_y_crea_el_gasto(escenario, subir, respx_mock):
 def test_la_categoria_habitual_del_hogar_gana_a_la_de_la_ia(escenario, subir, respx_mock):
     hogar, roles, cuenta, _ = escenario
     comida = CategoriaFactory(hogar=hogar, nombre="Comida")
-    mercadona = Comercio.objects.create(nombre="MERCADONA S.A.")
+    mercadona = Comercio.objects.create(hogar=hogar, nombre="MERCADONA S.A.")
     MovimientoFactory.create_batch(2, cuenta=cuenta, comercio=mercadona, categoria=comida)
     respx_mock.post(URL_IA).mock(return_value=respuesta_ia(datos_ia()))
 
@@ -121,7 +121,7 @@ def test_confirmar_no_da_de_alta_comercios_con_el_texto_del_usuario(escenario, s
     )
 
     assert r.status_code == 200
-    # El catálogo de comercios es global (autocompletado de todos los hogares): el texto libre solo se reconoce
+    # El texto libre del usuario solo se reconoce: no es un nombre comercial y no da de alta un comercio
     assert set(Comercio.objects.values_list("nombre", flat=True)) == comercios
     assert Movimiento.objects.get(pk=r.data["movimiento"]["id"]).comercio is None
 

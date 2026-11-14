@@ -197,11 +197,11 @@ def test_en_bloque_solo_del_hogar(entorno):
 
 
 def test_comercios_reconocer_crear_y_la_categoria_habitual(entorno):
-    c = entorno.comercios
-    pk, nombre = c.reconocer_o_crear("Mercadona", "A46103834")
-    assert nombre == "Mercadona" and c.reconocer("COMPRA MERCADONA SA 0042") == pk
-    assert c.reconocer_o_crear("MERCADONA") == (pk, "Mercadona")  # reconocido: no se duplica
-    assert c.reconocer_o_crear("  ") is None and c.reconocer("") is None
+    c, h = entorno.comercios, entorno.hogar
+    pk, nombre = c.reconocer_o_crear(h, "Mercadona", "A46103834")
+    assert nombre == "Mercadona" and c.reconocer(h, "COMPRA MERCADONA SA 0042") == pk
+    assert c.reconocer_o_crear(h, "MERCADONA") == (pk, "Mercadona")  # reconocido: no se duplica
+    assert c.reconocer_o_crear(h, "  ") is None and c.reconocer(h, "") is None
 
     super_, comida = categoria(entorno, "Súper"), categoria(entorno, "Comida")
     for cat, revisado in ((comida, True), (super_, True), (super_, True), (comida, False)):
@@ -209,3 +209,13 @@ def test_comercios_reconocer_crear_y_la_categoria_habitual(entorno):
     assert c.categoria_habitual(entorno.hogar, pk) == super_.id  # la que más usa el hogar (y solo lo revisado)
     assert c.categoria_habitual(entorno.otro_hogar, pk) is None  # otro hogar, otras costumbres
     assert c.categoria_habitual(entorno.hogar, None, "COMIDA") == comida.id  # sin costumbre: la sugerida
+
+
+def test_los_comercios_son_de_cada_hogar(entorno):
+    """Lo que escribe un hogar no sale de él: ni se reconoce en otro ni le ahorra el alta (módulo 70)."""
+    c = entorno.comercios
+    pk, _ = c.reconocer_o_crear(entorno.hogar, "Bar Manolo")
+    assert c.reconocer(entorno.otro_hogar, "BAR MANOLO 0042") is None
+    otro, nombre = c.reconocer_o_crear(entorno.otro_hogar, "BAR MANOLO")
+    assert otro != pk and nombre == "BAR MANOLO"  # su propio comercio, con su forma de escribirlo
+    assert c.reconocer(entorno.hogar, "BAR MANOLO 0042") == pk

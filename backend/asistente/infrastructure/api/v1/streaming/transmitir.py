@@ -7,10 +7,10 @@
 
     : latido                         ← un comentario, cada 15 s sin eventos
 
-Un generador ASÍNCRONO: con ASGI, Django envía cada trozo en cuanto sale, y ninguna respuesta en curso ocupa un hilo
-mientras espera (solo el use case, el tiempo que trabaja). Con un generador SÍNCRONO, Django lo consume ENTERO antes de
-enviar nada (y avisa): la respuesta llegaría de golpe al final. Con WSGI, además, cada conversación abierta ocuparía un
-worker de principio a fin.
+Un generador ASÍNCRONO: con ASGI, Django envía cada trozo en cuanto sale, y ninguna respuesta en curso ocupa un worker
+mientras espera (el use case sí ocupa su hilo, casi lo que dura la respuesta). Con un generador SÍNCRONO, Django lo
+consume ENTERO antes de enviar nada (y avisa): la respuesta llegaría de golpe al final. Con WSGI, además, cada
+conversación abierta ocuparía un worker de principio a fin.
 """
 
 import asyncio
@@ -59,7 +59,8 @@ def transmitir(trabajo: Callable[[EmisorSSE], object], *, latido: float = LATIDO
         async def correr():
             try:
                 # thread_sensitive=True: el mismo hilo que el resto del código síncrono de ESTA petición (Django le da
-                # uno en ASGI): una sola conexión a la base de datos, que Django cierra al terminar
+                # uno en ASGI, sin tope común). La conexión a la base de datos se suelta antes de cada llamada al
+                # modelo (LLMSinConexion): si no, quedaría ocupada y ociosa mientras el modelo habla
                 await sync_to_async(trabajo, thread_sensitive=True)(emisor)
             except DominioException as e:  # módulo 98: una regla (la cuota se ha agotado desde que se comprobó)
                 emisor.emitir("error", {"detalle": e.mensaje, "codigo": e.codigo})

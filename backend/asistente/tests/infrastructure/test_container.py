@@ -8,6 +8,7 @@ from django.core.exceptions import ImproperlyConfigured
 from asistente.domain.enums.plan import Plan
 from asistente.infrastructure import container
 from asistente.infrastructure.llm.llm_con_reserva import LLMConReserva
+from asistente.infrastructure.llm.llm_sin_conexion import LLMSinConexion
 from asistente.infrastructure.llm.openai_compatible_llm import OpenAICompatibleLLM
 from asistente.infrastructure.tarifas.tarifas_desde_ajustes import TarifasDesdeAjustes
 from asistente.infrastructure.telemetria.llm_medido import LLMMedido
@@ -24,19 +25,21 @@ def test_el_principal_con_su_reserva_o_solo_el_modelo_pedido(settings):
     settings.ASISTENTE_MODELOS_RESERVA = ["openai/gpt-oss-20b"]
 
     llm = container.llm()
-    assert isinstance(llm, LLMConReserva)
-    assert [(m.modelo, c.clave_abierto) for m, c in llm.modelos] == [
+    assert isinstance(llm, LLMSinConexion) and isinstance(llm.dentro, LLMConReserva)  # suelta la conexión, por fuera
+    assert [(m.modelo, c.clave_abierto) for m, c in llm.dentro.modelos] == [
         ("openai/gpt-oss-120b", "cb:llm:openai/gpt-oss-120b:abierto"),
         ("openai/gpt-oss-20b", "cb:llm:openai/gpt-oss-20b:abierto"),
     ]
-    solo = container.llm("qwen/qwen3.8-27b")
+    solo = container.llm("qwen/qwen3.8-27b").dentro
     assert isinstance(solo, LLMMedido) and solo.modelo == "qwen/qwen3.8-27b"  # módulo 98: medido
     assert isinstance(solo.dentro, OpenAICompatibleLLM) and solo.servidor == "api.groq.com"
 
 
 def test_el_cliente_http_es_uno_por_configuracion(settings):
     settings.GROQ_API_KEY = "clave"
-    assert container.llm("a").dentro._cliente is container.llm("b").dentro._cliente  # la conexión se reutiliza
+    assert (
+        container.llm("a").dentro.dentro._cliente is container.llm("b").dentro.dentro._cliente
+    )  # la conexión se reutiliza
 
 
 def test_precio_de_un_modelo_y_coste_desconocido(settings):
@@ -89,7 +92,10 @@ def test_el_chat_ademas_con_las_de_su_canal(settings):
 def test_el_modelo_auxiliar_con_el_principal_de_reserva(settings):
     settings.GROQ_API_KEY, settings.ASISTENTE_MODELO = "clave", "openai/gpt-oss-120b"
     settings.ASISTENTE_MODELO_AUXILIAR = "openai/gpt-oss-20b"
-    assert [m.modelo for m, _ in container.llm_auxiliar().modelos] == ["openai/gpt-oss-20b", "openai/gpt-oss-120b"]
+    assert [m.modelo for m, _ in container.llm_auxiliar().dentro.modelos] == [
+        "openai/gpt-oss-20b",
+        "openai/gpt-oss-120b",
+    ]
 
 
 def test_cada_plan_tiene_su_cuota_en_los_ajustes():  # módulo 98: un plan sin cuota sería un KeyError en producción
@@ -117,7 +123,7 @@ def test_claude_por_el_nombre_del_modelo_y_con_su_clave(settings):
     with pytest.raises(ImproperlyConfigured, match="Falta ANTHROPIC_API_KEY: .* claude-sonnet-5-5"):
         container.llm()
     settings.ANTHROPIC_API_KEY = "clave-anthropic"
-    principal, reserva = (m.dentro for m, _ in container.llm().modelos)
+    principal, reserva = (m.dentro for m, _ in container.llm().dentro.modelos)
     assert (type(principal), principal.modelo) == (AnthropicLLM, "claude-sonnet-5-5")
     assert (type(reserva), reserva.modelo) == (OpenAICompatibleLLM, "openai/gpt-oss-120b")
     assert container.precio("claude-haiku-5-5").cache < container.precio("claude-haiku-5-5").entrada

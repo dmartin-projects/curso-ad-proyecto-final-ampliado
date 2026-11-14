@@ -223,6 +223,7 @@ from asistente.infrastructure.llm.cliente_openai import cliente_del_proceso
 from asistente.infrastructure.llm.detector_con_politica import DetectorConPolitica
 from asistente.infrastructure.llm.detector_prompt_guard import DetectorPromptGuard
 from asistente.infrastructure.llm.llm_con_reserva import LLMConReserva
+from asistente.infrastructure.llm.llm_sin_conexion import LLMSinConexion
 from asistente.infrastructure.llm.openai_compatible_llm import OpenAICompatibleLLM
 from asistente.infrastructure.mcp.pool import PoolMCP
 from asistente.infrastructure.mcp.servidor_mcp_remoto import ServidorMCPRemoto
@@ -251,9 +252,10 @@ def llm(modelo: str | None = None) -> ILLM:
             ajuste = "ANTHROPIC_API_KEY" if _proveedor(m) == "anthropic" else "GROQ_API_KEY"
             raise ImproperlyConfigured(f"Falta {ajuste}: el asistente no puede hablar con {m}.")
     if modelo:
-        return _medido(modelo)
+        return LLMSinConexion(_medido(modelo))
     modelos = [settings.ASISTENTE_MODELO, *settings.ASISTENTE_MODELOS_RESERVA]
-    return LLMConReserva([(_medido(m), _circuito(m)) for m in modelos])
+    # LLMSinConexion por fuera: la conexión se suelta una vez por llamada, antes de la reserva y sus reintentos
+    return LLMSinConexion(LLMConReserva([(_medido(m), _circuito(m)) for m in modelos]))
 
 
 def llm_auxiliar() -> ILLM:
@@ -265,7 +267,7 @@ def llm_auxiliar() -> ILLM:
             raise ImproperlyConfigured(
                 f"Falta {ajuste}: el asistente no puede hablar con {m} (ASISTENTE_MODELO_AUXILIAR)."
             )
-    return LLMConReserva([(_medido(m), _circuito(m)) for m in modelos])
+    return LLMSinConexion(LLMConReserva([(_medido(m), _circuito(m)) for m in modelos]))
 
 
 def _medido(modelo: str) -> ILLM:

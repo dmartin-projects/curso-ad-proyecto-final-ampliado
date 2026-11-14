@@ -5,12 +5,15 @@ from usuarios.application.confirmar_recuperacion_use_case.dtos.confirmar_recuper
     ConfirmarRecuperacionInputDTO,
 )
 from usuarios.infrastructure import container
+from usuarios.infrastructure.api.v1.serializers.enlace_serializer import EnlaceSerializer
 from usuarios.infrastructure.api.v1.views.vista_publica_auth import VistaPublicaAuth
 
 
 class ConfirmarRecuperacionView(VistaPublicaAuth):  # base de la sección 4
     def post(self, request, **kwargs):
-        datos = request.data
-        entrada = ConfirmarRecuperacionInputDTO(datos.get("uid", ""), datos.get("token", ""), datos.get("password", ""))
+        # Por un serializer: tipos y longitudes comprobados (un 400), nunca request.data.get (un 500 con {"uid": 5})
+        datos = EnlaceSerializer(data=request.data)
+        datos.is_valid(raise_exception=True)
+        entrada = ConfirmarRecuperacionInputDTO(**datos.validated_data)
         container.confirmar_recuperacion().ejecutar(entrada)
         return Response(status=204)

@@ -240,3 +240,20 @@ def test_jwks_publica_la_clave_con_su_kid():
     assert jwt.get_unverified_header(access)["kid"] == clave["kid"]
     datos = jwt.decode(access, jwt.PyJWK(clave).key, algorithms=["RS256"], audience="gastos-estadisticas")
     assert datos["token_type"] == "access"
+
+
+@pytest.mark.parametrize(
+    ("ruta", "cuerpo", "codigo"),
+    [
+        ("recuperar-password/", {"email": 5}, 200),  # CharField lo lee como "5": la respuesta de un email que no existe
+        ("recuperar-password/", {"email": ["ana@example.com"]}, 400),
+        ("completar-registro/", {"uid": 5, "token": 5, "password": 123456789012}, 400),  # "5": enlace_no_valido
+        ("recuperar-password/confirmar/", {"uid": "MQ", "token": ["x"], "password": "una-clave-muy-larga-77"}, 400),
+        ("recuperar-password/confirmar/", {"uid": {"a": 1}, "token": "x", "password": "una-clave-muy-larga-77"}, 400),
+    ],
+)
+def test_lo_que_no_es_texto_en_las_vistas_publicas_no_es_un_500(ruta, cuerpo, codigo):
+    """Sin autenticación y en JSON, un número o una lista llegaban tal cual al use case: urlsafe_base64_decode(5),
+    check_token(u, 5), validate_password(123) o email__iexact=[…] eran un 500. Ahora los lee un serializer."""
+    r = APIClient(raise_request_exception=False).post(A + ruta, cuerpo, format="json")
+    assert r.status_code == codigo

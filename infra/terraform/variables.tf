@@ -29,6 +29,11 @@ variable "lambda_imagen_tag" {
   default     = ""
   description = "La etiqueta de la imagen de la Lambda en ECR (sha-1a2b3c4). Vacía: sin Lambdas (la primera imagen la sube el CI)"
 }
+variable "presupuesto_mensual" {
+  type        = number
+  default     = 30
+  description = "Dólares al mes de gasto BRUTO (antes de créditos). Al 50/80 % avisa; al 100 %, avisa y para la EC2"
+}
 variable "alertas_email" {
   type        = string
   description = "Dónde avisan las alarmas (la DLQ de los tickets) y el monitor de costes. Hay que confirmar la suscripción"

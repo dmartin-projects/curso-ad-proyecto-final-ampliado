@@ -4,6 +4,7 @@ terraform {
 
   required_providers {
     aws       = { source = "hashicorp/aws", version = "~> 6.73" }
+    archive   = { source = "hashicorp/archive", version = "~> 2.7" } # módulo 86c: el zip de las Lambdas de costes
     vercel    = { source = "vercel/vercel", version = "~> 5.24" }
     hostinger = { source = "hostinger/hostinger", version = "~> 0.1.7" } # 0.x: versión fija, revisa antes de subir
   }
@@ -22,6 +23,15 @@ provider "aws" {
   region = var.region # las credenciales: las de tu usuario (aws configure sso) o, en GitHub, las del rol OIDC
   default_tags {
     tags = { proyecto = "gastos", gestionado = "terraform" } # para filtrar en la factura y en el monitor de costes
+  }
+}
+
+# Módulo 86c: la métrica de la factura (EstimatedCharges) solo existe en us-east-1
+provider "aws" {
+  alias  = "virginia"
+  region = "us-east-1"
+  default_tags {
+    tags = { proyecto = "gastos", gestionado = "terraform" }
   }
 }
 

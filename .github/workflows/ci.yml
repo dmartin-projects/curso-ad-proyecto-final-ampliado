@@ -210,6 +210,10 @@ jobs:
           terraform test
       - name: Scripts
         run: shellcheck infra/*.sh infra/aws/*.sh
+      - name: Las Lambdas del monitor de costes (módulo 86c), con los clientes de AWS de mentira
+        run: |
+          pip install --quiet boto3 pytest
+          python -m pytest -q infra/aws/costes/tests
       - name: Los secretos están cifrados
         run: |
           curl -fsSLo /usr/local/bin/sops https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64

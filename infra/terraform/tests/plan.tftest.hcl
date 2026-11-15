@@ -28,6 +28,9 @@ mock_provider "aws" {
   mock_resource "aws_ecr_repository" {
     defaults = { arn = "arn:aws:ecr:eu-west-1:123456789012:repository/gastos-lambda-tickets", repository_url = "123456789012.dkr.ecr.eu-west-1.amazonaws.com/gastos-lambda-tickets" }
   }
+  mock_resource "aws_ce_anomaly_monitor" {
+    defaults = { arn = "arn:aws:ce::123456789012:anomalymonitor/gastos" }
+  }
   mock_data "aws_iam_policy_document" { # el simulado inventaría el JSON; los roles exigen uno válido
     defaults = { json = "{\"Version\":\"2012-10-17\",\"Statement\":[]}" }
   }
@@ -50,6 +53,13 @@ mock_provider "aws" {
   override_resource {
     target = aws_eip.gastos
     values = { public_ip = "203.0.113.10" }
+  }
+}
+
+mock_provider "aws" {
+  alias = "virginia" # la alarma de facturación (us-east-1)
+  mock_resource "aws_sns_topic" {
+    defaults = { arn = "arn:aws:sns:us-east-1:123456789012:gastos-facturacion" }
   }
 }
 
@@ -168,6 +178,39 @@ run "permisos" {
   assert {
     condition     = alltrue([for s in data.aws_iam_policy_document.tickets["produccion"].statement : !contains(s.actions, "s3:GetObject") && !anytrue([for a in s.actions : startswith(a, "rds")])])
     error_message = "La Lambda no toca S3 ni la base de datos: se lo da la API"
+  }
+}
+
+run "costes" {
+  command = apply
+  assert {
+    condition     = one(aws_budgets_budget.mensual.cost_types).include_credit == false
+    error_message = "El presupuesto mide el gasto BRUTO: con créditos, el neto es 0 y nunca avisaría"
+  }
+  assert {
+    condition     = length(aws_budgets_budget.mensual.notification) == 4
+    error_message = "Avisos al 50 % y al 80 %, por previsión, y el 100 %"
+  }
+  assert {
+    condition     = anytrue([for n in aws_budgets_budget.mensual.notification : n.threshold == 100 && n.notification_type == "ACTUAL" && contains(n.subscriber_sns_topic_arns, aws_sns_topic.presupuesto.arn)])
+    error_message = "Al 100 %, el tema que escucha el freno"
+  }
+  assert {
+    condition     = aws_sns_topic_subscription.freno.protocol == "lambda" && aws_sns_topic_subscription.freno.topic_arn == aws_sns_topic.presupuesto.arn
+    error_message = "El freno (la Lambda que para la EC2) escucha el 100 %"
+  }
+  assert {
+    condition     = aws_scheduler_schedule.resumen.schedule_expression_timezone == "Europe/Madrid"
+    error_message = "El resumen, a las 8:00 de Madrid todo el año (no en UTC)"
+  }
+  assert {
+    condition = alltrue([for s in data.aws_iam_policy_document.costes["freno"].statement :
+    s.sid != "PararSoloLaDeGastos" || anytrue([for c in s.condition : c.variable == "aws:ResourceTag/Name" && contains(c.values, "gastos")])])
+    error_message = "El freno solo puede parar la máquina con la etiqueta Name=gastos"
+  }
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.facturacion.namespace == "AWS/Billing" && aws_cloudwatch_metric_alarm.facturacion.threshold == 30
+    error_message = "La alarma de facturación, al presupuesto"
   }
 }
 

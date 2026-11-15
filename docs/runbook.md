@@ -60,8 +60,9 @@ Aurora guarda **copias continuas de 7 días** (`infra/aws/crear-aurora.sh`): se 
 
 ```bash
 aws rds restore-db-cluster-to-point-in-time --region eu-west-1 --source-db-cluster-identifier gastos \
-  --db-cluster-identifier gastos-restaurado --restore-to-time 2026-10-18T03:15:00Z --use-latest-restorable-time false
-# Free Plan: el restaurado también necesita express configuration (y cuenta para el límite de 2 clústeres)
+  --db-cluster-identifier gastos-restaurado --restore-to-time 2026-10-18T03:15:00Z
+# (o --use-latest-restorable-time en vez de --restore-to-time: lo más reciente que haya)
+# Free Plan: el restaurado cuenta para el límite de 2 clústeres por cuenta. Pruébalo en el ensayo trimestral
 ```
 
 Luego, en `infra/entornos/<entorno>.env`, `DB_HOST` y `DATABASE_URL` al endpoint nuevo; `aurora_cluster = "gastos-restaurado"` en `terraform.tfvars` y `terraform apply` (los permisos `rds-db:connect` van por el *resource id* del clúster, que es otro); y desplegar. Cuando todo funciona, se borra el viejo.

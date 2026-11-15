@@ -1,7 +1,8 @@
 # .sops.yaml — quién puede descifrar cada archivo de infra/secretos/ (módulo 86).
 # Cada entorno, con DOS destinatarios (recipients) de age: tú (tu clave, en tu Mac y en tu gestor de
-# contraseñas) y la clave de ESE entorno (en el GitHub Environment del mismo nombre, secreto SOPS_AGE_KEY).
-# Así el job de staging no puede descifrar producción. Tras cambiar destinatarios: sops updatekeys <archivo>.
+# contraseñas) y la clave de ESE entorno (para quien solo deba editar ese entorno: la de staging no abre producción).
+# Ni GitHub ni la EC2 tienen clave de age: los secretos llegan a SSM con infra/aws/subir-secretos.sh, y de ahí los
+# leen la máquina y la Lambda con su rol. Tras cambiar destinatarios: sops updatekeys <archivo>.
 creation_rules:
   - path_regex: infra/secretos/produccion\.env$
     age: >-

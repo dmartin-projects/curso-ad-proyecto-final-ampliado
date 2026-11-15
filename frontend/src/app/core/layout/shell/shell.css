@@ -82,3 +82,21 @@
 main.con-barra {
   padding-bottom: calc(88px + env(safe-area-inset-bottom));
 }
+
+/* Ejercicio 3: fuera de la vista hasta que recibe el foco (no display:none, que lo sacaría del tabulador) */
+.saltar {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 100;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radio-control);
+  background: var(--c-acento);
+  color: #ffffff;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+.saltar:focus {
+  transform: none;
+}

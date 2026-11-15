@@ -47,6 +47,11 @@ export interface RitmoConTope extends RitmoComun {
   alDia: number | null;
   /** Lo que se habría gastado a estas alturas yendo al ritmo justo */
   previstoHoy: number;
+  /**
+   * Ejercicio 2: dónde acabará el mes si se sigue al ritmo de hoy (lo gastado en presupuestos × días del mes / día).
+   * null en meses pasados o futuros y en la primera semana (DIAS_PARA_PREVER).
+   */
+  alFinal: number | null;
   /** gastadoEnPresupuestos − previstoHoy: positivo, se va por encima */
   diferencia: number;
   estado: Estado;

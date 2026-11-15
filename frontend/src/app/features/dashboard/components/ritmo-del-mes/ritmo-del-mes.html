@@ -42,6 +42,14 @@
             Vas justo al ritmo previsto.
           }
         </p>
+        @if (r.alFinal !== null) {
+          <!-- Ejercicio 2: la previsión, solo a partir de la primera semana -->
+          <p class="frase">
+            A este ritmo acabarás el mes en
+            <strong class="tabular-nums">{{ r.alFinal | currency }}</strong>
+            de los <span class="tabular-nums">{{ r.tope | currency }}</span> presupuestados.
+          </p>
+        }
       } @else {
         <p class="frase">
           Gastasteis <span class="tabular-nums">{{ r.gastadoEnPresupuestos | currency }}</span> de

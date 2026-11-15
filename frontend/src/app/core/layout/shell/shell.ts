@@ -82,6 +82,15 @@ export default class Shell {
     inject(Sincronizacion).iniciar(inject(DestroyRef)); // el WebSocket vive mientras el armazón (la sesión) existe
   }
 
+  /**
+   * Ejercicio 3: mover el foco, no solo hacer scroll. Un href="#contenido" a secas lo resolvería el router
+   * (navegación nueva a la misma ruta) y el foco se quedaría en el enlace.
+   */
+  protected saltarAlContenido(evento: Event) {
+    evento.preventDefault();
+    document.getElementById('contenido')?.focus();
+  }
+
   protected cambiarHogar(id: number) {
     this.router.navigate([RUTA_HOGARES, id, this.seccion()]);
   }

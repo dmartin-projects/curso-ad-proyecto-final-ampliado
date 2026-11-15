@@ -1,6 +1,6 @@
 import type { Dashboard } from '../../../core/api/tipos';
 import type { RitmoConTope, RitmoSinTope } from '../interfaces/ritmo-del-mes.models';
-import { ritmoDelMes } from './ritmo-del-mes';
+import { DIAS_PARA_PREVER, ritmoDelMes } from './ritmo-del-mes';
 
 /** Un dashboard mínimo de noviembre de 2026 (30 días); cada test cambia solo lo que le importa. */
 function dashboard(cambios: Partial<Dashboard> = {}): Dashboard {
@@ -177,5 +177,35 @@ describe('ritmoDelMes', () => {
 
   it('en un mes futuro el acumulado no se inventa puntos', () => {
     expect(ritmoDelMes(dashboard({ mes: '2026-12-01' }), '2026-11-14').acumulado).toEqual([]);
+  });
+
+  describe('ejercicio 2: a este ritmo, ¿dónde acaba el mes?', () => {
+    const conGasto = (gastado: string) =>
+      dashboard({ gastos: gastado, presupuestos: [presupuesto('Todo', '600.00', gastado)] });
+
+    it('extrapola lo gastado en presupuestos a los días del mes', () => {
+      // 240 en 10 días de 30 → 720 a final de mes
+      expect((ritmoDelMes(conGasto('240.00'), '2026-11-10') as RitmoConTope).alFinal).toBe(720);
+    });
+
+    it('redondea a céntimos: 100 en 7 días de 30 son 428,57', () => {
+      expect((ritmoDelMes(conGasto('100.00'), '2026-11-07') as RitmoConTope).alFinal).toBe(428.57);
+    });
+
+    it(`no se atreve antes del día ${DIAS_PARA_PREVER}`, () => {
+      expect((ritmoDelMes(conGasto('300.00'), '2026-11-06') as RitmoConTope).alFinal).toBeNull();
+    });
+
+    it('un mes pasado no se prevé: ya se sabe cómo acabó', () => {
+      const r = ritmoDelMes(
+        dashboard({
+          mes: '2026-10-01',
+          gastos: '500.00',
+          presupuestos: [presupuesto('Todo', '600.00', '500.00')],
+        }),
+        '2026-11-14',
+      ) as RitmoConTope;
+      expect(r.alFinal).toBeNull();
+    });
   });
 });

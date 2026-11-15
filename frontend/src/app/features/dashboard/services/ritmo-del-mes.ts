@@ -19,6 +19,12 @@ import { diasDelMes as diasDe, estadoDe } from '../../../shared/utils/ritmo';
 const centimos = (importe: string | number) => Math.round(Number(importe) * 100);
 const euros = (c: number) => c / 100;
 
+/**
+ * Ejercicio 2 del módulo 108: con menos de una semana de datos, un solo gasto grande (la compra del mes el día 2)
+ * dispara la previsión de fin de mes. Antes de ese día no se enseña.
+ */
+export const DIAS_PARA_PREVER = 7;
+
 const fechaDe = (mes: string, dia: number) => `${mes}-${String(dia).padStart(2, '0')}`;
 
 /**
@@ -72,6 +78,12 @@ export function ritmoDelMes(d: Dashboard, hoy: string): RitmoDelMes {
   const alDia =
     momento === 'pasado' || quedanC <= 0 ? null : euros(Math.floor(quedanC / diasQueFaltan));
 
+  // Ejercicio 2: si se sigue gastando como hasta hoy, ¿dónde acaba el mes? Solo tiene sentido en el mes en curso
+  const alFinal =
+    momento === 'actual' && dia >= DIAS_PARA_PREVER
+      ? euros(Math.round((enPresupuestosC * diasDelMes) / dia))
+      : null;
+
   const previsto: PuntoDeSerie[] = Array.from({ length: diasDelMes }, (_, i) => ({
     fecha: fechaDe(mes, i + 1),
     valor: euros(Math.round((topeC * (i + 1)) / diasDelMes)),
@@ -103,6 +115,7 @@ export function ritmoDelMes(d: Dashboard, hoy: string): RitmoDelMes {
     quedan: euros(quedanC),
     alDia,
     previstoHoy: euros(previstoHoyC),
+    alFinal,
     diferencia: euros(enPresupuestosC - previstoHoyC),
     estado: estadoDe(enPresupuestosC, previstoHoyC, topeC),
     previsto,

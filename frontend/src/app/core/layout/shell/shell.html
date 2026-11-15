@@ -3,6 +3,12 @@
   barra inferior (al alcance del pulgar) con las cuatro secciones de diario y "Más" para el resto.
   Las dos navegaciones no conviven en el DOM (@if): un lector de pantalla nunca oye dos menús iguales.
 -->
+<!--
+  Ejercicio 3: lo primero que alcanza el tabulador. Sin él, quien navega con teclado atraviesa el menú lateral
+  y la barra entera en cada página antes de llegar al contenido (WCAG 2.4.1, "Bypass Blocks").
+-->
+<a class="saltar" href="#contenido" (click)="saltarAlContenido($event)">Saltar al contenido</a>
+
 <mat-sidenav-container class="h-full !bg-fondo">
   <mat-sidenav mode="side" [opened]="!movil() && !!hogar()" class="lateral">
     <div class="flex h-full flex-col px-3 py-5">
@@ -85,7 +91,12 @@
       </mat-menu>
     </mat-toolbar>
 
-    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-5 md:px-8" [class.con-barra]="movil()">
+    <main
+      id="contenido"
+      tabindex="-1"
+      class="mx-auto w-full max-w-6xl flex-1 px-4 py-5 outline-none md:px-8"
+      [class.con-barra]="movil()"
+    >
       <router-outlet />
     </main>
 

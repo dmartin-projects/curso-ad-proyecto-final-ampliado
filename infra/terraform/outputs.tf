@@ -1,11 +1,36 @@
 # infra/terraform/outputs.tf (módulo 86)
-output "ip_vm" {
-  description = "La IP pública reservada de la VM (registros A de api.gastos y api.staging.gastos)"
-  value       = oci_core_public_ip.gastos.ip_address
+output "ip" {
+  description = "La Elastic IP (registros A de api.gastos y api.staging.gastos): no cambia aunque la máquina sí"
+  value       = aws_eip.gastos.public_ip
 }
 
-output "ssh" {
-  value = "ssh ubuntu@${oci_core_public_ip.gastos.ip_address}"
+output "consola" {
+  description = "Entrar en la máquina, sin SSH (plugin de Session Manager del AWS CLI)"
+  value       = var.encendida ? "aws ssm start-session --region ${var.region} --target ${aws_instance.gastos[0].id}" : "apagada (encendida = false)"
+}
+
+output "aurora_endpoint" {
+  description = "Para DATABASE_URL en infra/entornos/*.env"
+  value       = data.aws_rds_cluster.gastos.endpoint
+}
+
+output "colas_tickets" {
+  description = "Para TICKETS_SQS_URL en infra/entornos/*.env"
+  value       = { for e, c in aws_sqs_queue.tickets : e => c.url }
+}
+
+output "buckets_archivos" {
+  description = "Para S3_BUCKET en infra/entornos/*.env"
+  value       = { for e, b in aws_s3_bucket.archivos : e => b.bucket }
+}
+
+output "github" {
+  description = "Para GitHub (variables del repo): AWS_ROL_DESPLIEGUE, AWS_BUCKET_DESPLIEGUES, AWS_ECR_LAMBDA"
+  value = {
+    AWS_ROL_DESPLIEGUE     = aws_iam_role.despliegue.arn
+    AWS_BUCKET_DESPLIEGUES = aws_s3_bucket.despliegues.bucket
+    AWS_ECR_LAMBDA         = aws_ecr_repository.lambda.repository_url
+  }
 }
 
 output "vercel_project_id" {

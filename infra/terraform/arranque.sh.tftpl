@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# infra/terraform/arranque.sh.tftpl — el user_data de la EC2 (módulo 86): se ejecuta UNA vez, al crearla.
+# Prepara Docker y, si ya hubo despliegues, levanta la última versión de cada entorno: encender la máquina basta.
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+
+apt-get update && apt-get -y upgrade
+apt-get install -y ca-certificates curl unattended-upgrades
+curl -fsSL https://get.docker.com | sh
+usermod -aG docker ubuntu
+snap install aws-cli --classic # el agente de SSM ya viene en la AMI de Ubuntu (Session Manager y Run Command)
+
+fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+echo '/swapfile none swap sw 0 0' >> /etc/fstab
+mkdir -p /opt/gastos/produccion /opt/gastos/staging /opt/gastos/edge
+chown -R ubuntu:ubuntu /opt/gastos
+
+# La última versión desplegada de cada entorno (la deja ahí el CI): con el rol de la máquina, sin claves
+for entorno in produccion staging; do
+  if aws s3 cp "s3://${despliegues}/$entorno/actual.tar" "/tmp/$entorno.tar" --region "${region}"; then
+    tar -xf "/tmp/$entorno.tar" -C "/opt/gastos/$entorno" && chown -R ubuntu:ubuntu "/opt/gastos/$entorno"
+    sudo -u ubuntu -i bash -c "cd /opt/gastos/$entorno && ./infra/aws/desplegar-desde-ssm.sh $entorno" \
+      || echo "No se pudo levantar $entorno: el siguiente despliegue del CI lo intentará otra vez"
+  fi
+done

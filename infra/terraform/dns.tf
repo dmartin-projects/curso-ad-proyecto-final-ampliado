@@ -4,7 +4,7 @@
 # El dominio tiene que usar los nameservers de Hostinger; si no, crea estos registros donde esté su DNS.
 
 locals {
-  ip_vm = oci_core_public_ip.gastos.ip_address
+  ip_vm = aws_eip.gastos.public_ip # la Elastic IP: la misma aunque la máquina se destruya y se cree otra
 }
 
 resource "hostinger_dns_record" "front_produccion" {

@@ -1,7 +1,8 @@
 # .github/workflows/produccion.yml — una versión a producción, con aprobación (módulos 66, 83 y 86)
 #   git tag v1.4.0 <commit que ya está en staging> && git push --tags
 # No se construye nada: las imágenes de ESE commit (sha-…) ya pasaron por staging; se les pone la etiqueta
-# 1.4.0. El environment "produccion" de GitHub exige que lo apruebes tú (Required reviewers) antes de seguir.
+# 1.4.0 (la de la Lambda, en ECR, se usa tal cual). El environment "produccion" de GitHub exige que lo apruebes tú
+# (Required reviewers) antes de seguir.
 name: Producción
 
 on:
@@ -44,49 +45,26 @@ jobs:
   backend:
     needs: imagenes
     runs-on: ubuntu-latest
-    environment: produccion # aprobación manual + SOPS_AGE_KEY (la de producción) y SERVIDOR_*
+    environment: produccion # aprobación manual; y el rol de AWS solo se lo da a los jobs de este environment
+    permissions:
+      contents: read
+      id-token: write # OIDC: credenciales de AWS de una hora, sin claves guardadas en GitHub
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      BUCKET: ${{ vars.AWS_BUCKET_DESPLIEGUES }}
+      ECR_LAMBDA: ${{ vars.AWS_ECR_LAMBDA }}
     steps:
       - uses: actions/checkout@v4
-      - name: Instalar SOPS
-        run: |
-          curl -fsSLo /usr/local/bin/sops https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64
-          # Su suma, la de sops-v3.13.3.checksums.txt: este binario va a descifrar los secretos, y una descarga
-          # cambiada por el camino (o una release sustituida) no debe llegar a ejecutarse
-          echo "e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b  /usr/local/bin/sops" | sha256sum -c -
-          chmod +x /usr/local/bin/sops
-      - name: Generar el .env (configuración + secretos descifrados)
-        env:
-          SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
-        run: |
-          umask 077
-          { cat infra/entornos/produccion.env; sops decrypt infra/secretos/produccion.env; } > entorno.env
-      - name: Preparar SSH (sin actions de terceros, la clave no sale de este runner)
-        env:
-          SSH_KEY: ${{ secrets.SERVIDOR_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.SERVIDOR_KNOWN_HOSTS }} # la huella de la VM: sin ella, ssh confiaría en quien conteste
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/despliegue && chmod 600 ~/.ssh/despliegue
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-      - name: Copiar al servidor
-        env:
-          SERVIDOR: ${{ secrets.SERVIDOR_USUARIO }}@${{ secrets.SERVIDOR_HOST }}
-        run: |
-          tar -cf - entorno.env compose.prod.yaml compose.edge.yaml infra/Caddyfile infra/desplegar.sh infra/backup.sh \
-              infra/estadisticas-bd.sh infra/observabilidad/otelcol.prod.yaml \
-            | ssh -i ~/.ssh/despliegue -o StrictHostKeyChecking=yes "$SERVIDOR" "tar -xf - -C /opt/gastos/produccion"
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROL_DESPLIEGUE }}
+          aws-region: ${{ vars.AWS_REGION }}
       - name: Desplegar
         env:
-          SERVIDOR: ${{ secrets.SERVIDOR_USUARIO }}@${{ secrets.SERVIDOR_HOST }}
           VERSION: ${{ github.ref_name }} # como variable: dentro del texto del script, una tag v1$(…) se ejecutaría
         run: |
-          # La orden remota es TEXTO que interpreta el shell del servidor: solo una versión con el formato esperado
-          [[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Versión no válida: $VERSION"; exit 1; }
-          ssh -i ~/.ssh/despliegue -o StrictHostKeyChecking=yes "$SERVIDOR" \
-            "cd /opt/gastos/produccion && install -m 600 entorno.env .env && rm entorno.env && VERSION=$VERSION ./infra/desplegar.sh"
-      - name: Borrar el .env y la clave del runner
-        if: always()
-        run: rm -f entorno.env ~/.ssh/despliegue
+          # La Lambda, a la imagen que ya pasó por staging (la del mismo commit, en ECR)
+          IMAGEN_LAMBDA="sha-${GITHUB_SHA::7}" infra/aws/desplegar-por-ssm.sh produccion "$VERSION"
 
   frontend:
     needs: backend

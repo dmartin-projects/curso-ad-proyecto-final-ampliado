@@ -8,7 +8,8 @@ Es Gastos (módulos 70-83) con las ampliaciones de las Partes 6 y 7 encima. **Ca
 |---|---|---|
 | **84 · OpenTelemetry y Grafana** | *Observability*: *traces*, *logs* y *metrics* de la web, Celery y la IA (atributos `gen_ai.*`) en Grafana (Tempo, Loki, Prometheus), con un panel y alertas provisionados. Apagado por defecto | `backend/core/telemetria.py`, `compose.observabilidad.yaml`, `infra/observabilidad/` |
 | **85 · Kafka y FastAPI** | *Event-driven architecture*: *transactional outbox* en Django, un *relay* que publica en Kafka y un microservicio FastAPI (`estadisticas/`) que consume los *events*, mantiene su propia proyección en PostgreSQL y sirve estadísticas (tendencias, días de la semana). *Dead letter queue* para los mensajes venenosos | `backend/eventos/`, `estadisticas/`, `compose.eventos.yaml` |
-| **86 · Despliegue profesional** | El *frontend* en Vercel (una *preview* por *pull request*), la API en una VM de Oracle con staging y producción detrás de un único Caddy, Terraform (Oracle, Vercel, Hostinger), secretos cifrados con SOPS + age y GitHub Environments | `frontend/vercel.json`, `compose.prod.yaml`, `compose.edge.yaml`, `infra/`, `.github/workflows/` |
+| **86 · Despliegue profesional** | El *frontend* en Vercel (una *preview* por *pull request*) y la API en AWS: una EC2 bajo demanda con staging y producción detrás de un único Caddy, Aurora Serverless v2 con IAM (sin contraseñas), S3, Terraform (AWS, Vercel, Hostinger), secretos en SOPS → SSM y despliegues por SSM Run Command con OIDC (sin SSH ni claves) | `frontend/vercel.json`, `compose.prod.yaml`, `compose.edge.yaml`, `infra/`, `.github/workflows/` |
+| **86b · SQS + Lambda** | Los tickets, leídos en una Lambda detrás de SQS: un puerto con dos *adapters* (Celery o SQS), la Lambda sin acceso a la base de datos (habla con la API firmando cada petición), *partial batch response*, DLQ con alarma | `backend/tickets/`, `backend/Dockerfile` (`--target lambda`), `infra/terraform/tickets.tf` |
 | **87 · Arquitectura hexagonal (finanzas)** | *Hexagonal architecture* con CQRS y estructura explícita en la app `finanzas`, un archivo por clase: `domain/` (`bo/`, `vo/`, `enums/`, `exceptions/`, `events/`, `read_models/`, `repositories/` con las interfaces `I*CommandRepository` e `I*QueryService`), `application/` (un paquete por *use case* con su interfaz `I*UseCase` y sus `dtos/` `*InputDTO`/`*OutputDTO`; `ports/`) e `infrastructure/` (`api/v1/` con *views*, *serializers* y `urls.py`; `database/` con `models/` y `repositories/`; `container.py` como *composition root*); `config/api_v1.py` como router principal; capas vigiladas por import-linter en el CI | `docs/arquitectura.md`, `backend/finanzas/` |
 | **88 · Hexagonal en el resto del monolito** | Las mismas convenciones en hogares, usuarios, tickets, importaciones, informes, notificaciones, eventos y *backoffice*; *anti-corruption layer* entre apps; 22 contratos de import-linter | `backend/*/domain`, `backend/*/application`, `backend/pyproject.toml` |
 | **89 · Hexagonal en el microservicio FastAPI** | El servicio de estadísticas con **la misma estructura** que las apps del monolito: interfaces ABC, un paquete por *use case* con DTOs de Pydantic, `database/` con modelos y repositorios de SQLAlchemy, `api/v1|v2/` con *routers* y *schemas*, `Depends` sobre `container.py` como *composition root*, API versionada y Alembic comprobado en los tests | `estadisticas/estadisticas/`, `docs/arquitectura.md` §12 |
@@ -172,18 +173,19 @@ uv run python -m estadisticas.consumidor    # en otra terminal
 uv run uvicorn estadisticas.api:app --host 0.0.0.0 --port 8100 --reload
 ```
 
-**86 · Despliegue profesional.** El *frontend* en Vercel (una preview por *pull request*), la API en la VM de Oracle con dos entornos (staging y producción) detrás de un único Caddy, la infraestructura en Terraform y los secretos cifrados con SOPS:
+**86 · Despliegue profesional.** El *frontend* en Vercel (una preview por *pull request*) y la API en AWS (eu-west-1): una EC2 que existe solo mientras practicas, con dos entornos (staging y producción) detrás de un único Caddy, Aurora PostgreSQL con IAM, la infraestructura en Terraform y los secretos en SOPS (fuente) y SSM (donde se leen):
 
 ```
 frontend/vercel.json          rewrite de /api y /estadisticas a la API de cada entorno, cabeceras, CSP y caché
 compose.prod.yaml             UN entorno (el .env dice cuál); compose.edge.yaml: Caddy, la puerta de los dos
 infra/entornos/*.env          configuración en claro;  infra/secretos/*.env: secretos cifrados (SOPS + age)
-infra/terraform/              VM y red (Oracle), proyecto y variables (Vercel), DNS (Hostinger); terraform test
+infra/terraform/              EC2 bajo demanda, IAM, S3, SQS + Lambda, OIDC (AWS); Vercel; DNS (Hostinger); terraform test
+infra/aws/                    crear el estado y Aurora, preparar sus bases de datos, secretos a SSM, desplegar por SSM
 infra/local/vercel-local.mjs  un "Vercel" local para ensayar la topología entera en tu máquina
 .github/workflows/            preview.yml (PR), staging.yml (main), produccion.yml (etiqueta v*, con aprobación)
 ```
 
-Los pasos con tus cuentas (Oracle, Vercel, Hostinger, GitHub) están en el módulo 86 del curso.
+Los pasos con tus cuentas (AWS, Vercel, Hostinger, GitHub) están en el módulo 86 del curso.
 
 **87-89 · Arquitectura hexagonal.** No hay nada nuevo que arrancar: es el mismo comportamiento con otra organización del código. Las reglas están en `docs/arquitectura.md`, y el CI las comprueba:
 

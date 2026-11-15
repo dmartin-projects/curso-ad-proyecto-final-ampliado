@@ -1,26 +1,37 @@
 # infra/terraform/variables.tf (módulo 86). Los valores, en terraform.tfvars (plantilla: terraform.tfvars.example)
 
-# ── Oracle Cloud ──
-variable "oci_region" {
-  type        = string
-  description = "La región de origen de tu cuenta (la Always Free solo vale ahí), p. ej. eu-madrid-1"
-}
-variable "oci_perfil" {
+# ── AWS ──
+variable "region" {
   type    = string
-  default = "DEFAULT"
+  default = "eu-west-1" # Irlanda
 }
-variable "compartment_ocid" {
-  type        = string
-  description = "Compartimento donde crear la red y la VM (el raíz es el OCID de la tenancy)"
+variable "encendida" {
+  type        = bool
+  default     = false
+  description = "La EC2 existe (true) o no (false). Al terminar de practicar: false y apply. Aurora se pausa sola."
 }
-variable "ssh_clave_publica" {
+variable "tipo_instancia" {
   type        = string
-  description = "Contenido de ~/.ssh/id_ed25519.pub"
+  default     = "m7i-flex.large" # 2 vCPU, 8 GB: el stack completo. Del Free Plan (se paga con créditos)
+  description = "Elegibles en el Free Plan: t3.micro, t3.small, t4g.micro, t4g.small, c7i-flex.large, m7i-flex.large"
 }
-variable "ssh_desde" {
+variable "disco_gb" {
+  type    = number
+  default = 30 # imágenes de Docker y volúmenes de Redis, RabbitMQ y Kafka (los datos, en Aurora y S3)
+}
+variable "aurora_cluster" {
   type        = string
-  default     = "0.0.0.0/0"
-  description = "Desde dónde se permite SSH. Mejor tu IP/32 (y GitHub Actions entra por SSH: ver el módulo)"
+  default     = "gastos"
+  description = "El identificador del clúster que crea infra/aws/crear-aurora.sh (Terraform aún no sabe crearlo en el Free Plan)"
+}
+variable "lambda_imagen_tag" {
+  type        = string
+  default     = ""
+  description = "La etiqueta de la imagen de la Lambda en ECR (sha-1a2b3c4). Vacía: sin Lambdas (la primera imagen la sube el CI)"
+}
+variable "alertas_email" {
+  type        = string
+  description = "Dónde avisan las alarmas (la DLQ de los tickets) y el monitor de costes. Hay que confirmar la suscripción"
 }
 
 # ── Nombres ──
@@ -28,15 +39,15 @@ variable "dominio" {
   type        = string
   description = "Tu dominio en Hostinger, p. ej. tudominio.com. Se crean gastos., staging.gastos., api.gastos. y api.staging.gastos."
 }
+variable "github_repo" {
+  type        = string
+  description = "usuario/repositorio en GitHub: el rol de despliegue solo se lo da a sus environments, y Vercel asigna staging a su rama main"
+}
 
 # ── Vercel ──
 variable "vercel_equipo" {
   type        = string
   description = "Slug de tu equipo (scope) de Vercel: el que aparece en sus URLs, p. ej. davids-projects"
-}
-variable "github_repo" {
-  type        = string
-  description = "usuario/repositorio en GitHub (solo para asignar el dominio de staging a la rama main)"
 }
 # Los secretos de Vercel → Caddy: los mismos valores que ORIGEN_SECRETO en infra/secretos/<entorno>.env.
 # ephemeral + value_wo: Terraform los envía a Vercel pero NO los guarda ni en el estado ni en el plan.

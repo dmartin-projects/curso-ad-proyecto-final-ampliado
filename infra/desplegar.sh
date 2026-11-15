@@ -2,8 +2,8 @@
 # infra/desplegar.sh — se ejecuta EN el servidor, en el directorio de un entorno (módulos 66, 83 y 86):
 #   cd /opt/gastos/staging    && VERSION=sha-1a2b3c4 ./infra/desplegar.sh
 #   cd /opt/gastos/produccion && VERSION=v1.4.0      ./infra/desplegar.sh
-# Qué entorno es lo dice su .env (ENTORNO, COMPOSE_PROJECT_NAME, API_HOST…), que el workflow acaba de generar
-# a partir de infra/entornos/<entorno>.env y de infra/secretos/<entorno>.env (SOPS).
+# Qué entorno es lo dice su .env (ENTORNO, COMPOSE_PROJECT_NAME, API_HOST…), que acaba de montar
+# infra/aws/desplegar-desde-ssm.sh con infra/entornos/<entorno>.env y los secretos de SSM.
 set -euo pipefail
 cd "$(dirname "$0")/.."                         # /opt/gastos/<entorno>
 NUEVA="${VERSION:?Indica la versión: VERSION=v1.4.0 $0}"
@@ -48,11 +48,10 @@ $EDGE exec -T caddy caddy reload --config /etc/caddy/Caddyfile   # el sitio nuev
 
 # ── 2. El entorno (módulos 83-85) ──
 $COMPOSE pull --quiet
-$COMPOSE up -d db redis rabbitmq collector kafka   # collector: módulo 84; kafka: módulo 85
+$COMPOSE up -d redis rabbitmq collector kafka  # collector: módulo 84; kafka: módulo 85. La BD es Aurora (fuera)
 $COMPOSE run --rm migrate                      # con el código NUEVO, mientras sirve el viejo
 $COMPOSE run --rm topics                       # módulo 85: los topics (si ya existen, no hace nada)
-$COMPOSE run --rm estadisticas-bd              # módulo 85: usuario y BD del servicio (idempotente)
-$COMPOSE run --rm estadisticas-migrate         # módulo 85: migraciones de Alembic del servicio
+$COMPOSE run --rm estadisticas-migrate         # módulo 85: migraciones de Alembic (su BD: preparar-aurora.sh)
 # --no-deps: migrate ya se ejecutó. Y || : si algo no arranca, con set -e el script terminaría AQUÍ, sin
 # volver atrás; quien decide es la comprobación de salud de abajo.
 # shellcheck disable=SC2086

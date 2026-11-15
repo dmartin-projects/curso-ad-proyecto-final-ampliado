@@ -1,10 +1,17 @@
 # Runbook de Gastos (producción y staging)
 
-Servidor: `/opt/gastos` (usuario `despliegue`), con un directorio por entorno (módulo 86):
+AWS, eu-west-1 (módulo 86). La EC2 existe solo mientras se usa (`encendida` en Terraform); los datos están en
+Aurora y S3. Se entra **sin SSH**, con Session Manager (`terraform output consola`):
+
+```bash
+aws ssm start-session --region eu-west-1 --target i-0…    # y dentro: sudo -iu ubuntu
+```
+
+En la máquina, `/opt/gastos` con un directorio por entorno:
 
 ```
-/opt/gastos/produccion   compose.prod.yaml, infra/, .env (lo genera el despliegue), .version-actual
-/opt/gastos/staging      lo mismo, con su .env: otro proyecto de Compose (gastos-staging), otra BD
+/opt/gastos/produccion   compose.prod.yaml, infra/, .env (lo genera el despliegue), VERSION, .version-actual
+/opt/gastos/staging      lo mismo, con su .env: otro proyecto de Compose (gastos-staging), otra BD en Aurora
 /opt/gastos/edge         Caddy: la única puerta (80/443) para api.gastos.… y api.staging.gastos.…
 ```
 
@@ -15,7 +22,9 @@ cd /opt/gastos/produccion     # o /opt/gastos/staging
 alias dc='docker compose'     # COMPOSE_FILE, COMPOSE_PROJECT_NAME y VERSION, del .env
 ```
 
-El `.env` del servidor **no se edita a mano**: lo regenera cada despliegue a partir de `infra/entornos/<entorno>.env` (en claro) e `infra/secretos/<entorno>.env` (cifrado con SOPS). Un cambio a mano se pierde en el siguiente despliegue.
+El `.env` del servidor **no se edita a mano**: lo regenera cada despliegue (`infra/aws/desplegar-desde-ssm.sh`) a partir de `infra/entornos/<entorno>.env` (en claro) y los secretos de SSM `/gastos/<entorno>/` (que salen de `infra/secretos/<entorno>.env`, cifrado con SOPS, con `infra/aws/subir-secretos.sh`). Un cambio a mano se pierde en el siguiente despliegue.
+
+**Encender y apagar** (desde tu ordenador, en `infra/terraform`): `terraform apply -var encendida=true` crea la máquina y levanta sola la última versión desplegada de cada entorno; `-var encendida=false` la destruye (Aurora se pausa sola a los 5 minutos sin conexiones). La IP y el DNS no cambian.
 
 ## Ver el estado
 
@@ -28,7 +37,7 @@ docker stats --no-stream && df -h /
 
 ## Desplegar una versión
 
-Lo normal (módulo 86): cada *merge* a `main` que pasa el CI va solo a **staging** (`staging.yml`). Para **producción**, una etiqueta en un commit que ya está en staging: `git tag v1.4.0 && git push --tags`; `produccion.yml` espera tu aprobación en GitHub (*environment* `produccion`) y despliega las mismas imágenes. A mano, en el servidor (con el `.env` ya generado):
+Lo normal (módulo 86): cada *merge* a `main` que pasa el CI va solo a **staging** (`staging.yml`). Para **producción**, una etiqueta en un commit que ya está en staging: `git tag v1.4.0 && git push --tags`; `produccion.yml` espera tu aprobación en GitHub (*environment* `produccion`) y despliega las mismas imágenes (y la misma imagen de la Lambda). Los dos lo hacen con `infra/aws/desplegar-por-ssm.sh`: paquete a S3 y SSM Run Command en la máquina. Con la máquina apagada, la versión queda como la que se levantará al encenderla. A mano, en la máquina (con el `.env` ya generado):
 
 ```bash
 cd /opt/gastos/produccion && VERSION=v1.4.0 ./infra/desplegar.sh
@@ -47,21 +56,20 @@ Las migraciones **no** se deshacen: el código anterior debe tolerar el esquema 
 
 ## Restaurar una copia de la base de datos
 
-Las copias se hacen a las 03:15 (`crontab -l`) en `r2:gastos-backups/postgres/` (30 días).
+Aurora guarda **copias continuas de 7 días** (`infra/aws/crear-aurora.sh`): se puede volver a cualquier segundo de esa semana (*point-in-time recovery*). La restauración crea un clúster **nuevo**; el roto se queda como estaba (por si hay que mirar qué pasó).
 
 ```bash
-APP="web worker worker-ocr worker-asistente beat tasks-worker relay estadisticas-api estadisticas-consumidor"
-rclone ls r2:gastos-backups/postgres/ | sort -k2 | tail -5
-rclone copy r2:gastos-backups/postgres/gastos-2026-10-18-0315.dump /tmp/
-dc stop $APP                                              # que nadie escriba ni publique mientras tanto
-dc exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' \
-  < /tmp/gastos-2026-10-18-0315.dump
-rm /tmp/gastos-2026-10-18-0315.dump
+aws rds restore-db-cluster-to-point-in-time --region eu-west-1 --source-db-cluster-identifier gastos \
+  --db-cluster-identifier gastos-restaurado --restore-to-time 2026-10-18T03:15:00Z --use-latest-restorable-time false
+# Free Plan: el restaurado también necesita express configuration (y cuenta para el límite de 2 clústeres)
 ```
+
+Luego, en `infra/entornos/<entorno>.env`, `DB_HOST` y `DATABASE_URL` al endpoint nuevo; `aurora_cluster = "gastos-restaurado"` en `terraform.tfvars` y `terraform apply` (los permisos `rds-db:connect` van por el *resource id* del clúster, que es otro); y desplegar. Cuando todo funciona, se borra el viejo.
 
 **Kafka y el servicio de estadísticas van por delante de la copia** (módulo 85): la secuencia del *outbox* vuelve a su valor de entonces, así que los cambios nuevos nacerían con versiones **más bajas** que las que ya tiene el *consumer* (y las ignoraría), y los movimientos creados después de la copia seguirían en sus totales. Se rehacen desde lo restaurado, como en *staging* (`infra/staging-desde-produccion.sh`):
 
 ```bash
+APP="web worker worker-ocr worker-asistente beat tasks-worker relay estadisticas-api estadisticas-consumidor"
 K="docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092"  # (un alias no vale dentro de una variable)
 for topic in gastos.movimientos gastos.membresias; do $K --delete --if-exists --topic "$topic"; done
 until ! $K --list | grep -qx 'gastos.movimientos\|gastos.membresias'; do sleep 1; done   # el borrado es asíncrono
@@ -71,15 +79,9 @@ dc up -d --no-deps $APP
 dc exec -T web python manage.py publicar_estado      # un evento por cada movimiento y membresía que hay ahora
 ```
 
-**En un servidor nuevo** (recuperación de desastre: un PostgreSQL vacío), antes del `pg_restore`, el rol del *text-to-SQL* (módulo 101). `pg_dump` guarda sus `GRANT` y sus políticas de RLS, pero no el rol, que es del *cluster*, ni sus ajustes ni sus permisos sobre la base de datos. Sin él, la restauración da errores de "*role does not exist*" en esas líneas, la RLS queda activada sin políticas y `migrate` no lo arregla (las migraciones constan como aplicadas):
+Los roles de PostgreSQL (los de la app, el del *text-to-SQL*, el de estadísticas) **viajan con el clúster** en una restauración de Aurora: no hace falta `rehacer_rol_sql`. Sí en un PostgreSQL vacío (con `pg_dump`/`pg_restore`, como en `staging-desde-produccion.sh`): antes del `pg_restore`, `dc run --rm --no-deps migrate python manage.py rehacer_rol_sql`.
 
-```bash
-dc run --rm --no-deps migrate python manage.py rehacer_rol_sql   # idempotente: el rol sin login y sus ajustes
-# … el pg_restore de arriba …
-dc run --rm migrate                                               # migrate, y preparar_rol_sql le pone la contraseña
-```
-
-Ensayo (una vez al trimestre, fuera de producción): restaurar la última copia en un PostgreSQL vacío y comparar recuentos (`select count(*) from finanzas_movimiento`) con producción.
+Ensayo (una vez al trimestre, fuera de producción): restaurar a un punto de ayer en un clúster aparte y comparar recuentos (`select count(*) from finanzas_movimiento`) con producción.
 
 ## Rotar `DJANGO_SECRET_KEY`
 
@@ -108,22 +110,22 @@ Los access y refresh tokens no cambian: son opacos (no van firmados). **Si la cl
 
 Los secretos de la verificación en dos pasos están cifrados en la base de datos con `MFA_CLAVES` (Fernet: cifra la primera, descifran todas). Una copia de la base de datos sin la clave no sirve para generar códigos. Para cambiarla, sin que nadie se quede fuera:
 
-1. `uv run python manage.py generar_clave_mfa` (en tu máquina) y `sops edit infra/secretos/produccion.env`: `MFA_CLAVES=nueva,vieja`. Desplegar. Lo nuevo se cifra con la nueva; lo viejo se sigue leyendo.
+1. `uv run python manage.py generar_clave_mfa` (en tu máquina) y `sops edit infra/secretos/produccion.env`: `MFA_CLAVES=nueva,vieja`; `infra/aws/subir-secretos.sh produccion`. Desplegar. Lo nuevo se cifra con la nueva; lo viejo se sigue leyendo.
 2. `docker compose exec web python manage.py rotar_clave_mfa`: vuelve a cifrar todos los secretos con la nueva.
-3. `MFA_CLAVES=nueva`. Desplegar.
+3. `MFA_CLAVES=nueva` (`sops edit` y `subir-secretos.sh`). Desplegar.
 
 **Si la clave se filtró junto con una copia de la base de datos**, rotar no basta (con las dos, el atacante ya tiene los secretos): hay que desactivar el MFA de todas las cuentas y pedir a cada persona que lo active de nuevo (otro QR).
 
 ## Rotar una clave de age (módulo 86, ejercicio 3)
 
-Cuando alguien deja el equipo, se cambia el secreto `SOPS_AGE_KEY` de un environment o una clave pudo filtrarse:
+Cuando alguien deja el equipo o una clave pudo filtrarse. Desde el módulo 86 (AWS) la clave de un entorno ya no está en GitHub (los secretos los lee la máquina de SSM): solo la tienen las personas que editan los secretos.
 
 ```bash
 age-keygen -o staging-nueva.txt                       # la clave nueva del entorno (pública en la 2ª línea)
 # .sops.yaml: la pública vieja de staging → la nueva
 sops updatekeys -y infra/secretos/staging.env         # quién puede descifrar (con tu clave personal)
 sops rotate -i infra/secretos/staging.env             # y una clave de datos nueva
-# GitHub → Environments → staging → SOPS_AGE_KEY = el contenido de staging-nueva.txt; luego bórralo del disco
+# la privada nueva, al gestor de contraseñas; luego bórrala del disco
 ```
 
 La clave vieja ya no descifra el archivo nuevo, **pero sí todas sus versiones anteriores en git**. Si se filtró, rota también los secretos que contiene (los valores), no solo la clave.
@@ -138,11 +140,16 @@ Todos los usuarios de staging quedan con la contraseña `STAGING_PASSWORD` (en `
 
 ## La cola de OCR crece sin parar
 
+Los tickets, desde el 86b, los lee la Lambda (`TICKETS_COLA=sqs`); `worker-ocr` sigue leyendo los documentos del asistente (módulo 100b).
+
 ```bash
-dc exec rabbitmq rabbitmqctl list_queues name messages consumers   # ocr con muchos mensajes y 0-1 consumidores
-dc logs --since 30m worker-ocr | tail -50                         # ¿errores de la IA (cuota, clave)?
-dc restart worker-ocr
+aws sqs get-queue-attributes --region eu-west-1 --attribute-names ApproximateNumberOfMessages \
+  --queue-url "$(aws sqs get-queue-url --queue-name gastos-tickets-produccion --query QueueUrl --output text)"
+aws logs tail /aws/lambda/gastos-tickets-produccion --since 30m          # ¿errores de la IA (cuota, clave)? ¿la API?
+dc exec rabbitmq rabbitmqctl list_queues name messages consumers        # la cola ocr de los documentos
 ```
+
+**La alarma de la DLQ** (un email de SNS): hay tickets que fallaron 3 veces. Mira por qué en los logs de la Lambda; arreglado, devuélvelos a la cola (consola de SQS → la DLQ → *Start DLQ redrive*). Mientras tanto siguen en "procesando", y el barrido de *beat* los reencola cada hora (a `error` tras 8 intentos).
 
 Si la IA está caída o sin cuota, los tickets se reintentan solos y acaban en "Revisar" en el *backoffice* (Soporte → Tickets atascados), desde donde se reprocesan.
 
@@ -154,7 +161,7 @@ docker image prune -a -f --filter "until=168h"   # imágenes de versiones de hac
 docker builder prune -f
 ```
 
-Los logs de los contenedores rotan solos (10 MB × 3 por servicio). Si es PostgreSQL: `dc exec db psql -U gastos -c "select pg_size_pretty(pg_database_size('gastos'))"`.
+Los logs de los contenedores rotan solos (10 MB × 3 por servicio). La base de datos no está en este disco (Aurora): su límite es 1 GB por clúster en el Free Plan, `select pg_size_pretty(pg_database_size(current_database()))` con `dc exec web python manage.py dbshell`.
 
 ## El asistente (módulos 93-107)
 
@@ -197,7 +204,7 @@ Las cuotas (módulo 98) ya cortan a cada persona y a cada hogar; un gasto que se
 Si se ha filtrado o toca rotarla. Sin cortes: los dos proveedores admiten dos claves activas a la vez.
 
 1. Crear la nueva en la consola del proveedor (con su límite de gasto). No borrar aún la vieja.
-2. En tu máquina, `sops edit infra/secretos/produccion.env`: la nueva en `GROQ_API_KEY` (o `ANTHROPIC_API_KEY`). Commit y PR. Nunca en un *commit* en claro, en un *log* ni en un *cassette*.
+2. En tu máquina, `sops edit infra/secretos/produccion.env`: la nueva en `GROQ_API_KEY` (o `ANTHROPIC_API_KEY`), y `infra/aws/subir-secretos.sh produccion`. Commit y PR. Nunca en un *commit* en claro, en un *log* ni en un *cassette*.
 3. Desplegar: el `.env` se regenera y `desplegar.sh` recrea `web`, `worker-asistente` y los demás con la nueva.
 4. Comprobar que contesta (`interruptor_asistente estado`, una pregunta en el chat) y **revocar la vieja** en la consola. Si se filtró, revócala ya en el paso 1: unos minutos de 503 son mejores que una clave ajena gastando a tu nombre.
 
@@ -206,5 +213,6 @@ Staging tiene su propia clave (`infra/secretos/staging.env`), con su límite de 
 ## Contactos y accesos
 
 - Errores: Sentry (proyecto `gastos`). Disponibilidad: UptimeRobot. Copias y tareas: Healthchecks.io.
-- Secretos: cifrados en el repositorio (`infra/secretos/`, SOPS + age). Las claves age: la tuya en el gestor de contraseñas ("Gastos — clave age personal"); las de cada entorno, en GitHub → Settings → Environments → `staging`/`produccion` → `SOPS_AGE_KEY` (y una copia en el gestor).
+- Secretos: cifrados en el repositorio (`infra/secretos/`, SOPS + age) y, para que los lean la máquina y la Lambda, en SSM Parameter Store (`/gastos/<entorno>/`, con `infra/aws/subir-secretos.sh`). Las claves age, solo en el gestor de contraseñas ("Gastos — clave age personal" y la de cada entorno): GitHub no tiene ninguna.
+- AWS: tu usuario de IAM Identity Center (`aws configure sso`, perfil `gastos`); GitHub entra con OIDC (rol `gastos-despliegue`), sin claves. Alarmas y costes: el email de `alertas_email`.
 - Rotar el secreto entre Vercel y Caddy (`ORIGEN_SECRETO`): `sops edit` → `terraform apply` con `version_secretos` + 1 (Vercel) → desplegar el entorno (Caddy). Entre los dos pasos, la web de ese entorno recibe 403 de la API: hazlo seguido.

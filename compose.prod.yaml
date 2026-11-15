@@ -1,7 +1,8 @@
-# compose.prod.yaml — un ENTORNO de Gastos en la VM (módulos 64, 68, 83 y 86)
+# compose.prod.yaml — un ENTORNO de Gastos en la EC2 (módulos 64, 83 y 86)
 # Módulo 86: el mismo archivo para producción y staging. Cada uno en su directorio (/opt/gastos/produccion,
-# /opt/gastos/staging) con su .env, que da el nombre del proyecto: contenedores, volúmenes y red propios
-# (gastos_pgdata, gastos-staging_pgdata…). Producción sigue llamándose "gastos": los volúmenes del módulo 83.
+# /opt/gastos/staging) con su .env, que da el nombre del proyecto: contenedores, volúmenes y red propios.
+# La base de datos no está aquí: es Aurora (fuera de la máquina, con IAM). Lo que queda en la máquina es de paso
+# (Redis, RabbitMQ, Kafka): se puede destruir y crear otra sin perder datos.
 # La puerta (Caddy, puertos 80/443) ya no está aquí: es compartida, compose.edge.yaml.
 name: ${COMPOSE_PROJECT_NAME:?Falta COMPOSE_PROJECT_NAME en .env (gastos o gastos-staging)}
 x-backend: &backend
@@ -9,7 +10,6 @@ x-backend: &backend
   env_file: .env
   restart: unless-stopped
   depends_on:
-    db: { condition: service_healthy }
     redis: { condition: service_started }
     rabbitmq: { condition: service_healthy }
   healthcheck:
@@ -27,12 +27,14 @@ x-tras-migrar: &tras-migrar
   rabbitmq: { condition: service_healthy }
 
 # Módulo 85: el servicio de estadísticas (FastAPI). Su propia imagen, su propia base de datos (en el mismo
-# PostgreSQL, con su propio usuario) y su propia configuración: no recibe el .env de Django.
+# clúster de Aurora, con su propio usuario y sin contraseña: IAM) y su propia configuración: no recibe el .env de Django.
 x-estadisticas: &estadisticas
   image: ghcr.io/${GHCR_OWNER}/gastos-estadisticas:${VERSION:-latest}
   restart: unless-stopped
   environment: &estadisticas-entorno
-    DATABASE_URL: postgresql+psycopg://estadisticas:${ESTADISTICAS_DB_PASSWORD}@db:5432/estadisticas
+    DATABASE_URL: postgresql+psycopg://${ESTADISTICAS_DB_USUARIO}@${DB_HOST}:5432/${ESTADISTICAS_DB_USUARIO}
+    DB_IAM: "true" # módulo 86: un token de IAM por conexión, con el rol de la EC2
+    AWS_REGION: ${AWS_REGION}
     KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     JWT_JWKS_URL: http://web:8000/api/v1/auth/jwks/ # las públicas de Django, por la red interna
     PUBLICAR_DOCS: "false" # sin /estadisticas/docs ni openapi.json en producción (Django tampoco publica el suyo)
@@ -192,29 +194,13 @@ services:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
 
-  estadisticas-bd: # crea (si no existen) el usuario y la base de datos del servicio, y termina
-    image: postgres:17
-    restart: "no"
-    environment:
-      PGHOST: db
-      PGUSER: ${POSTGRES_USER}
-      PGPASSWORD: ${POSTGRES_PASSWORD}
-      PGDATABASE: ${POSTGRES_DB}
-      ESTADISTICAS_DB_PASSWORD: ${ESTADISTICAS_DB_PASSWORD}
-    volumes: ["./infra/estadisticas-bd.sh:/estadisticas-bd.sh:ro"]
-    command: ["sh", "/estadisticas-bd.sh"]
-    depends_on:
-      db: { condition: service_healthy }
-
   estadisticas-migrate:
     <<: *estadisticas
     environment:
       <<: *estadisticas-entorno
       OTEL_ENABLED: "false"
-    command: ["alembic", "upgrade", "head"]
+    command: ["alembic", "upgrade", "head"] # su base de datos y su usuario: infra/aws/preparar-aurora.sh
     restart: "no"
-    depends_on:
-      estadisticas-bd: { condition: service_completed_successfully }
 
   estadisticas-api:
     <<: *estadisticas
@@ -266,20 +252,6 @@ services:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
 
-  db:
-    image: pgvector/pgvector:pg17 # postgres:17 con pgvector (módulo 100); el volumen de datos sirve tal cual
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    volumes: [pgdata:/var/lib/postgresql/data]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 10s
-      retries: 10
-    shm_size: 256mb
-
   redis: # caché, channel layer y resultados de Celery
     image: redis:7-alpine
     restart: unless-stopped
@@ -305,6 +277,5 @@ networks:
 
 volumes:
   kafkadata: # módulo 85
-  pgdata:
   redisdata:
   rabbitdata:

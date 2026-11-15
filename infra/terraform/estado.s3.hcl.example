@@ -1,0 +1,6 @@
+# infra/terraform/estado.s3.hcl.example — dónde guardar el estado de Terraform (módulo 86). Cópialo a estado.s3.hcl
+# y: terraform init -backend-config=estado.s3.hcl
+# El bucket lo crea UNA vez infra/aws/crear-estado.sh (el estado no puede guardarse en algo que él mismo crea):
+# privado, cifrado y con versionado (un estado roto se recupera de la versión anterior).
+bucket = "gastos-tfstate-ID_DE_TU_CUENTA" # los nombres de bucket son globales: con tu ID de cuenta, no choca
+region = "eu-west-1"

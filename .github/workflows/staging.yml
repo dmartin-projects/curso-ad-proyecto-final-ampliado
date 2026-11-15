@@ -32,7 +32,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha }} # el commit que pasó el CI, no el último de main
-      - uses: docker/setup-qemu-action@v3 # arm64 emulado: la VM gratuita de Oracle es ARM
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -47,7 +46,7 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.contexto }}
-          platforms: linux/arm64,linux/amd64
+          platforms: linux/amd64 # la EC2 (m7i-flex) es x86_64
           push: true
           tags: ghcr.io/${{ github.repository_owner }}/gastos-${{ matrix.nombre }}:${{ steps.etiqueta.outputs.version }}
           cache-from: type=gha,scope=${{ matrix.nombre }}
@@ -56,50 +55,49 @@ jobs:
   backend:
     needs: imagenes
     runs-on: ubuntu-latest
-    environment: staging # sus secretos: SOPS_AGE_KEY (la clave de staging), SERVIDOR_*
+    environment: staging # el rol de AWS solo se lo da a los jobs de este environment (github.tf)
+    permissions:
+      contents: read
+      id-token: write # el token OIDC que se cambia por credenciales de AWS de una hora: ni una clave guardada
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      BUCKET: ${{ vars.AWS_BUCKET_DESPLIEGUES }}
+      ECR_LAMBDA: ${{ vars.AWS_ECR_LAMBDA }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
-      - name: Instalar SOPS
-        run: |
-          curl -fsSLo /usr/local/bin/sops https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64
-          # Su suma, la de sops-v3.13.3.checksums.txt: este binario va a descifrar los secretos, y una descarga
-          # cambiada por el camino (o una release sustituida) no debe llegar a ejecutarse
-          echo "e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b  /usr/local/bin/sops" | sha256sum -c -
-          chmod +x /usr/local/bin/sops
-      - name: Generar el .env (configuración + secretos descifrados)
+      - name: Etiqueta del commit
+        id: etiqueta
         env:
-          SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
-        run: |
-          umask 077
-          { cat infra/entornos/staging.env; sops decrypt infra/secretos/staging.env; } > entorno.env
-      - name: Preparar SSH (sin actions de terceros, la clave no sale de este runner)
-        env:
-          SSH_KEY: ${{ secrets.SERVIDOR_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.SERVIDOR_KNOWN_HOSTS }} # la huella de la VM: sin ella, ssh confiaría en quien conteste
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/despliegue && chmod 600 ~/.ssh/despliegue
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-      - name: Copiar al servidor
-        env:
-          SERVIDOR: ${{ secrets.SERVIDOR_USUARIO }}@${{ secrets.SERVIDOR_HOST }}
-        run: |
-          tar -cf - entorno.env compose.prod.yaml compose.edge.yaml infra/Caddyfile infra/desplegar.sh infra/backup.sh \
-              infra/estadisticas-bd.sh infra/observabilidad/otelcol.prod.yaml \
-            | ssh -i ~/.ssh/despliegue -o StrictHostKeyChecking=yes "$SERVIDOR" "tar -xf - -C /opt/gastos/staging"
-      - name: Desplegar
-        env:
-          SERVIDOR: ${{ secrets.SERVIDOR_USUARIO }}@${{ secrets.SERVIDOR_HOST }}
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          [[ $SHA =~ ^[0-9a-f]{40}$ ]] || { echo "::error::SHA no válido: $SHA"; exit 1; } # la orden remota es texto
-          ssh -i ~/.ssh/despliegue -o StrictHostKeyChecking=yes "$SERVIDOR" \
-            "cd /opt/gastos/staging && install -m 600 entorno.env .env && rm entorno.env && VERSION=sha-${SHA::7} ./infra/desplegar.sh"
-      - name: Borrar el .env y la clave del runner
-        if: always()
-        run: rm -f entorno.env ~/.ssh/despliegue
+          [[ $SHA =~ ^[0-9a-f]{40}$ ]] || { echo "::error::SHA no válido: $SHA"; exit 1; }
+          echo "version=sha-${SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROL_DESPLIEGUE }} # terraform output github
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: aws-actions/amazon-ecr-login@v2
+      - uses: docker/setup-buildx-action@v3
+      # Módulo 86b: la imagen de la Lambda de los tickets, a ECR (Lambda no lee de GHCR). La misma para producción
+      - uses: docker/build-push-action@v6
+        with:
+          context: backend
+          target: lambda
+          platforms: linux/amd64
+          provenance: false # Lambda solo acepta una imagen, no un índice con la attestation al lado
+          push: true
+          tags: ${{ vars.AWS_ECR_LAMBDA }}:${{ steps.etiqueta.outputs.version }}
+          cache-from: type=gha,scope=lambda
+          cache-to: type=gha,mode=max,scope=lambda
+      # Sin SSH ni secretos en GitHub: el paquete a S3 y la EC2 lo despliega por SSM Run Command, con los secretos
+      # que lee de SSM con SU rol. Si la máquina está apagada, queda como la versión que levantará al encenderla
+      - name: Desplegar
+        env:
+          VERSION: ${{ steps.etiqueta.outputs.version }} # por variable, no dentro del texto del script
+          IMAGEN_LAMBDA: ${{ steps.etiqueta.outputs.version }}
+        run: infra/aws/desplegar-por-ssm.sh staging "$VERSION"
 
   frontend:
     needs: backend # el frontend nuevo, cuando su API ya está

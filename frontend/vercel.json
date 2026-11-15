@@ -29,7 +29,7 @@
         "Referrer-Policy": "same-origin",
         "X-Frame-Options": "DENY",
         "Permissions-Policy": "geolocation=(), microphone=()",
-        "Content-Security-Policy": "default-src 'self'; script-src 'self'; worker-src 'self'; img-src 'self' data: blob: https://*.r2.cloudflarestorage.com; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' wss://api.gastos.tudominio.com wss://api.staging.gastos.tudominio.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+        "Content-Security-Policy": "default-src 'self'; script-src 'self'; worker-src 'self'; img-src 'self' data: blob: https://*.s3.eu-west-1.amazonaws.com; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' wss://api.gastos.tudominio.com wss://api.staging.gastos.tudominio.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
         "Cache-Control": "no-cache"
       },
       "continue": true

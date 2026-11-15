@@ -1,21 +1,28 @@
 # infra/terraform/versions.tf — Terraform y sus providers (módulo 86)
 terraform {
-  required_version = ">= 1.12" # 1.10: ephemeral; 1.11: atributos write-only; 1.12: backend "oci"
+  required_version = ">= 1.11" # 1.10: ephemeral; 1.11: atributos write-only
 
   required_providers {
-    oci       = { source = "oracle/oci", version = "~> 9.11" }
+    aws       = { source = "hashicorp/aws", version = "~> 6.73" }
     vercel    = { source = "vercel/vercel", version = "~> 5.24" }
     hostinger = { source = "hostinger/hostinger", version = "~> 0.1.7" } # 0.x: versión fija, revisa antes de subir
   }
 
-  # El estado, en Object Storage de Oracle (Always Free), con bloqueo: dos "apply" a la vez no se pisan.
-  # Configuración parcial: bucket, namespace y región en estado.oci.hcl (terraform init -backend-config=…).
-  backend "oci" {}
+  # El estado, en S3 con bloqueo NATIVO (use_lockfile, Terraform 1.10+): dos "apply" a la vez no se pisan, y ya no
+  # hace falta la tabla de DynamoDB de antes. Configuración parcial: bucket y región en estado.s3.hcl
+  # (terraform init -backend-config=estado.s3.hcl). El bucket lo crea infra/aws/crear-estado.sh, una vez.
+  backend "s3" {
+    key          = "gastos/terraform.tfstate"
+    encrypt      = true
+    use_lockfile = true
+  }
 }
 
-provider "oci" {
-  region              = var.oci_region
-  config_file_profile = var.oci_perfil # ~/.oci/config: la API key de tu usuario de Oracle
+provider "aws" {
+  region = var.region # las credenciales: las de tu usuario (aws configure sso) o, en GitHub, las del rol OIDC
+  default_tags {
+    tags = { proyecto = "gastos", gestionado = "terraform" } # para filtrar en la factura y en el monitor de costes
+  }
 }
 
 provider "vercel" {

@@ -12,6 +12,28 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     uv sync --locked --no-install-project --no-dev
 
+############ Módulo 86b: la Lambda que lee los tickets (docker build --target lambda) ############
+# Antes que la imagen final a propósito: sin --target, Docker construye la ÚLTIMA etapa, y esa es la de la web.
+FROM builder AS builder-lambda
+RUN --mount=type=cache,target=/root/.cache/uv \
+    --mount=type=bind,source=uv.lock,target=uv.lock \
+    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
+    uv sync --locked --no-install-project --no-dev --group lambda
+
+FROM python:3.13-slim AS lambda
+# Solo el OCR: ni WeasyPrint, ni el modelo de embeddings (la Lambda no los usa, y cada MB es arranque en frío)
+RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-spa libpq5 \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+# Lambda monta el sistema de archivos de solo lectura salvo /tmp: las cachés y los temporales de Tesseract, ahí
+ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 XDG_CACHE_HOME=/tmp/.cache \
+    DJANGO_SETTINGS_MODULE=config.settings.lambda_
+COPY --from=builder-lambda /app/.venv /app/.venv
+COPY . /app
+# El Runtime Interface Client habla con la API de Lambda: así una imagen propia (Debian, con Tesseract) es una Lambda
+ENTRYPOINT ["python", "-m", "awslambdaric"]
+CMD ["tickets.infrastructure.lambda_.handler.manejar"]
+
 ############ Etapa 2: imagen final ############
 FROM python:3.13-slim AS runtime
 

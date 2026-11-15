@@ -55,4 +55,8 @@ class ITicketCommandRepository(ABC):
     def leer_archivo(self, ticket: Ticket) -> bytes: ...
 
     @abstractmethod
+    def url_del_archivo(self, ticket: Ticket) -> str:
+        """Una URL firmada para descargar el archivo sin credenciales (módulo 86b: la Lambda). Caduca en minutos."""
+
+    @abstractmethod
     def eliminar(self, ticket: Ticket) -> None: ...

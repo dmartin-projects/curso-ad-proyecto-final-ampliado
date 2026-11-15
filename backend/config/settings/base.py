@@ -496,6 +496,11 @@ IA_MODELO = env("IA_MODELO", default="gemini-3.8-flash")
 IA_TIMEOUT = env.float("IA_TIMEOUT", default=30.0)
 TICKETS_UMBRAL_CONFIANZA = env.float("TICKETS_UMBRAL_CONFIANZA", default=0.8)
 TICKETS_TAMANO_MAXIMO = 10 * 1024 * 1024  # 10 MB
+# Módulo 86b: quién lee los tickets. "celery" (el worker con Tesseract de la misma máquina) o "sqs" (una cola SQS que
+# lee una Lambda, que devuelve lo leído a la API firmando con TICKETS_LAMBDA_SECRETO)
+TICKETS_COLA = env("TICKETS_COLA", default="celery")
+TICKETS_SQS_URL = env("TICKETS_SQS_URL", default="")
+TICKETS_LAMBDA_SECRETO = env("TICKETS_LAMBDA_SECRETO", default="")  # sin él, la API de la Lambda no deja entrar a nadie
 
 # ── Asistente: el agente de IA (Parte 7) ──
 # Cualquier API compatible con Chat Completions. Por defecto, Groq (capa gratuita; la clave: console.groq.com/keys).

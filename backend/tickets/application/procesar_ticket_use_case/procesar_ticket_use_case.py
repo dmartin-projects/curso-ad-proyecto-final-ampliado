@@ -2,18 +2,16 @@
 from core.application.ports.i_publicador_eventos import IPublicadorEventos
 from core.application.ports.i_reloj import IReloj
 from core.application.ports.i_unidad_de_trabajo import IUnidadDeTrabajo
-from core.domain.vo.actor import Actor
 from tickets.application.ports.i_extractor_de_datos import IExtractorDeDatos
 from tickets.application.ports.i_gastos import IGastos
 from tickets.application.ports.i_lector_de_tickets import ILectorDeTickets
 from tickets.application.procesar_ticket_use_case.dtos.procesar_ticket_input_dto import ProcesarTicketInputDTO
 from tickets.application.procesar_ticket_use_case.i_procesar_ticket_use_case import IProcesarTicketUseCase
+from tickets.application.shared.aplicador_de_lectura import AplicadorDeLectura
 from tickets.domain.bo.ticket import Ticket
 from tickets.domain.enums.estado_ticket import EstadoTicket
-from tickets.domain.events.ticket_terminado_event import TicketTerminadoEvent
 from tickets.domain.exceptions.datos_ilegibles_exception import DatosIlegiblesException
 from tickets.domain.repositories.i_ticket_command_repository import ITicketCommandRepository
-from tickets.domain.services.motivos_de_revision import motivos_de_revision
 
 
 class ProcesarTicketUseCase(IProcesarTicketUseCase):
@@ -38,7 +36,9 @@ class ProcesarTicketUseCase(IProcesarTicketUseCase):
         umbral_confianza: float,
     ):
         self.tickets, self.lector, self.extractor, self.gastos = tickets, lector, extractor, gastos
-        self.eventos, self.uow, self.reloj, self.umbral = eventos, uow, reloj, umbral_confianza
+        self.aplicador = AplicadorDeLectura(
+            tickets=tickets, gastos=gastos, eventos=eventos, uow=uow, reloj=reloj, umbral_confianza=umbral_confianza
+        )
 
     def _leer(self, ticket: Ticket) -> tuple[str, bytes | None]:
         """El texto (el de un intento anterior, si sirvió) y la imagen solo si el OCR no ha leído nada útil."""
@@ -58,32 +58,6 @@ class ProcesarTicketUseCase(IProcesarTicketUseCase):
         try:
             datos = self.extractor.extraer(texto, self.gastos.nombres_de_categorias(ticket.hogar_id), imagen)
         except DatosIlegiblesException as e:  # reintentar no lo arreglará: que lo complete la persona
-            with self.uow:
-                if self.tickets.terminar_sin_gasto(
-                    ticket_id, EstadoTicket.REVISAR, str(e.mensaje)[:1000], self.reloj.ahora()
-                ):
-                    self.eventos.publicar(TicketTerminadoEvent(ticket_id))
+            self.aplicador.sin_datos(ticket_id, EstadoTicket.REVISAR, str(e.mensaje))
             return EstadoTicket.REVISAR
-        with self.uow:
-            ticket = self.tickets.bloquear(ticket_id)
-            if ticket.estado != EstadoTicket.PROCESANDO:
-                return ticket.estado  # otro worker ya lo terminó
-            motivos = motivos_de_revision(datos, hoy=self.reloj.hoy(), umbral=self.umbral)
-            gasto = None
-            if datos.total is not None:  # sin total no hay gasto: lo completará la persona al confirmar
-                gasto = self.gastos.apuntar(
-                    hogar_id=ticket.hogar_id,
-                    actor=Actor.sistema(en_nombre_de=ticket.subido_por_id),  # el gasto, a nombre de quien lo subió
-                    cuenta_id=ticket.cuenta_id,
-                    fecha=datos.fecha or self.reloj.hoy(),
-                    total=datos.total,
-                    concepto=datos.comercio or "Ticket",
-                    comercio=datos.comercio,
-                    nif=datos.nif,
-                    categoria_sugerida=datos.categoria,
-                    revisado=not motivos,
-                )
-            ticket.aplicar(datos, motivos, gasto, self.reloj.ahora())
-            self.tickets.guardar(ticket)
-            self.eventos.publicar(TicketTerminadoEvent(ticket.id))
-        return ticket.estado
+        return self.aplicador.con_datos(ticket_id, datos)

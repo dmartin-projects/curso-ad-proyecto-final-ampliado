@@ -11,7 +11,7 @@ from tickets.domain.enums.estado_ticket import EstadoTicket
 from tickets.infrastructure import container
 from tickets.infrastructure.ia.configuracion_ia_exception import ConfiguracionIAException
 from tickets.infrastructure.ia.transitorio_ia_exception import TransitorioIAException
-from tickets.infrastructure.messaging.publicador_eventos_django import PROCESAR_TICKET
+from tickets.infrastructure.messaging.cola_de_tickets_celery import PROCESAR_TICKET
 
 logger = logging.getLogger(__name__)
 

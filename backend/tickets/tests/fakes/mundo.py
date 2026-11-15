@@ -13,7 +13,12 @@ from core.tests.fakes.unidad_de_trabajo_fake import UnidadDeTrabajoFake
 from tickets.application.borrar_ticket_use_case.borrar_ticket_use_case import BorrarTicketUseCase
 from tickets.application.confirmar_ticket_use_case.confirmar_ticket_use_case import ConfirmarTicketUseCase
 from tickets.application.desatascar_ticket_use_case.desatascar_ticket_use_case import DesatascarTicketUseCase
+from tickets.application.entregar_lectura_use_case.entregar_lectura_use_case import EntregarLecturaUseCase
+from tickets.application.leer_ticket_en_remoto_use_case.leer_ticket_en_remoto_use_case import (
+    LeerTicketEnRemotoUseCase,
+)
 from tickets.application.procesar_ticket_use_case.procesar_ticket_use_case import ProcesarTicketUseCase
+from tickets.application.reclamar_para_leer_use_case.reclamar_para_leer_use_case import ReclamarParaLeerUseCase
 from tickets.application.reprocesar_ticket_use_case.reprocesar_ticket_use_case import ReprocesarTicketUseCase
 from tickets.application.rescatar_tickets_atascados_use_case.rescatar_tickets_atascados_use_case import (
     RescatarTicketsAtascadosUseCase,
@@ -22,6 +27,7 @@ from tickets.application.subir_ticket_use_case.subir_ticket_use_case import Subi
 from tickets.application.terminar_sin_gasto_use_case.terminar_sin_gasto_use_case import TerminarSinGastoUseCase
 from tickets.domain.bo.ticket import Ticket
 from tickets.domain.enums.estado_ticket import EstadoTicket
+from tickets.tests.fakes.api_de_tickets_fake import ApiDeTicketsFake
 from tickets.tests.fakes.extractor_de_datos_fake import ExtractorDeDatosFake
 from tickets.tests.fakes.gastos_fake import GastosFake
 from tickets.tests.fakes.lector_de_tickets_fake import LectorDeTicketsFake
@@ -59,6 +65,13 @@ class Mundo:
         self.borrar = BorrarTicketUseCase(**comun)
         self.rescatar = RescatarTicketsAtascadosUseCase(reloj=RelojFake(HOY, AHORA), **comun)
         self.desatascar = DesatascarTicketUseCase(auditoria=self.auditoria, reloj=RelojFake(HOY, AHORA), **comun)
+        # Módulo 86b: las dos mitades del lado de la app, y la Lambda, que habla con ellas por una API en memoria
+        self.reclamar_para_leer = ReclamarParaLeerUseCase(tickets=self.tickets, gastos=self.gastos)
+        self.entregar = EntregarLecturaUseCase(
+            gastos=self.gastos, reloj=RelojFake(HOY, AHORA), umbral_confianza=umbral, **comun
+        )
+        self.api = ApiDeTicketsFake(self)
+        self.leer_en_remoto = LeerTicketEnRemotoUseCase(api=self.api, lector=self.lector, extractor=self.extractor)
 
     def ticket(self, estado=EstadoTicket.PENDIENTE, hogar_id=HOGAR, **extra) -> Ticket:
         """Un ticket ya subido (sin pasar por SubirTicketUseCase: así cada test prueba UN use case)."""

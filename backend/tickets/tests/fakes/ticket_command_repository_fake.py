@@ -73,5 +73,8 @@ class TicketCommandRepositoryFake(AlmacenEnMemoria, ITicketCommandRepository):
     def leer_archivo(self, ticket):
         return self.archivos[ticket.archivo]
 
+    def url_del_archivo(self, ticket):
+        return f"https://s3.example.com/{ticket.archivo}?firma=x"
+
     def eliminar(self, ticket):
         self._datos.pop(ticket.id, None)

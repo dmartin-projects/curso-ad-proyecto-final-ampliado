@@ -72,6 +72,12 @@ def test_crear_obtener_y_repetido(entorno):
     assert nuevo(entorno, huella="h2").id  # tras el error, se puede seguir guardando (savepoint)
 
 
+def test_la_url_del_archivo_lleva_a_ese_archivo(entorno):
+    """Módulo 86b: la que se da a la Lambda (en producción, firmada por S3 y con caducidad)."""
+    t = nuevo(entorno)
+    assert t.archivo.rsplit("/", 1)[-1].split(".")[0] in entorno.tickets.url_del_archivo(t)
+
+
 def test_reclamar_es_condicional(entorno):
     t = nuevo(entorno)
     assert entorno.tickets.reclamar(t.id).intentos == 1

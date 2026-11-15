@@ -104,5 +104,9 @@ class TicketCommandRepositoryORM(ITicketCommandRepository):
         with TicketModel.objects.get(pk=ticket.id).archivo.open("rb") as f:
             return f.read()
 
+    def url_del_archivo(self, ticket: Ticket) -> str:
+        # En producción, S3 con querystring_auth: firmada y con caducidad (querystring_expire, 5 min)
+        return TicketModel.objects.get(pk=ticket.id).archivo.url
+
     def eliminar(self, ticket: Ticket) -> None:
         TicketModel.objects.filter(pk=ticket.id).delete()

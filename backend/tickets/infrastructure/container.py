@@ -16,13 +16,25 @@ from tickets.application.contar_tickets_atascados_use_case.i_contar_tickets_atas
 )
 from tickets.application.desatascar_ticket_use_case.desatascar_ticket_use_case import DesatascarTicketUseCase
 from tickets.application.desatascar_ticket_use_case.i_desatascar_ticket_use_case import IDesatascarTicketUseCase
+from tickets.application.entregar_lectura_use_case.entregar_lectura_use_case import EntregarLecturaUseCase
+from tickets.application.entregar_lectura_use_case.i_entregar_lectura_use_case import IEntregarLecturaUseCase
+from tickets.application.leer_ticket_en_remoto_use_case.i_leer_ticket_en_remoto_use_case import (
+    ILeerTicketEnRemotoUseCase,
+)
+from tickets.application.leer_ticket_en_remoto_use_case.leer_ticket_en_remoto_use_case import (
+    LeerTicketEnRemotoUseCase,
+)
 from tickets.application.listar_tickets_use_case.i_listar_tickets_use_case import IListarTicketsUseCase
 from tickets.application.listar_tickets_use_case.listar_tickets_use_case import ListarTicketsUseCase
 from tickets.application.obtener_ticket_use_case.i_obtener_ticket_use_case import IObtenerTicketUseCase
 from tickets.application.obtener_ticket_use_case.obtener_ticket_use_case import ObtenerTicketUseCase
+from tickets.application.ports.i_api_de_tickets import IApiDeTickets
+from tickets.application.ports.i_cola_de_tickets import IColaDeTickets
 from tickets.application.ports.i_lector_de_tickets import ILectorDeTickets
 from tickets.application.procesar_ticket_use_case.i_procesar_ticket_use_case import IProcesarTicketUseCase
 from tickets.application.procesar_ticket_use_case.procesar_ticket_use_case import ProcesarTicketUseCase
+from tickets.application.reclamar_para_leer_use_case.i_reclamar_para_leer_use_case import IReclamarParaLeerUseCase
+from tickets.application.reclamar_para_leer_use_case.reclamar_para_leer_use_case import ReclamarParaLeerUseCase
 from tickets.application.reprocesar_ticket_use_case.i_reprocesar_ticket_use_case import IReprocesarTicketUseCase
 from tickets.application.reprocesar_ticket_use_case.reprocesar_ticket_use_case import ReprocesarTicketUseCase
 from tickets.application.rescatar_tickets_atascados_use_case.i_rescatar_tickets_atascados_use_case import (
@@ -39,12 +51,21 @@ from tickets.infrastructure.database.repositories.ticket_command_repository_orm 
 from tickets.infrastructure.database.repositories.ticket_query_service_orm import TicketQueryServiceORM
 from tickets.infrastructure.finanzas.gastos_en_finanzas import GastosEnFinanzas
 from tickets.infrastructure.ia.extractor_ia import ExtractorIA
+from tickets.infrastructure.messaging.cola_de_tickets_celery import ColaDeTicketsCelery
+from tickets.infrastructure.messaging.cola_de_tickets_sqs import ColaDeTicketsSqs
 from tickets.infrastructure.messaging.publicador_eventos_django import PublicadorEventosDjango
 from tickets.infrastructure.ocr.lector_tesseract import LectorTesseract
+from tickets.infrastructure.remoto.api_de_tickets_http import ApiDeTicketsHttp
+
+
+def cola_de_tickets() -> IColaDeTickets:
+    """Módulo 86b: quién lee los tickets subidos. TICKETS_COLA = "celery" (el worker con Tesseract) o "sqs" (la
+    Lambda). Lo único que cambia entre las dos: este adapter. Los use cases no lo saben."""
+    return ColaDeTicketsSqs() if settings.TICKETS_COLA == "sqs" else ColaDeTicketsCelery()
 
 
 def _transaccion_y_eventos() -> dict:
-    return {"uow": UnidadDeTrabajoDjango(), "eventos": PublicadorEventosDjango()}
+    return {"uow": UnidadDeTrabajoDjango(), "eventos": PublicadorEventosDjango(cola_de_tickets())}
 
 
 def subir_ticket() -> ISubirTicketUseCase:
@@ -122,3 +143,27 @@ def lector_de_tickets() -> ILectorDeTickets:
     """Módulo 97: el OCR, para el asistente (los adjuntos del chat). Lo que tickets ofrece es el port: quién lee y cómo
     (Tesseract, la capa de texto de un PDF) sigue siendo cosa suya."""
     return LectorTesseract()
+
+
+# ── Módulo 86b: la lectura en una Lambda. Las dos mitades del lado de la app (las llama la API firmada)… ──
+def reclamar_para_leer() -> IReclamarParaLeerUseCase:
+    return ReclamarParaLeerUseCase(tickets=TicketCommandRepositoryORM(), gastos=GastosEnFinanzas())
+
+
+def entregar_lectura() -> IEntregarLecturaUseCase:
+    return EntregarLecturaUseCase(
+        tickets=TicketCommandRepositoryORM(),
+        gastos=GastosEnFinanzas(),
+        reloj=RelojDjango(),
+        umbral_confianza=settings.TICKETS_UMBRAL_CONFIANZA,
+        **_transaccion_y_eventos(),
+    )
+
+
+# …y lo que corre en la Lambda: sin base de datos, habla con la app por la API
+def api_de_tickets() -> IApiDeTickets:
+    return ApiDeTicketsHttp(origen=settings.TICKETS_API_URL, secreto=settings.TICKETS_LAMBDA_SECRETO)
+
+
+def leer_ticket_en_remoto() -> ILeerTicketEnRemotoUseCase:
+    return LeerTicketEnRemotoUseCase(api=api_de_tickets(), lector=LectorTesseract(), extractor=ExtractorIA())

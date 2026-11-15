@@ -1,0 +1,58 @@
+# tickets/infrastructure/api/v1/views/lectura_remota_views.py — la API de la Lambda de los tickets (módulo 86b)
+"""Dos vistas, solo para la Lambda: sin sesión ni JWT, con la petición firmada (PeticionFirmada). La Lambda no tiene
+permisos sobre la base de datos ni sobre S3: todo lo que necesita se lo da esta API, y lo que lee se lo devuelve."""
+
+from rest_framework import status
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from core.infrastructure.api.permissions.peticion_firmada import PeticionFirmada
+from tickets.application.entregar_lectura_use_case.dtos.entregar_lectura_input_dto import EntregarLecturaInputDTO
+from tickets.application.reclamar_para_leer_use_case.dtos.reclamar_para_leer_input_dto import ReclamarParaLeerInputDTO
+from tickets.domain.exceptions.ticket_no_encontrado_exception import TicketNoEncontradoException
+from tickets.infrastructure import container
+from tickets.infrastructure.api.v1.serializers.entregar_lectura_serializer import EntregarLecturaSerializer
+from tickets.infrastructure.ia.extractor_ia import a_datos
+
+
+class _DeLaLambda(APIView):
+    authentication_classes: list = []  # ni sesión ni JWT (ni CSRF, que va con la sesión): la firma
+    permission_classes = [PeticionFirmada]
+    secreto_ajuste = "TICKETS_LAMBDA_SECRETO"
+    throttle_classes: list = []  # la limita la concurrencia reservada de la Lambda, no un usuario
+    schema = None  # fuera del OpenAPI público
+
+
+class ReclamarParaLeerView(_DeLaLambda):
+    def post(self, request, ticket_id: int, **ruta):  # ruta: la versión de la URL (v1)
+        ticket = container.reclamar_para_leer().ejecutar(ReclamarParaLeerInputDTO(ticket_id))
+        if ticket is None:
+            return Response(status=status.HTTP_204_NO_CONTENT)  # nada que hacer: la Lambda da el mensaje por bueno
+        return Response(
+            {
+                "ticket_id": ticket.ticket_id,
+                "tipo_archivo": ticket.tipo_archivo,
+                "url_archivo": ticket.url_archivo,
+                "texto": ticket.texto,
+                "categorias": list(ticket.categorias),
+            }
+        )
+
+
+class EntregarLecturaView(_DeLaLambda):
+    def post(self, request, ticket_id: int, **ruta):  # ruta: la versión de la URL (v1)
+        s = EntregarLecturaSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        entrada = EntregarLecturaInputDTO(
+            ticket_id,
+            d["texto"],
+            datos=a_datos(d["datos"]) if d.get("datos") else None,  # lo validado, como la respuesta de la IA
+            ilegible=d["ilegible"],
+            fallo=d["fallo"],
+        )
+        try:
+            estado = container.entregar_lectura().ejecutar(entrada)
+        except TicketNoEncontradoException:
+            estado = None  # lo borraron mientras se leía: nada que entregar, y no es un error de la Lambda
+        return Response({"estado": estado or "omitido"})

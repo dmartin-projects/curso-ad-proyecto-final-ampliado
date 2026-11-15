@@ -1,0 +1,80 @@
+"""config/settings/prod.py en AWS (módulo 86): sin contraseñas ni claves, todo con el rol de la EC2.
+
+Los ajustes de producción se leen una vez, al arrancar: se cargan en otro proceso con las variables que les daría el
+servidor (las mismas del check --deploy del CI), y se mira lo que queda en DATABASES y STORAGES."""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+BACKEND = Path(__file__).resolve().parents[2]
+COMUNES = {
+    "DJANGO_SETTINGS_MODULE": "config.settings.prod",
+    "DJANGO_SECRET_KEY": "una-clave-larga-y-aleatoria-solo-para-este-test-0123456789",
+    "DJANGO_ALLOWED_HOSTS": "api.gastos.example.com",
+    "DJANGO_CSRF_TRUSTED_ORIGINS": "https://gastos.example.com",
+    "FRONTEND_URL": "https://gastos.example.com",
+    "OAUTH_ISSUER": "https://gastos.example.com/api/oauth",
+    "IA_API_KEY": "x",
+    "BANCO_WEBHOOK_SECRET": "x",
+    "SMTP_HOST": "x",
+    "SMTP_USER": "x",
+    "SMTP_PASSWORD": "x",
+    "OIDC_RSA_PRIVATE_KEY": "x",
+    "MFA_CLAVES": "x",
+    "SENTRY_DSN": "",
+    "S3_BUCKET": "gastos-produccion",
+}
+LEER = """
+import django, json
+django.setup()
+from django.conf import settings
+d = settings.DATABASES["default"]
+print(json.dumps({"engine": d["ENGINE"], "password": d["PASSWORD"], "options": d["OPTIONS"],
+                  "s3": settings.STORAGES["default"]["OPTIONS"]}, default=str))
+"""
+
+
+def _ajustes(**variables):
+    # Sin las variables del entorno de los tests (DATABASE_URL, S3_*…): solo lo que tendría el servidor
+    entorno = {k: v for k, v in os.environ.items() if not k.startswith(("DJANGO_", "S3_", "DB_", "DATABASE_"))}
+    entorno |= COMUNES | variables
+    salida = subprocess.run([sys.executable, "-c", LEER], cwd=BACKEND, env=entorno, capture_output=True, text=True)
+    assert salida.returncode == 0, salida.stderr[-2000:]
+    return json.loads(salida.stdout.strip().splitlines()[-1])
+
+
+@pytest.mark.parametrize("pool", ["0", "4"])
+def test_con_aurora_ni_contrasena_ni_tls_sin_verificar(pool):
+    a = _ajustes(DB_IAM="true", DB_POOL_MAX=pool, DATABASE_URL="postgresql://gastos@aurora.example:5432/gastos")
+    assert a["engine"] == "core.infrastructure.database.aurora_iam"
+    assert a["password"] == ""
+    assert a["options"]["sslmode"] == "verify-full" and a["options"]["sslrootcert"].endswith("cacert.pem")
+    assert ("pool" in a["options"]) == (pool != "0")
+
+
+def test_sin_db_iam_el_postgresql_de_siempre():
+    a = _ajustes(DATABASE_URL="postgresql://gastos:clave@db:5432/gastos")
+    assert a["engine"] == "django.db.backends.postgresql" and "sslmode" not in a["options"]
+
+
+def test_s3_en_aws_sin_claves_ni_endpoint():
+    """Vacías o ausentes, None: boto3 usa entonces el rol de la EC2 (y el endpoint de AWS de la región)."""
+    a = _ajustes(DATABASE_URL="postgresql://gastos@db/gastos", S3_ACCESS_KEY="", S3_SECRET_KEY="")
+    assert a["s3"]["access_key"] is None and a["s3"]["secret_key"] is None and a["s3"]["endpoint_url"] is None
+    assert a["s3"]["region_name"] == "eu-west-1"
+
+
+def test_s3_compatible_fuera_de_aws_con_sus_claves():
+    a = _ajustes(
+        DATABASE_URL="postgresql://gastos@db/gastos",
+        S3_ENDPOINT_URL="https://cuenta.r2.cloudflarestorage.com",
+        S3_ACCESS_KEY="ak",
+        S3_SECRET_KEY="sk",
+        S3_REGION="auto",
+    )
+    assert (a["s3"]["access_key"], a["s3"]["region_name"]) == ("ak", "auto")

@@ -127,6 +127,7 @@ def test_el_hogar_se_calcula_una_vez_por_consulta_y_no_una_por_fila():
 def test_las_vistas_solo_usan_columnas_que_el_rol_puede_leer():
     """security_invoker: la vista se lee con los permisos del rol. Una columna nueva en una vista que no esté en su GRANT
     sería un "permission denied" en la primera pregunta. Y la lista dice qué columnas de finanzas atan las vistas."""
+    from django.conf import settings
     from django.db import connection
 
     with connection.cursor() as c:
@@ -136,7 +137,8 @@ def test_las_vistas_solo_usan_columnas_que_el_rol_puede_leer():
         usadas = set(c.fetchall())
         c.execute(
             "select table_name, column_name from information_schema.column_privileges "
-            "where grantee = 'gastos_asistente_sql' and privilege_type = 'SELECT'"
+            "where grantee = %s and privilege_type = 'SELECT'",
+            [settings.ASISTENTE_SQL_USUARIO],
         )
         concedidas = set(c.fetchall())
     assert usadas and usadas <= concedidas, usadas - concedidas
@@ -178,3 +180,12 @@ def test_las_filas_de_un_proceso_que_murio_se_limpian_solas(dos_hogares):
     with connection.cursor() as c:
         c.execute("select count(*) from asistente_sql.contexto")
         assert c.fetchone() == (0,)
+
+
+def test_con_iam_la_tool_esta_disponible_sin_contrasena(settings):
+    """Módulo 86: con Aurora no hay ASISTENTE_SQL_PASSWORD que mirar; el rol entra con un token, como la app."""
+    settings.ASISTENTE_SQL_PASSWORD = ""
+    settings.DB_IAM = False
+    assert not ConsultasSQLPostgres().disponible()
+    settings.DB_IAM = True
+    assert ConsultasSQLPostgres().disponible()

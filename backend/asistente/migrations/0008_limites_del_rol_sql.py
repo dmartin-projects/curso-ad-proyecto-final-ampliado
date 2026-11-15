@@ -12,9 +12,10 @@ Son ajustes que una sentencia SET de la sesión podría cambiar (son USERSET): p
 sentencia, un SELECT. Esto es la red por debajo.
 """
 
+from django.conf import settings
 from django.db import migrations
 
-ROL = "gastos_asistente_sql"
+ROL = settings.ASISTENTE_SQL_USUARIO  # gastos_asistente_sql; en staging, otro (módulo 86)
 
 ADELANTE = f"""
 ALTER ROLE {ROL} SET default_transaction_read_only = on;

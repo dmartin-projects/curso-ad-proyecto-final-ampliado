@@ -3,9 +3,10 @@
 base de datos de Django: solo su dueño puede abrirla. En desarrollo y en los tests PUBLIC lo conserva y todo funciona;
 en producción, sin esto, cada consulta del asistente daría "permission denied for database"."""
 
+from django.conf import settings
 from django.db import migrations
 
-ROL = "gastos_asistente_sql"
+ROL = settings.ASISTENTE_SQL_USUARIO  # gastos_asistente_sql; en staging, otro (módulo 86)
 
 ADELANTE = f"""
 DO $$ BEGIN

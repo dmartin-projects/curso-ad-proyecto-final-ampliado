@@ -5,6 +5,8 @@ description = "Estadísticas de Gastos: un microservicio que se alimenta de los 
 requires-python = ">=3.13"
 dependencies = [
     "alembic>=1.20.0",
+    "boto3>=1.43",
+    "certifi>=2025.1",
     "confluent-kafka>=2.16",
     "fastapi>=0.159.1",
     "opentelemetry-exporter-otlp-proto-http>=1.45.1",

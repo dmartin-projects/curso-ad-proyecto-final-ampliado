@@ -1,10 +1,12 @@
 """Ajustes comunes a todos los entornos."""
 
+import re
 from datetime import timedelta
 from pathlib import Path
 
 import environ
 from celery.schedules import crontab
+from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext_lazy as _
 
 from core.infrastructure.security.claves_jwt import publica_de
@@ -95,8 +97,16 @@ DATABASES["default"]["CONN_HEALTH_CHECKS"] = True
 # Módulo 101: el text-to-SQL del asistente se conecta a la MISMA base de datos con OTRO usuario: un rol que solo lee
 # unas columnas y, por Row Level Security, solo las filas de un hogar (asistente/migrations/0005_consultas_sql.py).
 # Sin contraseña no hay conexión (ni la tool consultar_sql): manage.py preparar_rol_sql se la pone al rol
-ASISTENTE_SQL_USUARIO = "gastos_asistente_sql"
+#
+# Módulo 86: en Aurora, producción y staging comparten clúster y los roles son del clúster entero: cada entorno con
+# su rol (gastos_staging_asistente_sql). El nombre acaba dentro del SQL de las migraciones: solo letras y _.
+ASISTENTE_SQL_USUARIO = env("ASISTENTE_SQL_USUARIO", default="gastos_asistente_sql")
+if not re.fullmatch(r"[a-z_][a-z0-9_]{0,62}", ASISTENTE_SQL_USUARIO):
+    raise ImproperlyConfigured(f"ASISTENTE_SQL_USUARIO no es un nombre de rol válido: {ASISTENTE_SQL_USUARIO!r}")
 ASISTENTE_SQL_PASSWORD = env("ASISTENTE_SQL_PASSWORD", default="")
+# Módulo 86: con Aurora no hay contraseñas. Todos los usuarios, también este rol, entran con un token de IAM
+DB_IAM = env.bool("DB_IAM", default=False)
+AWS_REGION = env("AWS_REGION", default="eu-west-1")
 
 AUTH_USER_MODEL = "usuarios.Usuario"
 # El de axes, el primero: cuenta los fallos y rechaza a los bloqueados antes de mirar la contraseña

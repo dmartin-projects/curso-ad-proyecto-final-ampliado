@@ -29,6 +29,7 @@ from asistente.application.ports.i_consultas_sql import IConsultasSQL
 from asistente.domain.exceptions.consulta_sql_exception import ConsultaSQLException
 from asistente.domain.read_models.resultado_sql import ResultadoSQL
 from asistente.infrastructure.sql.validador_sqlglot import validar_arbol
+from core.infrastructure.database.aurora_iam.token import opciones_tls, token_de_iam
 
 logger = logging.getLogger(__name__)
 # Ejercicio 3: aquí y no en telemetria/instrumentos.py, porque las capas de infraestructura no se importan entre sí
@@ -43,7 +44,8 @@ class ConsultasSQLPostgres(IConsultasSQL):
         self.arbol = arbol  # False solo en los tests de las barreras de PostgreSQL: para probarlas sin las de Python
 
     def disponible(self):
-        return bool(settings.ASISTENTE_SQL_PASSWORD)
+        # Con IAM (Aurora, módulo 86) no hay contraseña que mirar: el rol entra con un token, como la app
+        return settings.DB_IAM or bool(settings.ASISTENTE_SQL_PASSWORD)
 
     def ejecutar(self, hogar_id, sql):
         limite = settings.ASISTENTE_SQL_FILAS
@@ -119,9 +121,10 @@ def _auditar(datos: dict, resultado: str, inicio: float, **extra) -> None:
 
 
 def _datos_de_conexion() -> dict:
-    """La base de datos de la app (en los tests, la de pruebas: Django cambia el NAME), con el usuario del rol."""
+    """La base de datos de la app (en los tests, la de pruebas: Django cambia el NAME), con el usuario del rol.
+    En Aurora (módulo 86), con un token de IAM recién firmado y TLS verificado, como la conexión de la app."""
     d = connections["default"].settings_dict
-    return {
+    datos = {
         "host": d["HOST"],
         "port": d["PORT"] or 5432,
         "dbname": d["NAME"],
@@ -130,6 +133,9 @@ def _datos_de_conexion() -> dict:
         "connect_timeout": 5,
         "application_name": "gastos-asistente-sql",
     }
+    if settings.DB_IAM:
+        datos |= opciones_tls() | {"password": token_de_iam(datos["host"], datos["port"], datos["user"])}
+    return datos
 
 
 def _contexto(pid: int, hogar_id: int | None) -> None:

@@ -56,16 +56,33 @@ if POOL := env.int("DB_POOL_MAX", default=0):
         "pool": {"min_size": 1, "max_size": POOL, "timeout": 10},  # si se agota, espera hasta 10 s
     }
 
-# ── Archivos: S3 compatible (Cloudflare R2 u Oracle Object Storage, módulo 68) con URLs firmadas ──
+# ── Aurora (módulo 86): sin contraseña. El usuario entra con un token de IAM firmado con el rol de la EC2 ──
+# DATABASE_URL sin contraseña (postgresql://gastos@<endpoint>:5432/gastos). Con o sin pool: el backend propio pide un
+# token por conexión. connect_timeout: si Aurora estaba en pausa (scale-to-zero), la primera conexión espera a que
+# despierte; con 10 s sobra (tarda de cientos de ms a un par de segundos).
+if DB_IAM:
+    from core.infrastructure.database.aurora_iam.token import opciones_tls
+
+    DATABASES["default"]["ENGINE"] = "core.infrastructure.database.aurora_iam"
+    DATABASES["default"]["OPTIONS"] = {
+        **DATABASES["default"].get("OPTIONS", {}),
+        **opciones_tls(),
+        "connect_timeout": 10,
+    }
+
+# ── Archivos: S3 (módulo 68) con URLs firmadas ──
+# En AWS (módulo 86), sin claves: S3_ACCESS_KEY y S3_SECRET_KEY vacías y boto3 usa su cadena de credenciales, que en
+# la EC2 es su rol (temporales y rotadas por AWS; nada que filtrar). Las claves y S3_ENDPOINT_URL, solo para un S3
+# compatible de fuera de AWS (Cloudflare R2, MinIO en local). Vacía = None: boto3 tomaría "" por una clave.
 STORAGES = {
     "default": {
         "BACKEND": "storages.backends.s3.S3Storage",
         "OPTIONS": {
             "bucket_name": env("S3_BUCKET"),
-            "endpoint_url": env("S3_ENDPOINT_URL"),
-            "access_key": env("S3_ACCESS_KEY"),
-            "secret_key": env("S3_SECRET_KEY"),
-            "region_name": env("S3_REGION", default="auto"),  # R2 usa "auto"
+            "endpoint_url": env("S3_ENDPOINT_URL", default="") or None,
+            "access_key": env("S3_ACCESS_KEY", default="") or None,
+            "secret_key": env("S3_SECRET_KEY", default="") or None,
+            "region_name": env("S3_REGION", default=AWS_REGION),  # R2 usa "auto"
             "signature_version": "s3v4",  # sin esto, en AWS las URLs firmadas salen con la firma v2 (obsoleta)
             "default_acl": None,
             "querystring_auth": True,  # los tickets y los extractos son privados

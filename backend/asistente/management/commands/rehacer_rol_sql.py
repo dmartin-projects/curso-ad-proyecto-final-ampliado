@@ -13,10 +13,11 @@ Después de restaurar, preparar_rol_sql le pone la contraseña (lo hace el servi
 
 from importlib import import_module
 
+from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.db import connection
 
-ROL = "gastos_asistente_sql"
+ROL = settings.ASISTENTE_SQL_USUARIO  # gastos_asistente_sql; en staging, otro (módulo 86)
 
 DEL_CLUSTER = f"""
 DO $$ BEGIN

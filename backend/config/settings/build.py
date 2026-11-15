@@ -2,10 +2,10 @@
 
 import os
 
-for variable in ("DJANGO_SECRET_KEY", "IA_API_KEY", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY",
+for variable in ("DJANGO_SECRET_KEY", "IA_API_KEY", "S3_BUCKET",
                  "SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "OIDC_RSA_PRIVATE_KEY", "MFA_CLAVES"):  # fmt: skip
     os.environ.setdefault(variable, "solo-para-el-build")
-for variable in ("DJANGO_CSRF_TRUSTED_ORIGINS", "FRONTEND_URL", "S3_ENDPOINT_URL", "OAUTH_ISSUER"):
+for variable in ("DJANGO_CSRF_TRUSTED_ORIGINS", "FRONTEND_URL", "OAUTH_ISSUER"):
     os.environ.setdefault(variable, "https://build.invalid")
 os.environ.setdefault("DJANGO_ALLOWED_HOSTS", "build.invalid")
 os.environ.setdefault("DATABASE_URL", "sqlite:////tmp/build.db")

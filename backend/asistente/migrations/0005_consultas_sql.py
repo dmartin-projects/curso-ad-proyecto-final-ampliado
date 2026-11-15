@@ -13,9 +13,10 @@
 La aplicación (el dueño de las tablas) no se ve afectada: el dueño se salta la RLS salvo con FORCE, que no se usa.
 """
 
+from django.conf import settings
 from django.db import migrations
 
-ROL = "gastos_asistente_sql"
+ROL = settings.ASISTENTE_SQL_USUARIO  # gastos_asistente_sql; en staging, otro (módulo 86)
 TABLAS = ["finanzas_movimiento", "finanzas_categoria", "finanzas_cuenta", "finanzas_presupuesto", "finanzas_comercio"]
 
 ADELANTE = f"""

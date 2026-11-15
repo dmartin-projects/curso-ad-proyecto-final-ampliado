@@ -4,9 +4,10 @@ EXISTS sobre finanzas_movimiento, que a su vez filtra la RLS). Ahora la fila dic
 que las otras cuatro tablas, con el hogar en un sub-SELECT (0010). Ve también los comercios de su hogar que aún no
 tiene ningún movimiento; ninguno de otro hogar, igual que antes."""
 
+from django.conf import settings
 from django.db import migrations
 
-ROL = "gastos_asistente_sql"
+ROL = settings.ASISTENTE_SQL_USUARIO  # gastos_asistente_sql; en staging, otro (módulo 86)
 
 ADELANTE = f"""
 GRANT SELECT (hogar_id) ON finanzas_comercio TO {ROL};

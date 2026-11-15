@@ -33,7 +33,7 @@
       <code data-testid="secreto">{{ a.secreto }}</code>
     </p>
     <form [formRoot]="f" class="flex flex-col gap-2">
-      <mat-form-field>
+      <mat-form-field appearance="outline">
         <mat-label>Código de 6 cifras</mat-label>
         <input matInput inputmode="numeric" autocomplete="one-time-code" [formField]="f.codigo" />
         @if (f.codigo().invalid()) {

@@ -19,7 +19,7 @@
 <mat-card class="mt-6 max-w-md">
   <mat-card-content>
     <form [formRoot]="f" class="flex items-start gap-2">
-      <mat-form-field class="flex-1" subscriptSizing="dynamic">
+      <mat-form-field appearance="outline" class="flex-1" subscriptSizing="dynamic">
         <mat-label>Nuevo hogar</mat-label>
         <input matInput [formField]="f.nombre" placeholder="Piso Ruzafa" />
         @for (e of f.nombre().errors(); track e.kind) {

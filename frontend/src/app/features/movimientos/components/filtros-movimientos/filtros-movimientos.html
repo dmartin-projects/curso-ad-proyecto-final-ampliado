@@ -1,5 +1,5 @@
 <div class="flex flex-wrap items-center gap-2">
-  <mat-form-field class="grow basis-40 md:basis-64" subscriptSizing="dynamic">
+  <mat-form-field appearance="outline" class="grow basis-40 md:basis-64" subscriptSizing="dynamic">
     <mat-icon matPrefix>search</mat-icon>
     <input
       matInput
@@ -23,7 +23,7 @@
     Filtros{{ activos() ? ' (' + activos() + ')' : '' }}
   </button>
   <div id="filtros-extra" class="extras" [class.abiertos]="abiertos()">
-    <mat-form-field class="w-44" subscriptSizing="dynamic">
+    <mat-form-field appearance="outline" class="w-44" subscriptSizing="dynamic">
       <mat-label>Categoría</mat-label>
       <mat-select
         [value]="valor().categoria ?? null"
@@ -35,7 +35,7 @@
         }
       </mat-select>
     </mat-form-field>
-    <mat-form-field class="w-40" subscriptSizing="dynamic">
+    <mat-form-field appearance="outline" class="w-40" subscriptSizing="dynamic">
       <mat-label>Desde</mat-label>
       <input
         matInput
@@ -44,7 +44,7 @@
         (change)="cambiar({ desde: $any($event.target).value || undefined })"
       />
     </mat-form-field>
-    <mat-form-field class="w-40" subscriptSizing="dynamic">
+    <mat-form-field appearance="outline" class="w-40" subscriptSizing="dynamic">
       <mat-label>Hasta</mat-label>
       <input
         matInput

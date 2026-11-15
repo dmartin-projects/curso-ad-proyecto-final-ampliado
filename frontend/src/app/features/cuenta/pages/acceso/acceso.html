@@ -16,7 +16,7 @@
       podrás entrar también con tu email.
     </p>
     <form [formRoot]="f" class="mb-6 flex max-w-sm flex-col gap-2">
-      <mat-form-field>
+      <mat-form-field appearance="outline">
         <mat-label>Contraseña nueva</mat-label>
         <input matInput type="password" autocomplete="new-password" [formField]="f.nueva" />
         @if (f.nueva().invalid()) {

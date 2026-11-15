@@ -11,7 +11,6 @@ import {
   isDevMode,
   ErrorHandler,
 } from '@angular/core';
-import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import { MatIconRegistry } from '@angular/material/icon';
 import {
   provideRouter,
@@ -64,8 +63,9 @@ export const appConfig: ApplicationConfig = {
     provideTanStackQuery(CLIENTE_CONSULTAS), // con los errores de las mutations para ErroresGlobales
     { provide: LOCALE_ID, useValue: 'es' },
     { provide: DEFAULT_CURRENCY_CODE, useValue: 'EUR' },
-    // Módulo 108: campos con contorno (más ligeros sobre el fondo oscuro que el relleno gris)
-    { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: 'outline' } },
+    // Módulo 108: los campos llevan appearance="outline" en cada plantilla, no MAT_FORM_FIELD_DEFAULT_OPTIONS aquí.
+    // Importar ese token en la configuración mete @angular/material/form-field y @angular/forms en el bundle
+    // inicial (+160 kB sin comprimir, por encima del presupuesto de 800 kB), como explica reautenticacion.ts.
     provideAppInitializer(() => {
       inject(MatIconRegistry).setDefaultFontSetClass('material-symbols-outlined');
       inject(Tema); // módulo 108: aplica el tema guardado antes de pintar nada

@@ -3,7 +3,7 @@
     <mat-icon>add_comment</mat-icon> Nueva conversación
   </button>
 
-  <mat-form-field subscriptSizing="dynamic">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
     <mat-icon matPrefix>search</mat-icon>
     <mat-label>Buscar</mat-label>
     <input matInput type="search" (input)="texto.next($any($event.target).value)" />
@@ -28,7 +28,7 @@
     }
   </mat-chip-listbox>
   <form class="flex items-center gap-1" (ngSubmit)="guardarCarpeta()">
-    <mat-form-field class="flex-1" subscriptSizing="dynamic">
+    <mat-form-field appearance="outline" class="flex-1" subscriptSizing="dynamic">
       <mat-label>{{
         renombrando() ? 'Nuevo nombre de «' + renombrando()!.nombre + '»' : 'Nueva carpeta'
       }}</mat-label>

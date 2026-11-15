@@ -4,7 +4,7 @@
   @if (factores(); as f) {
     @if (f.factores.includes('totp') || f.factores.includes('contrasena')) {
       <form [formRoot]="formulario" class="flex flex-col gap-2" id="reautenticar">
-        <mat-form-field>
+        <mat-form-field appearance="outline">
           <mat-label>{{ conTotp() ? 'Código de tu app' : 'Contraseña' }}</mat-label>
           <input
             matInput

@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+import { entrar } from './ayuda';
+
 /**
  * Módulo 108, ejercicio 1: el contraste de los tokens, comprobado en el navegador y en los dos temas.
  * axe (en cada E2E) mira lo que hay pintado en esa pantalla; esto mira las parejas del sistema de diseño aunque
@@ -59,3 +61,21 @@ for (const tema of ['oscuro', 'claro']) {
     expect(malas).toEqual([]);
   });
 }
+
+/**
+ * Los campos con contorno van en cada plantilla (appearance="outline"), no con MAT_FORM_FIELD_DEFAULT_OPTIONS en
+ * app.config.ts, que metería @angular/forms en el bundle inicial. Esto vigila que no se olvide en ninguno.
+ */
+test('todos los campos de formulario llevan contorno', async ({ page }) => {
+  await page.goto('/login');
+  const sinContorno = page.locator('mat-form-field:not(.mat-form-field-appearance-outline)');
+  await expect(page.locator('mat-form-field').first()).toBeVisible();
+  await expect(sinContorno).toHaveCount(0);
+
+  await entrar(page);
+  for (const seccion of ['movimientos', 'presupuestos', 'categorias']) {
+    await page.goto(page.url().replace(/(hogares\/\d+)\/.*/, `$1/${seccion}`));
+    await expect(page.locator('mat-form-field').first()).toBeVisible();
+    await expect(sinContorno).toHaveCount(0);
+  }
+});

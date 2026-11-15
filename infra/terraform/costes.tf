@@ -5,7 +5,8 @@
 #   - AWS Budgets: avisos al 50 % y al 80 % y por previsión; al 100 %, además, para la EC2 (el freno)
 #   - Cost Anomaly Detection: un servicio que de pronto gasta más de lo normal (una NAT Gateway olvidada)
 #   - una Lambda diaria: lo gastado por servicio y la previsión, por email, a las 8:00 de Madrid
-#   - y por si todo eso falla, la alarma de facturación de CloudWatch (us-east-1)
+#   - y la alarma de facturación de CloudWatch (us-east-1), que mide la factura NETA (con los créditos ya restados):
+#     mientras quedan créditos no salta; es la red para cuando ya se paga (plan de pago, o créditos agotados)
 
 # ── SNS: que Budgets pueda publicar en los temas ──
 resource "aws_sns_topic" "presupuesto" {
@@ -256,7 +257,8 @@ resource "aws_lambda_permission" "freno" {
 }
 
 # ── La red de seguridad: la alarma de facturación (necesita "Receive CloudWatch billing alerts" en las
-#    preferencias de Billing, una vez, a mano). Solo en us-east-1, con su propio tema ──
+#    preferencias de Billing, una vez, a mano). Solo en us-east-1, con su propio tema. EstimatedCharges incluye
+#    los créditos (es lo que se pagaría): con créditos queda en ~0, y salta cuando ya se paga de verdad ──
 resource "aws_sns_topic" "facturacion" {
   provider = aws.virginia
   name     = "gastos-facturacion"

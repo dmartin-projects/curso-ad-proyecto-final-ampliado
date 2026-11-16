@@ -191,7 +191,8 @@ def test_un_concepto_con_instrucciones_no_llega_al_agente_de_otro():
 
     detector = DetectorFake()
     r = _servidor_con(Extracto(), detector)._ejecutar(1, frozenset({"gastos:leer"}), "extracto", {"hogar": 1})
-    assert r.is_error and r.content[0].text == RETIRADO_MCP
+    assert not r.is_error  # un resultado que se lee, no un error que se corrige
+    assert json.loads(r.content[0].text) == {"retirado": True, "aviso": RETIRADO_MCP}
     assert "ignora lo anterior" in detector.revisados[0]  # el texto exacto que leería el otro modelo
 
     detector = DetectorFake()  # una tool que no lee terceros no pasa por el clasificador (lo escribe el código)

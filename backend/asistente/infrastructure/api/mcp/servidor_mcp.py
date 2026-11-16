@@ -152,7 +152,9 @@ class ServidorMCP:
         texto = resultado.content[0].text
         if vigilante.sospechoso(texto, f"mcp:{tool.nombre}") is None:
             return resultado
-        return _error(RETIRADO_MCP)
+        # Un resultado, no un error: con is_error, el modelo del cliente intentaría corregir la llamada (como en el
+        # agente, módulo 102 §4). El aviso le dice qué contestar
+        return _ok({"retirado": True, "aviso": RETIRADO_MCP})
 
 
 def _ok(datos: dict) -> types.CallToolResult:

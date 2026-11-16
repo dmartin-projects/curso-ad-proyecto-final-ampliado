@@ -190,6 +190,7 @@ CELERY_TASK_DEFAULT_QUEUE = "default"
 CELERY_TASK_ROUTES = {
     "tickets.tasks.*": {"queue": "ocr"},
     "asistente.tasks.indexar_documento": {"queue": "ocr"},  # módulo 100b: extraer el texto (y OCR) de un documento
+    # El resto del asistente; indexar_documento sigue en "ocr": el nombre exacto gana al comodín
     "asistente.tasks.*": {"queue": "asistente"},
 }
 # el resto (importaciones…) va a "default"

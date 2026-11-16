@@ -75,5 +75,5 @@ def registrar() -> None:
         "gastos.asistente.disponible",
         callbacks=[_disponible],
         unit="1",
-        description="1 si el asistente contesta; 0 si está apagado o sin ningún modelo disponible (ejercicio 3 del 107)",
+        description="1 si el asistente contesta; 0 si está apagado, sin configurar o sin modelos (107, ejercicio 3)",
     )

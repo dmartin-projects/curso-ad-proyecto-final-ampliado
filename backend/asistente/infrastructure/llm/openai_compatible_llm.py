@@ -197,7 +197,7 @@ def _traducir_otro(e: openai.APIError, modelo: str) -> Exception:
 
 def _tool_no_permitida(e: BaseException, peticion: PeticionLLM) -> bool:
     """Groq, con tool_choice "none": si el modelo intenta una tool igual, 400 tool_use_failed. Reintentarlo no sirve
-    de nada (el modelo quiere seguir buscando) y lo dejaba "no disponible" tras gastar dos llamadas."""
+    de nada (el modelo quiere seguir buscando) y lo dejaría "no disponible" tras gastar dos llamadas."""
     return (
         isinstance(e, openai.APIStatusError)
         and _error(e).get("code") == "tool_use_failed"

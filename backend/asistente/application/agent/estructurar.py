@@ -40,7 +40,7 @@ def _no_vacio(texto: str) -> str:
 
 
 # Las longitudes, en validadores NUESTROS y no en el schema: el modo strict de Groq no admite todo JSON Schema
-# (medido: con $defs y minLength/maxLength, json_validate_failed sin generación; sin ellos, pasa)
+# (medido: con minLength/maxLength, json_validate_failed sin generación; sin las longitudes, con los $defs, pasa)
 Corto = Annotated[str, AfterValidator(_corto)]
 
 

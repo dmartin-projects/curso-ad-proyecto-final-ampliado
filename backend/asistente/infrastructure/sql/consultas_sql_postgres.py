@@ -50,12 +50,13 @@ class ConsultasSQLPostgres(IConsultasSQL):
     def ejecutar(self, hogar_id, sql):
         limite = settings.ASISTENTE_SQL_FILAS
         inicio = time.perf_counter()
+        # Ejercicio 3: lo que acaba en la línea de log (la huella del SQL, no el SQL)
         auditoria = {"hogar_id": hogar_id, "sql": hashlib.sha256(sql.encode()).hexdigest()[:12]}
         try:
             if self.arbol:
                 validar_arbol(sql)  # el árbol, con una lista blanca de vistas y funciones
         except ConsultaSQLException as e:
-            _auditar(auditoria, "rechazada", inicio, error=str(e))
+            _auditar(auditoria, "rechazada", inicio, error=str(e))  # ejercicio 3
             raise
         try:
             with psycopg.connect(**_datos_de_conexion(), autocommit=False) as conexion, conexion.cursor() as c:
@@ -87,14 +88,14 @@ class ConsultasSQLPostgres(IConsultasSQL):
                 finally:
                     _contexto(pid, None)
                     conexion.rollback()  # solo leía: nada que confirmar
-        except ConsultaSQLException as e:
-            _auditar(auditoria, "rechazada", inicio, error=str(e))
+        except ConsultaSQLException as e:  # el coste (ejercicio 2)
+            _auditar(auditoria, "rechazada", inicio, error=str(e))  # ejercicio 3
             raise
         except psycopg.Error as e:
             resultado = "timeout" if isinstance(e, psycopg.errors.QueryCanceled) else "error"
-            _auditar(auditoria, resultado, inicio, error=type(e).__name__)
+            _auditar(auditoria, resultado, inicio, error=type(e).__name__)  # ejercicio 3
             raise ConsultaSQLException(_explicar(e)) from e
-        _auditar(auditoria, "ok", inicio, filas=min(len(filas), limite))
+        _auditar(auditoria, "ok", inicio, filas=min(len(filas), limite))  # ejercicio 3
         return ResultadoSQL(
             columnas, tuple(filas[:limite]), len(filas) > limite, int((time.perf_counter() - inicio) * 1000)
         )
@@ -145,7 +146,7 @@ def _contexto(pid: int, hogar_id: int | None) -> None:
 
     `desde`, para limpiar: si un proceso muere entre el INSERT y el finally (un SIGKILL, el time limit de Celery), su
     fila se queda. No expone nada (cada consulta hace su upsert antes de leer), pero la tabla crecería: cada INSERT se
-    lleva de paso las de hace más de un minuto (el statement_timeout del rol es de 10 s)."""
+    lleva de paso las de hace más de un minuto (con el ejercicio 1, el techo del propio rol es de 10 s)."""
     conexion = connections["default"]
     if conexion.in_atomic_block:
         raise RuntimeError("consultar_sql dentro de una transacción: el rol no vería el contexto (y daría cero filas)")

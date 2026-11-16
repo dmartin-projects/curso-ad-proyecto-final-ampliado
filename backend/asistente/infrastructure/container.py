@@ -256,7 +256,7 @@ from core.infrastructure.database.unidad_de_trabajo_django import UnidadDeTrabaj
 def llm(modelo: str | None = None) -> ILLM:
     """El principal con su reserva (módulo 94); con `modelo`, solo ese (probar_llm --modelo)."""
     for m in [modelo] if modelo else [settings.ASISTENTE_MODELO, *settings.ASISTENTE_MODELOS_RESERVA]:
-        if not _clave(m):  # mejor esto al arrancar que un 401 en mitad de una conversación
+        if not _clave(m):  # mejor esto, al crear el agente, que un 401 en mitad de una conversación
             ajuste = "ANTHROPIC_API_KEY" if _proveedor(m) == "anthropic" else "GROQ_API_KEY"
             raise ImproperlyConfigured(f"Falta {ajuste}: el asistente no puede hablar con {m}.")
     if modelo:

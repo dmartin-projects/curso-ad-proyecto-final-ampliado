@@ -1,15 +1,16 @@
 # asistente/infrastructure/mcp/pool.py — un cliente MCP abierto por servidor, reutilizado (módulo 104)
 """El agente es síncrono (corre en un hilo del worker); el SDK de MCP, asíncrono. El pool tiene UN bucle de asyncio
-en un hilo propio, y en él un `Client` abierto por servidor: la conexión HTTP (TLS, keep-alive) y la negociación del
-protocolo se hacen una vez, no en cada llamada. Las llamadas llegan desde cualquier hilo con
+en un hilo propio, y en él un `Client` abierto por servidor: la conexión HTTP (TLS, keep-alive) y el `server/discover`
+(la versión y las capacidades del servidor) se hacen una vez, no en cada llamada. El protocolo no tiene sesión: lo que
+se reutiliza es ese objeto del SDK. Las llamadas llegan desde cualquier hilo con
 `run_coroutine_threadsafe` y esperan su resultado con un tiempo máximo.
 
 Si un cliente falla, se cierra y se olvida: la siguiente llamada abre otro.
 
 Cada `Client` lo abre y lo cierra UNA tarea suya (`_Conexion`): el SDK usa anyio, que no deja salir de un *cancel
-scope* desde otra tarea que la que entró. Abrirlo con `__aenter__()` en la llamada y cerrarlo con `__aexit__()` desde
-`cerrar()` lanzaba `RuntimeError: Attempted to exit cancel scope in a different task…`, y ese error tapaba el de la
-operación que había fallado.
+scope* desde otra tarea que la que entró. Si se abriera con `__aenter__()` en la llamada y se cerrara con `__aexit__()`
+desde `cerrar()`, anyio lanzaría `RuntimeError: Attempted to exit cancel scope in a different task…`, y ese error
+taparía el de la operación que hubiera fallado.
 """
 
 import asyncio
@@ -73,7 +74,7 @@ class PoolMCP:
 
 class _Conexion:
     """Un servidor y su `Client`. Lo abre y lo cierra siempre la misma tarea, `_vivir`; las llamadas lo usan desde las
-    suyas (eso sí lo admite el SDK: las peticiones van con su id por la misma sesión)."""
+    suyas (eso sí lo admite el SDK: las peticiones van con su id por el mismo `Client`)."""
 
     def __init__(self, url: str, http: httpx2.AsyncClient):
         bucle = asyncio.get_running_loop()

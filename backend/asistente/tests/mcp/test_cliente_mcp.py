@@ -153,8 +153,8 @@ def _pool_que_cuenta(app):
 
 
 def test_el_pool_se_cierra_sin_errores_y_conserva_el_error_de_la_operacion():
-    # El Client se abre y se cierra en la misma tarea: antes, cerrar() lanzaba el RuntimeError del cancel scope de
-    # anyio, y ese error tapaba el de la operación
+    # El Client se abre y se cierra en la misma tarea: si no, cerrar() lanzaría el RuntimeError del cancel scope de
+    # anyio, y ese error taparía el de la operación
     pool, creados = _pool_que_cuenta(PorPeticion(servidor_calendario()))
     url = "http://calendario.test/mcp"
     assert pool.ejecutar(url, "x", lambda c: c.list_tools(), 10).tools

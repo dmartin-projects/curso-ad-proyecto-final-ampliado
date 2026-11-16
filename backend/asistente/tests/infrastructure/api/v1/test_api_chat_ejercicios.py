@@ -68,7 +68,7 @@ def test_descargar_una_conversacion_en_markdown(casa, cliente, llm):
     assert r.status_code == 200 and r["Content-Type"] == "text/markdown; charset=utf-8"
     assert r["Content-Disposition"] == f'attachment; filename="conversacion-{cid}.md"'
     assert r.content.decode().startswith(
-        "# Gasto de septiembre\n"
+        "# Gasto de septiembre\n"  # el título lo pone el LLM auxiliar falso del fixture (conftest.py)
         "\n"
         "**Tú**:\n"
         "\n"

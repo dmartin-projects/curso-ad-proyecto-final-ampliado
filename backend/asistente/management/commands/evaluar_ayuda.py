@@ -97,3 +97,5 @@ class Command(BaseCommand):
             f"{len(preguntas)} preguntas, {len(set(p['esperado'] for p in preguntas))} secciones distintas"
         )
         self.stdout.write(tabla(filas))
+        if not o["sin_llm"]:  # ejercicio 3: las que la ayuda no contesta, con la misma búsqueda que el chat
+            self.stdout.write(abstenciones(container.buscador_de_ayuda(), yaml.safe_load(SIN_RESPUESTA.read_text())))

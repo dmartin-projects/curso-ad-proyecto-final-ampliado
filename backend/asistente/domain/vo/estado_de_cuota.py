@@ -7,6 +7,12 @@ from asistente.domain.enums.plan import Plan
 from asistente.domain.exceptions.cuota_agotada_exception import CuotaAgotadaException
 from asistente.domain.vo.cuota import Cuota
 
+# Lo que lee quien pregunta cuando se acaba cada cuota: lo usan exigir() y la vista de la pregunta (su 429)
+MENSAJES_AGOTADA = {
+    "hogar": "El hogar ha llegado al límite del asistente de este mes.",
+    "persona": "Has llegado al límite de preguntas de hoy. Mañana vuelves a tenerlo.",
+}
+
 
 @dataclass(frozen=True, slots=True)
 class EstadoDeCuota:
@@ -35,13 +41,13 @@ class EstadoDeCuota:
         pregunta (Limites.max_tokens, módulo 94) acota cuánto."""
         if self.agotada_hogar:
             raise CuotaAgotadaException(
-                "El hogar ha llegado al límite del asistente de este mes.",
+                MENSAJES_AGOTADA["hogar"],
                 segundos=_segundos(ahora, self.mes_siguiente),
                 renueva=self.mes_siguiente.isoformat(),
             )
         if self.agotada_persona:
             raise CuotaAgotadaException(
-                "Has llegado al límite de preguntas de hoy. Mañana vuelves a tenerlo.",
+                MENSAJES_AGOTADA["persona"],
                 segundos=_segundos(ahora, self.manana),
                 renueva=self.manana.isoformat(),
             )

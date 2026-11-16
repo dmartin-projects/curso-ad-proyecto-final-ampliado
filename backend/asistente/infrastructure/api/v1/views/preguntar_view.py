@@ -35,6 +35,7 @@ from asistente.domain.exceptions.adjunto_no_valido_exception import AdjuntoNoVal
 from asistente.domain.exceptions.asistente_no_disponible_exception import AsistenteNoDisponibleException
 from asistente.domain.exceptions.conversacion_ocupada_exception import ConversacionOcupadaException
 from asistente.domain.exceptions.cuota_agotada_exception import CuotaAgotadaException
+from asistente.domain.vo.estado_de_cuota import MENSAJES_AGOTADA
 from asistente.infrastructure import container
 from asistente.infrastructure.api.v1.serializers.pregunta_serializer import PreguntaSerializer
 from asistente.infrastructure.api.v1.streaming.transmitir import transmitir
@@ -49,11 +50,6 @@ from hogares.models import Membresia
 # Una pregunta a la vez por conversación: con dos (dos pestañas), el historial quedaría pregunta A, pregunta B, turnos
 # de A, turnos de B, y cada respuesta se generaría sin ver la otra pregunta. Caduca sola si el proceso muere a mitad
 RESPONDIENDO = 300  # segundos: más de lo que dura cualquier respuesta (los límites del agente, módulo 94)
-
-AGOTADA = {
-    "persona": "Has llegado al límite de preguntas de hoy. Mañana vuelves a tenerlo.",
-    "hogar": "El hogar ha llegado al límite del asistente de este mes.",
-}
 
 
 class PreguntarView(HogarDesdeUrlMixin, APIView):
@@ -90,7 +86,7 @@ class PreguntarView(HogarDesdeUrlMixin, APIView):
             )
             segundos = max(1, int((cuota.renueva - timezone.now()).total_seconds()))
             raise CuotaAgotadaException(
-                AGOTADA[cuota.agotada_por], segundos=segundos, renueva=cuota.renueva.isoformat()
+                MENSAJES_AGOTADA[cuota.agotada_por], segundos=segundos, renueva=cuota.renueva.isoformat()
             )
         adjunto = self._adjunto(datos.validated_data.get("archivo"))
         texto = datos.validated_data["texto"]

@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from asistente.domain.enums.canal_de_consumo import CanalDeConsumo
 from asistente.domain.vo.consumo import Consumo
+from asistente.domain.vo.estado_de_cuota import MENSAJES_AGOTADA
 from asistente.domain.vo.uso import Uso
 from asistente.infrastructure.database.models.consumo_model import Consumo as ConsumoModel
 from asistente.infrastructure.database.repositories.consumo_repository_orm import ConsumoRepositoryORM
@@ -62,6 +63,18 @@ def test_sin_cuota_un_429_con_retry_after_antes_del_stream(casa, cliente, planes
     )
     assert 0 < int(r["Retry-After"]) <= 24 * 3600
     assert llm.peticiones == []
+
+
+def test_el_429_del_hogar_dice_lo_mismo_que_la_regla(casa, cliente, planes, llm):
+    ana, hogar = casa
+    c = cliente(ana)
+    cid = c.post(url(hogar), {}, format="json").json()["conversacion"]["id"]
+    gastar(ana, hogar, 0, "0.01")  # la de la persona sigue entera; la del hogar, gastada
+
+    r = c.post(url(hogar, "conversaciones", cid, "preguntar"), {"texto": "¿Una más?"}, format="json")
+    assert r.status_code == 429
+    assert r.json()["title"] == MENSAJES_AGOTADA["hogar"] == "El hogar ha llegado al límite del asistente de este mes."
+    assert r.json()["title"] != MENSAJES_AGOTADA["persona"]
 
 
 def test_una_pregunta_apunta_lo_gastado(casa, cliente, planes, llm):

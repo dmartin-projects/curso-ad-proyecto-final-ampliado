@@ -81,7 +81,8 @@ class AplicacionMCP:
             await sync_to_async(close_old_connections)()
             try:
                 # Módulo 107: el interruptor apaga también lo que el asistente ofrece a otros clientes (las mismas
-                # tools). Aquí dentro: mira la base de datos (el apagado), con la conexión ya revisada
+                # tools). Aquí dentro, con la conexión ya revisada: el estado puede mirar la base de datos (el apagado sin
+                # reiniciar, ejercicio 1)
                 if scope["path"] != METADATA and (mensaje := await sync_to_async(self.apagado)()):
                     return await _no_disponible(send, mensaje)
                 async with app.router.lifespan_context(app):

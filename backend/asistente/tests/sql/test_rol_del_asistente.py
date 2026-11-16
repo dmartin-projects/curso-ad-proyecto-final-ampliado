@@ -52,7 +52,7 @@ def test_ni_preguntando_por_otro_hogar_a_la_tabla_de_verdad(dos_hogares):
 
 
 def test_los_comercios_tambien_son_de_su_hogar(dos_hogares):
-    """Migración 0013: la misma política que el resto (el comercio dice de qué hogar es). Ve los suyos, aunque ningún
+    """Migración 0005: la misma política que el resto (el comercio dice de qué hogar es). Ve los suyos, aunque ningún
     movimiento los use todavía, y ninguno de otro hogar."""
     from finanzas.models import Comercio
 
@@ -110,7 +110,7 @@ def test_sin_contexto_no_ve_nada(dos_hogares):
 
 
 def test_el_hogar_se_calcula_una_vez_por_consulta_y_no_una_por_fila():
-    """La política con un sub-SELECT (migración 0010): un InitPlan. Con la función a secas, en un Seq Scan, PostgreSQL
+    """La política con un sub-SELECT (migración 0005): un InitPlan. Con la función a secas, en un Seq Scan, PostgreSQL
     la llamaría una vez por fila (es SECURITY DEFINER: no la inlinea)."""
     import psycopg
 

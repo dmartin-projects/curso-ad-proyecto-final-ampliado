@@ -49,7 +49,7 @@ def sin_connect_para_public():
 
 @pytest.mark.django_db(transaction=True)
 def test_sin_connect_para_public_el_rol_entra_por_su_grant_y_si_no_lo_dice(sin_connect_para_public):
-    call_command("preparar_rol_sql", verbosity=0)  # la migración 0009 le da CONNECT al rol
+    call_command("preparar_rol_sql", verbosity=0)  # la migración 0005 le da CONNECT al rol
 
     with connection.cursor() as c:
         c.execute(

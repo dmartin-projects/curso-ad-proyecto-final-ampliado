@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('asistente', '0010_rls_con_initplan'),
+        ('asistente', '0008_valoraciones'),
     ]
 
     operations = [

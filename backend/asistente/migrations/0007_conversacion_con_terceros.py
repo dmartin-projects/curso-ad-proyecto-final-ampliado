@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("asistente", "0005_consultas_sql"),
+        ("asistente", "0006_limites_del_rol_sql"),
     ]
 
     operations = [

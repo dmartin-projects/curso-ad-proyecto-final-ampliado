@@ -38,6 +38,6 @@ END $$;
 
 
 class Migration(migrations.Migration):
-    dependencies = [("asistente", "0007_valoraciones")]
+    dependencies = [("asistente", "0005_consultas_sql")]
 
     operations = [migrations.RunSQL(ADELANTE, ATRAS)]

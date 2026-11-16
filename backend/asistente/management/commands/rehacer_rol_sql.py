@@ -4,8 +4,8 @@
 pg_dump guarda lo que es de la base de datos (tablas, vistas, los GRANT y las políticas de RLS que nombran al rol),
 pero no lo que es del cluster ni los permisos sobre la propia base de datos:
 
-- el rol (CREATE ROLE) y sus ajustes (ALTER ROLE … SET): migraciones 0005 y 0008;
-- CONNECT y TEMPORARY sobre la base de datos: migraciones 0008 y 0009.
+- el rol (CREATE ROLE) y sus ajustes (ALTER ROLE … SET): migraciones 0005 y 0006;
+- CONNECT y TEMPORARY sobre la base de datos: migraciones 0005 (CONECTAR) y 0006.
 
 Sin el rol, pg_restore no puede crear sus GRANT ni sus políticas: la RLS quedaría activada sin políticas (el rol no
 vería nada: falla cerrado) y django_migrations diría que todo está aplicado, así que migrate no lo arreglaría.
@@ -35,8 +35,8 @@ class Command(BaseCommand):
     def handle(self, *args, **o):
         # Las de las migraciones, tal cual (son idempotentes): si una migración nueva añade otro ajuste del rol, se
         # añade aquí también (lo vigila test_rehacer_rol_sql)
-        limites = import_module("asistente.migrations.0008_limites_del_rol_sql").ADELANTE
-        conectar = import_module("asistente.migrations.0009_conectar_el_rol_sql").ADELANTE
+        limites = import_module("asistente.migrations.0006_limites_del_rol_sql").ADELANTE
+        conectar = import_module("asistente.migrations.0005_consultas_sql").CONECTAR
         with connection.cursor() as c:
             for sentencias in (DEL_CLUSTER, limites, conectar):
                 c.execute(sentencias)

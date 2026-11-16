@@ -6,9 +6,13 @@
 - SELECT solo sobre las columnas que necesita (ni IBAN, ni notas, ni quién creó qué) y ningún permiso de escritura;
 - Row Level Security en las tablas de finanzas, solo para ese rol: ve las filas del hogar que diga
   `asistente_sql.hogar()`, que lee una tabla que ese rol NO puede escribir, por el pid de su conexión. Un hogar
-  guardado en una variable (`set_config('gastos.hogar_id', …)`) lo podría cambiar la propia consulta;
+  guardado en una variable (`set_config('gastos.hogar_id', …)`) lo podría cambiar la propia consulta. La función va
+  en un sub-SELECT, `(SELECT asistente_sql.hogar())`: es SECURITY DEFINER y PostgreSQL no la inlinea, así que sin él
+  podría llamarse una vez por fila; con él es un InitPlan, que se calcula una vez por consulta;
 - unas vistas con nombres y columnas pensados para el modelo (`movimientos`, `categorias`…), que se ejecutan con los
-  permisos de quien consulta (security_invoker): las reglas de arriba se aplican también a través de ellas.
+  permisos de quien consulta (security_invoker): las reglas de arriba se aplican también a través de ellas;
+- CONNECT sobre la base de datos: en producción, el servicio estadisticas-bd (módulo 85, infra/estadisticas-bd.sh) se
+  lo quita a PUBLIC, y sin él cada consulta del asistente daría "permission denied for database".
 
 La aplicación (el dueño de las tablas) no se ve afectada: el dueño se salta la RLS salvo con FORCE, que no se usa.
 """
@@ -18,6 +22,13 @@ from django.db import migrations
 
 ROL = settings.ASISTENTE_SQL_USUARIO  # gastos_asistente_sql; en staging, otro (módulo 86)
 TABLAS = ["finanzas_movimiento", "finanzas_categoria", "finanzas_cuenta", "finanzas_presupuesto", "finanzas_comercio"]
+
+# Lo que pg_dump no guarda (es de la base de datos, no de sus objetos): también lo usa manage.py rehacer_rol_sql
+CONECTAR = f"""
+DO $$ BEGIN
+    EXECUTE format('GRANT CONNECT ON DATABASE %I TO {ROL}', current_database());
+END $$;
+"""
 
 ADELANTE = f"""
 DO $$ BEGIN
@@ -44,13 +55,16 @@ ALTER TABLE finanzas_categoria ENABLE ROW LEVEL SECURITY;
 ALTER TABLE finanzas_cuenta ENABLE ROW LEVEL SECURITY;
 ALTER TABLE finanzas_presupuesto ENABLE ROW LEVEL SECURITY;
 ALTER TABLE finanzas_comercio ENABLE ROW LEVEL SECURITY;
-CREATE POLICY asistente_sql_hogar ON finanzas_movimiento FOR SELECT TO {ROL} USING (hogar_id = asistente_sql.hogar());
-CREATE POLICY asistente_sql_hogar ON finanzas_categoria FOR SELECT TO {ROL} USING (hogar_id = asistente_sql.hogar());
-CREATE POLICY asistente_sql_hogar ON finanzas_cuenta FOR SELECT TO {ROL} USING (hogar_id = asistente_sql.hogar());
-CREATE POLICY asistente_sql_hogar ON finanzas_presupuesto FOR SELECT TO {ROL} USING (hogar_id = asistente_sql.hogar());
--- los comercios son de todos los hogares: el rol solo ve los que aparecen en los movimientos del suyo
+CREATE POLICY asistente_sql_hogar ON finanzas_movimiento FOR SELECT TO {ROL}
+    USING (hogar_id = (SELECT asistente_sql.hogar()));
+CREATE POLICY asistente_sql_hogar ON finanzas_categoria FOR SELECT TO {ROL}
+    USING (hogar_id = (SELECT asistente_sql.hogar()));
+CREATE POLICY asistente_sql_hogar ON finanzas_cuenta FOR SELECT TO {ROL}
+    USING (hogar_id = (SELECT asistente_sql.hogar()));
+CREATE POLICY asistente_sql_hogar ON finanzas_presupuesto FOR SELECT TO {ROL}
+    USING (hogar_id = (SELECT asistente_sql.hogar()));
 CREATE POLICY asistente_sql_hogar ON finanzas_comercio FOR SELECT TO {ROL}
-    USING (EXISTS (SELECT 1 FROM finanzas_movimiento m WHERE m.comercio_id = finanzas_comercio.id));
+    USING (hogar_id = (SELECT asistente_sql.hogar()));
 
 -- Solo las columnas que hacen falta
 GRANT USAGE ON SCHEMA public, asistente_sql TO {ROL};
@@ -59,7 +73,7 @@ GRANT SELECT (id, hogar_id, fecha, importe, concepto, categoria_id, cuenta_id, c
 GRANT SELECT (id, hogar_id, nombre, padre_id, es_ingreso) ON finanzas_categoria TO {ROL};
 GRANT SELECT (id, hogar_id, nombre, tipo, activa) ON finanzas_cuenta TO {ROL};
 GRANT SELECT (id, hogar_id, categoria_id, mes, importe) ON finanzas_presupuesto TO {ROL};
-GRANT SELECT (id, nombre) ON finanzas_comercio TO {ROL};
+GRANT SELECT (id, hogar_id, nombre) ON finanzas_comercio TO {ROL};
 
 -- Las vistas que ve el modelo (y que describe la tool consultar_sql)
 CREATE VIEW asistente_sql.movimientos WITH (security_invoker = true) AS
@@ -81,9 +95,12 @@ CREATE VIEW asistente_sql.presupuestos WITH (security_invoker = true) AS
 GRANT SELECT ON asistente_sql.movimientos, asistente_sql.categorias, asistente_sql.cuentas, asistente_sql.presupuestos
     TO {ROL};
 ALTER ROLE {ROL} SET search_path = asistente_sql;
-"""
+""" + CONECTAR
 
 ATRAS = f"""
+DO $$ BEGIN
+    EXECUTE format('REVOKE CONNECT ON DATABASE %I FROM {ROL}', current_database());
+END $$;
 DROP SCHEMA asistente_sql CASCADE;
 {"".join(f"DROP POLICY IF EXISTS asistente_sql_hogar ON {t}; ALTER TABLE {t} DISABLE ROW LEVEL SECURITY; " for t in TABLAS)}
 REVOKE ALL ON {", ".join(TABLAS)} FROM {ROL};
@@ -94,7 +111,7 @@ REVOKE USAGE ON SCHEMA public FROM {ROL};
 class Migration(migrations.Migration):
     dependencies = [
         ("asistente", "0004b_documentos"),
-        ("finanzas", "0002_categorias_hogares_existentes"),
+        ("finanzas", "0005_comercio_unico_por_hogar"),  # el comercio ya es de un hogar (módulo 70)
     ]
 
     operations = [migrations.RunSQL(ADELANTE, ATRAS)]

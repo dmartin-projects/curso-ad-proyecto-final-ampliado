@@ -57,8 +57,8 @@ def _partir_parrafo(parrafo: str) -> list[str]:
 
 
 def _juntar(bloques: list[str]) -> list[str]:
-    """Los bloques pequeños, juntos hasta el máximo; una tabla (o una parte suya) nunca se mezcla en otro trozo
-    partido: o entra entera, o empieza uno nuevo."""
+    """Junta bloques enteros hasta el máximo: un bloque (un párrafo, una tabla o una parte de tabla con su cabecera)
+    nunca se parte entre dos trozos; si no cabe en el actual, empieza uno nuevo."""
     trozos, actual = [], ""
     for b in bloques:
         if actual and len(actual) + len(b) + 2 > MAX_CARACTERES:

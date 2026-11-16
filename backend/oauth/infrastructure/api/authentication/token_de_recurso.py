@@ -50,8 +50,8 @@ def verificar_token_de_recurso(token: str, recurso: str) -> TokenDeRecurso | Non
     if access is None or not access.is_valid() or access.user is None or not access.user.is_active:
         return None
     # El recurso EXACTO: no el prefijo que DOT acepta por defecto en la API, con el que un token pedido para
-    # "https://api.gastos.…/" valdría también para "…/mcp". MCP pide tokens emitidos para el servidor. Exacto después de
-    # normalizar lo que no cambia la URI (MCP: «SHOULD accept uppercase scheme and host»)
+    # "https://gastos.…/" valdría también para "https://gastos.…/api/mcp". MCP pide tokens emitidos para el servidor.
+    # Exacto después de normalizar lo que no cambia la URI (MCP: «SHOULD accept uppercase scheme and host»)
     if canonica(recurso) not in {canonica(r) for r in access.resource or []}:
         return None
     return TokenDeRecurso(

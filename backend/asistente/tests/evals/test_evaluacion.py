@@ -76,7 +76,7 @@ def test_si_el_modelo_falla_ese_caso_suspende_y_la_eval_sigue(mundo):
     assert bien.aprobado
 
 
-def test_el_juez_puntua_con_su_schema_y_sin_temperatura(mundo):
+def test_el_juez_puntua_con_su_schema_y_temperatura_0(mundo):
     llm = LLMFake([veredicto(5)])
     nota = JuezLLM(llm).juzgar(CON_RUBRICA, "En diciembre de 2025 no tenéis gastos.")
     assert (nota.ok, nota.detalle) == (True, "5/5: Cumple la rúbrica.")

@@ -83,8 +83,9 @@ export default class Shell {
   }
 
   /**
-   * Ejercicio 3: mover el foco, no solo hacer scroll. Un href="#contenido" a secas lo resolvería el router
-   * (navegación nueva a la misma ruta) y el foco se quedaría en el enlace.
+   * Ejercicio 3: mover el foco, no solo hacer scroll. Con <base href="/">, un href="#contenido" se resuelve a
+   * /#contenido: el navegador saldría de la ruta actual y recargaría la app. Por eso se evita la navegación y el
+   * foco se mueve a mano.
    */
   protected saltarAlContenido(evento: Event) {
     evento.preventDefault();

@@ -226,8 +226,9 @@ case cuesta microsegundos. En un test con base de datos, una pieza se cambia con
   sale de la infraestructura.
 - **La API traduce en los dos sentidos**: los query params se validan con las piezas de siempre (django-filter,
   `OrderingFilter`, `SearchFilter`: mismos errores, mismo esquema OpenAPI) y se convierten en el InputDTO; la
-  `PaginaOutputDTO` vuelve a ser el JSON de siempre con `PaginacionEstandar.respuesta()` /
-  `PaginacionCursor.respuesta()` (mismos `count`, `next`, `previous`…), y cada OutputDTO pasa por su *presenter* para
+  `PaginaOutputDTO` vuelve a ser el JSON de siempre con los paginadores de DRF de `core/infrastructure/api/pagination/`,
+  `PaginacionEstandar.respuesta()` / `PaginacionCursor.respuesta()` (mismos `count`, `next`, `previous`…; este
+  último se llama igual que la *query* del dominio, que allí se importa `as PaginacionCursorQuery`), y cada OutputDTO pasa por su *presenter* para
   que el *serializer* de siempre lo escriba.
 - La *cache* es otro *adapter* que cumple la misma interfaz: `DashboardQueryServiceCache(DashboardQueryServiceORM())`
   (patrón *decorator*), montado en `container.py`. El *use case* no sabe que existe.
@@ -275,7 +276,7 @@ case cuesta microsegundos. En un test con base de datos, una pieza se cambia con
 | BO | `@dataclass(eq=False)`; invariantes en `__post_init__`; cambios con métodos (`modificar`, `colgar_de`) que validan sobre una copia (`replace`) y aplican todo o nada. Si se audita, hereda de `IAuditable` (`tipo` y `datos_auditables()`). |
 | Value object | `@dataclass(frozen=True, slots=True)`; se valida al construirse; igualdad por valor. Nunca `float` para dinero. |
 | Excepción | Subclase de `ValidacionException`, `NoEncontradoException`, `SinPermisoException` o `DominioException`. Con `campo = "x"` sale como error de formulario. Mensaje en castellano. |
-| DTO | `@dataclass(frozen=True)`. InputDTO con `hogar_id`, `actor` y los datos (ids, no modelos; los PATCH, `cambios: dict`). OutputDTO con tipos de Python (`Decimal`, `date`), no value objects, y `desde_bo()`. Un OutputDTO que usan varios use cases, en `application/shared/dtos/`. |
+| DTO | `@dataclass(frozen=True)`. InputDTO con `hogar_id`, `actor` (si la operación la pide un usuario, o una tarea en su nombre; los que dispara el sistema sin rol que exigir, como `ComprobarPresupuestosUseCase`, no lo llevan) y los datos (ids, no modelos; los PATCH, `cambios: dict`). OutputDTO con tipos de Python (`Decimal`, `date`), no value objects, y `desde_bo()`. Un OutputDTO que usan varios use cases, en `application/shared/dtos/`. |
 | Use case | Hereda de su interfaz; `rol_minimo`, dependencias por *keyword* en `__init__` (sus interfaces) y `ejecutar(entrada)`. Devuelve un OutputDTO, una lista de OutputDTOs, un número o `None`. Orquesta; si no orquesta nada, no hace falta. |
 | Command repository | Solo lo que necesita la escritura: `obtener(hogar_id, id)` (de ESE hogar o `XNoEncontradoException`), `guardar` (pone el id), `eliminar`, operaciones en bloque. Traduce constraints con `guardar_fila` (savepoint + `diag.constraint_name`). Marca las instancias con `publicados_por_caso_de_uso`. |
 | Mapper | Funciones `x_a_bo(fila)` y `x_a_modelo(bo)` en `infrastructure/database/mappers/`. |

@@ -8,7 +8,10 @@ class UnidadDeTrabajoDjango(IUnidadDeTrabajo):
     """`with uow:` es `with transaction.atomic():`. Anidada, un savepoint (como atomic)."""
 
     def __init__(self):
-        self._abiertas = []  # una pila: el mismo use case puede ejecutarse dentro de otro
+        # Una pila: el objeto es reentrante. Si la MISMA instancia abre un `with` dentro de otro (el mismo use case,
+        # ejecutado anidado), cada salida cierra el suyo. Use cases distintos no la comparten: el contenedor da a cada
+        # uno su propia unidad de trabajo
+        self._abiertas = []
 
     def __enter__(self) -> None:
         atomic = transaction.atomic()

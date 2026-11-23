@@ -23,7 +23,7 @@ def _ticket(hogar, estado, hace):
     Ticket.objects.filter(pk=t.pk).update(actualizado=timezone.now() - hace)  # auto_now: hay que forzarlo
 
 
-def test_cuenta_solo_los_que_llevan_mas_de_15_minutos_sin_moverse(telemetria, hogar_con_roles):
+def test_cuenta_solo_los_que_llevan_mas_de_30_minutos_sin_moverse(telemetria, hogar_con_roles):
     hogar, _ = hogar_con_roles
     _ticket(hogar, Ticket.Estado.PENDIENTE, timedelta(minutes=40))  # atascado
     _ticket(hogar, Ticket.Estado.PROCESANDO, timedelta(hours=3))  # atascado

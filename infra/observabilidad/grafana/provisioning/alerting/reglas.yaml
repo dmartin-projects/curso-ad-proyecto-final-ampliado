@@ -67,7 +67,7 @@ groups:
             relativeTimeRange: { from: 300, to: 0 }
             datasourceUid: prometheus
             model:
-              # max, no sum: cada proceso de Gastos exporta el mismo recuento
+              # max, no sum: en producción lo exporta Beat (en desarrollo, cada proceso) y un despliegue puede dejar dos a la vez
               expr: max(gastos_tickets_atascados)
               instant: true
           - refId: C

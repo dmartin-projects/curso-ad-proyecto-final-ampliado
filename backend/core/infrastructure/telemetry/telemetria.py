@@ -8,8 +8,9 @@ Todo lo demás se configura con las variables ESTÁNDAR de OpenTelemetry, que en
 
     OTEL_SERVICE_NAME=gastos-web                       quién genera la telemetría
     OTEL_EXPORTER_OTLP_ENDPOINT=http://collector:4318  a dónde se envía (el collector, por HTTP)
-    OTEL_TRACES_SAMPLER=parentbased_traceidratio       qué trazas se guardan…
-    OTEL_TRACES_SAMPLER_ARG=1.0                        …y en qué proporción (1.0 = todas)
+    OTEL_TRACES_SAMPLER=parentbased_traceidratio       opcional: qué trazas se guardan…
+    OTEL_TRACES_SAMPLER_ARG=0.1                        …y en qué proporción (0.1 = una de cada diez)
+                                                       Sin ellas: parentbased_always_on, todas.
     OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=produccion
 
 Se llama UNA vez por proceso, desde CoreConfig.ready() (core/apps.py): la web, cada worker de Celery,

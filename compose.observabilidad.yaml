@@ -1,7 +1,8 @@
 # compose.observabilidad.yaml — OpenTelemetry + Grafana EN LOCAL (módulo 84)
 #   docker compose -f compose.yaml -f compose.observabilidad.yaml up -d
 # Django y Celery siguen en tu Mac; envían su telemetría al collector con (en backend/.env):
-#   OTEL_ENABLED=true  OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318  OTEL_SERVICE_NAME=gastos-web
+#   OTEL_ENABLED=true  OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+# y OTEL_SERVICE_NAME en el comando de cada proceso (gastos-web, gastos-worker): el .env es común a los dos.
 # Grafana: http://localhost:3000 (sin contraseña en local). Las versiones, fijas: son las probadas.
 services:
   collector:

@@ -22,6 +22,7 @@ pytestmark = pytest.mark.django_db
 def produccion(settings):
     """Lo que importa aquí de config/settings/prod.py."""
     settings.ALLOWED_HOSTS = [API]
+    settings.WS_ORIGENES = ["https://gastos.tudominio.com"]  # infra/entornos/produccion.env
     settings.SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     settings.SECURE_SSL_REDIRECT = True
     settings.JWT_REFRESH_COOKIE = {**settings.JWT_REFRESH_COOKIE, "secure": True}
@@ -47,9 +48,13 @@ def test_la_cookie_de_refresh_sirve_a_traves_del_rewrite():
     assert cookie["path"] == "/api/v1/auth/" and cookie["secure"] and cookie["httponly"]
     assert cookie["samesite"] == "Strict"  # la página y /api son el mismo sitio: viaja igual
 
-    # F5: Angular pide un access nuevo solo con la cookie. Un Origin "ajeno" (Vercel) no molesta: CSRF no aplica
+    # F5: Angular pide un access nuevo solo con la cookie. El Origin es el de la web, no el de la API: CSRF no aplica
+    # (DRF sin SessionAuthentication), y DesdeLaWeb lo acepta porque está en WS_ORIGENES
     r = c.post("/api/v1/auth/refresh/", **DETRAS_DE_CADDY)
     assert r.status_code == 200 and "access" in r.json()
+    # Otra página del mismo dominio (la tienda): la cookie viajaría (mismo *site*), pero no es una página de Gastos
+    r = c.post("/api/v1/auth/refresh/", **{**DETRAS_DE_CADDY, "HTTP_ORIGIN": "https://www.tudominio.com"})
+    assert r.status_code == 403
 
 
 def test_sin_x_forwarded_proto_django_cree_que_es_http():

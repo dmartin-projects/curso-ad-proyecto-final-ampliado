@@ -1,6 +1,7 @@
 # usuarios/infrastructure/api/v1/views/refresh_view.py — adapter de entrada HTTP (simplejwt) (módulos 35, 88 y 92)
 from django.conf import settings
 from rest_framework import status
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
@@ -8,6 +9,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from usuarios.application.renovar_sesion_use_case.dtos.renovar_sesion_input_dto import RenovarSesionInputDTO
 from usuarios.infrastructure import container
+from usuarios.infrastructure.api.permissions.desde_la_web import DesdeLaWeb
 from usuarios.infrastructure.api.sessions.peticion import contexto_de
 from usuarios.infrastructure.api.v1.views.cookie_refresh import poner_cookie_refresh
 from usuarios.infrastructure.api.v1.views.vista_publica_auth import VistaPublicaAuth
@@ -15,6 +17,7 @@ from usuarios.infrastructure.api.v1.views.vista_publica_auth import VistaPublica
 
 class RefreshView(VistaPublicaAuth):
     throttle_scope = "refresh"  # revisión de seguridad: también estas puertas públicas tienen límite
+    permission_classes = [AllowAny, DesdeLaWeb]  # la cookie viaja también desde otro subdominio (módulo 86)
 
     def post(self, request, **kwargs):
         refresh = request.COOKIES.get(settings.JWT_REFRESH_COOKIE["key"])

@@ -7,8 +7,8 @@ from django.test import override_settings
 
 from config.asgi import application
 from conftest import UsuarioFactory
+from core.infrastructure.security.origenes import origen_permitido
 from notificaciones.infrastructure.websocket.middleware import crear_ticket
-from notificaciones.infrastructure.websocket.origenes import origen_permitido
 
 PRODUCCION = "https://gastos.tudominio.com"
 STAGING = "https://staging.gastos.tudominio.com"

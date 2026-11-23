@@ -4,6 +4,7 @@ import pytest
 from django.core import mail
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
+from django.test import override_settings
 from rest_framework.test import APIClient
 
 from usuarios.models import Usuario
@@ -269,3 +270,51 @@ def test_los_enlaces_del_correo_tienen_limite_por_ip(api, ruta):
         api.post(ruta, {"uid": "x", "token": "y", "password": "otra-clave-larga"}).status_code for _ in range(11)
     ]
     assert codigos[:10] == [400] * 10 and codigos[10] == 429
+
+
+@pytest.fixture
+def con_sesion():
+    """Un navegador con la cookie del refresh."""
+    from conftest import UsuarioFactory
+
+    UsuarioFactory(email="eva@example.com")
+    c = APIClient()
+    assert c.post(A + "login/", {"email": "eva@example.com", "password": "clave-segura-123"}).status_code == 200
+    return c
+
+
+@pytest.mark.parametrize("cabeceras", [{"HTTP_ORIGIN": "http://testserver"}, {"HTTP_REFERER": "http://testserver/x"}])
+def test_refresh_y_logout_desde_la_web_de_gastos(con_sesion, cabeceras):
+    assert con_sesion.post(A + "refresh/", **cabeceras).status_code == 200
+    assert con_sesion.post(A + "logout/", **cabeceras).status_code == 204
+
+
+@pytest.mark.parametrize(
+    "cabeceras",
+    [
+        {"HTTP_ORIGIN": "https://www.tudominio.com"},  # otro subdominio: el mismo *site*, la cookie viaja
+        {"HTTP_ORIGIN": "null"},  # un iframe con sandbox, un documento sin origen
+        {"HTTP_REFERER": "https://www.tudominio.com/tienda"},  # sin Origin, el Referer
+        {"HTTP_ORIGIN": "https://www.tudominio.com", "HTTP_REFERER": "http://testserver/x"},  # manda Origin
+    ],
+)
+def test_refresh_y_logout_desde_otra_pagina_son_403_y_la_sesion_sigue(con_sesion, cabeceras):
+    assert con_sesion.post(A + "refresh/", **cabeceras).status_code == 403
+    assert con_sesion.post(A + "logout/", **cabeceras).status_code == 403
+    assert con_sesion.post(A + "refresh/").status_code == 200  # contraprueba: ni rotó ni cerró la sesión
+
+
+@override_settings(
+    WS_ORIGENES=["https://gastos.tudominio.com"], VERCEL_PREVIEW_PROYECTO="gastos", VERCEL_PREVIEW_EQUIPO="equipo"
+)
+@pytest.mark.parametrize(
+    ("origen", "esperado"),
+    [
+        ("https://gastos.tudominio.com", 200),  # la web, a través del rewrite de Vercel
+        ("https://gastos-a1b2c3d4e-equipo.vercel.app", 200),  # una preview de este proyecto
+        ("https://www.tudominio.com", 403),  # la tienda: mismo *site*, otro origen
+        ("https://otro-a1b2c3d4e-equipo.vercel.app", 403),
+    ],
+)
+def test_con_vercel_la_misma_lista_que_el_websocket(con_sesion, origen, esperado):
+    assert con_sesion.post(A + "refresh/", HTTP_ORIGIN=origen).status_code == esperado

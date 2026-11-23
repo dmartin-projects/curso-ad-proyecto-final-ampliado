@@ -7,6 +7,7 @@
 #   AWS_PROFILE=gastos infra/aws/retirar-68.sh
 # Solo toca recursos SIN la etiqueta gestionado=terraform (la que pone Terraform a todo lo suyo): ejecutarlo dos
 # veces, o después del apply, no borra nada de lo del 86. Los buckets del 68 no se tocan (ver el final).
+# shellcheck disable=SC2016 # las comillas invertidas de --query son literales de JMESPath, no del shell
 set -euo pipefail
 REGION="${REGION:-eu-west-1}"
 export AWS_DEFAULT_REGION="$REGION"

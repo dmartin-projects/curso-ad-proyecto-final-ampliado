@@ -9,7 +9,8 @@ class IAuditoria(ABC):
     @abstractmethod
     def registrar(
         self, accion: Accion, objeto: IAuditable, usuario_id: int | None, antes: IAuditable | None = None
-    ) -> None: ...
+    ) -> None:
+        """MODIFICAR: lo que cambia de `antes` a `objeto`. BORRAR: la foto de `objeto` (sus datos_auditables())."""
 
     @abstractmethod
     def registrar_varios(

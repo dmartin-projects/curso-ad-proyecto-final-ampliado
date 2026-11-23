@@ -9,3 +9,8 @@ def diferencias(antes: dict, despues: dict) -> dict[str, list[str]]:
         for campo, valor in antes.items()
         if campo in despues and campo not in NUNCA and valor != despues[campo]
     }
+
+
+def foto(datos: dict) -> dict[str, list[str | None]]:
+    """Lo que había al borrar, con la misma forma {campo: [antes, después]}: después, nada (None)."""
+    return {campo: [str(valor), None] for campo, valor in datos.items() if campo not in NUNCA}

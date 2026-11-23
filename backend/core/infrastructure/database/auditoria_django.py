@@ -3,14 +3,16 @@ from django.contrib.contenttypes.models import ContentType
 
 from core.application.ports.i_auditoria import IAuditoria
 from core.domain.enums.accion import Accion
-from core.domain.services.diferencias import diferencias
+from core.domain.services.diferencias import diferencias, foto
 from core.models import RegistroAuditoria
 
 
 def _registro(accion: Accion, objeto, usuario_id: int | None, antes) -> RegistroAuditoria:
     app_label, modelo = objeto.tipo.split(".")
     cambios = {}
-    if antes is not None and accion != Accion.BORRAR:
+    if accion == Accion.BORRAR:  # lo borrado ya no se puede mirar: queda la foto de lo que había
+        cambios = foto(objeto.datos_auditables())
+    elif antes is not None:
         cambios = diferencias(antes.datos_auditables(), objeto.datos_auditables())
     return RegistroAuditoria(
         usuario_id=usuario_id,

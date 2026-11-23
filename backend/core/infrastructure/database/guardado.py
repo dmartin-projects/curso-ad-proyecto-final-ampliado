@@ -2,7 +2,7 @@
 #
 # El use case no comprueba "¿existe ya?" antes de guardar (dos peticiones a la vez pasarían las dos la
 # comprobación); guarda, y si PostgreSQL dice que no, el repositorio traduce la constraint a un error del dominio.
-from django.db import DatabaseError, IntegrityError, transaction
+from django.db import IntegrityError, transaction
 
 
 def nombre_constraint(error: IntegrityError) -> str | None:
@@ -21,7 +21,8 @@ def guardar_fila(
     error del dominio y la transacción del use case sigue viva (sin savepoint, PostgreSQL la daría por rota).
 
     `no_encontrado`: si otra petición ha borrado la fila entre `obtener()` y `guardar()`, el UPDATE no toca ninguna
-    fila y Django lanza un DatabaseError genérico. Con esto es el "no encontrado" del dominio (un 404, no un 500).
+    fila y Django lanza `Model.NotUpdated` (Django 6.0). Con esto es el "no encontrado" del dominio (un 404, no un
+    500). Cualquier otro error de la base de datos sigue siendo lo que es.
     """
     try:
         with transaction.atomic():
@@ -33,12 +34,7 @@ def guardar_fila(
         if (error := errores.get(nombre_constraint(e))) is not None:
             raise error() from e
         raise
-    except DatabaseError:
-        # No se lee el mensaje de Django: se pregunta a la base de datos si la fila sigue ahí
-        if (
-            no_encontrado is not None
-            and fila.pk is not None
-            and not type(fila)._base_manager.filter(pk=fila.pk).exists()
-        ):
+    except type(fila).NotUpdated:
+        if no_encontrado is not None:
             raise no_encontrado() from None
         raise

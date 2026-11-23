@@ -86,7 +86,7 @@ resource "aws_budgets_budget" "mensual" {
     notification_type         = "ACTUAL"
     subscriber_sns_topic_arns = [aws_sns_topic.presupuesto.arn] # el email y el freno
   }
-  depends_on = [aws_sns_topic_policy.budgets]
+  depends_on = [aws_sns_topic_policy.publican_en]
 }
 
 # ── Anomalías: un gasto raro por servicio, aunque no llegue al presupuesto ──

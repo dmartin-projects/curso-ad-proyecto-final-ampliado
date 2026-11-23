@@ -119,7 +119,7 @@ Los secretos de la verificación en dos pasos están cifrados en la base de dato
 
 ## Rotar una clave de age (módulo 86, ejercicio 3)
 
-Cuando alguien deja el equipo o una clave pudo filtrarse. Desde el módulo 86 (AWS) la clave de un entorno ya no está en GitHub (los secretos los lee la máquina de SSM): solo la tienen las personas que editan los secretos.
+Cuando alguien deja el equipo o una clave pudo filtrarse. La clave de un entorno solo la tienen las personas que editan sus secretos: ni GitHub ni la máquina (que los lee de SSM).
 
 ```bash
 age-keygen -o staging-nueva.txt                       # la clave nueva del entorno (pública en la 2ª línea)

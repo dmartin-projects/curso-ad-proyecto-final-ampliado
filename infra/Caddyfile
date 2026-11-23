@@ -45,8 +45,8 @@
 	@directo path /api/* /estadisticas/* /.well-known/oauth-protected-resource/* /.well-known/oauth-authorization-server/* /.well-known/openid-configuration/*
 
 	handle @vercel {
-		# Para Django, UNA sola IP: la del navegador (NUM_PROXIES = 1). Sin esto, Caddy añadiría la de
-		# Vercel detrás y el throttling contaría a todos los usuarios como uno.
+		# Para Django, UNA sola IP: la del navegador (NUM_PROXIES = 1). Sin esto, Caddy pondría la de quien le
+		# conecta (Vercel) y el throttling contaría a todos los usuarios como uno.
 		handle /estadisticas/* {
 			reverse_proxy {args[1]} {
 				header_up X-Forwarded-For {http.request.header.X-Real-IP}

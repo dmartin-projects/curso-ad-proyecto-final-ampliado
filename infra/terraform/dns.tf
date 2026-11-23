@@ -4,7 +4,7 @@
 # El dominio tiene que usar los nameservers de Hostinger; si no, crea estos registros donde esté su DNS.
 
 locals {
-  ip_publica = aws_eip.gastos.public_ip # la Elastic IP: la misma aunque la máquina se destruya y se cree otra
+  ip_maquina = aws_eip.gastos.public_ip # la Elastic IP: la misma aunque la máquina se destruya y se cree otra
 }
 
 resource "hostinger_dns_record" "front_produccion" {
@@ -27,7 +27,7 @@ resource "hostinger_dns_record" "api_produccion" {
   zone  = var.dominio
   name  = "api.gastos"
   type  = "A"
-  value = local.ip_publica
+  value = local.ip_maquina
   ttl   = 3600
 }
 
@@ -35,6 +35,6 @@ resource "hostinger_dns_record" "api_staging" {
   zone  = var.dominio
   name  = "api.staging.gastos"
   type  = "A"
-  value = local.ip_publica
+  value = local.ip_maquina
   ttl   = 3600
 }

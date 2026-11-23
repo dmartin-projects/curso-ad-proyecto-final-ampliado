@@ -121,7 +121,7 @@ LOGGING["handlers"]["consola"]["formatter"] = "json"
 # ── DRF (módulos 32 y 36) ──
 # La IP del navegador, para el throttling, en X-Forwarded-For. Con el frontend en Vercel (módulo 86) hay DOS
 # proxies (Vercel → Caddy), pero Caddy deja UNA sola IP: la que manda Vercel si la petición trae su secreto, o
-# la de quien conecta si no. Si Caddy añadiera la suya, la última sería la de Vercel: un contador para todos.
+# la de quien conecta si no. Sin el header_up, la que quedaría es la de Vercel: un contador para todos.
 REST_FRAMEWORK["NUM_PROXIES"] = 1
 IP_NUM_PROXIES = 1  # y la del bloqueo de logins (django-axes, core/infrastructure/security/bloqueo_de_logins.py)
 # El esquema y Swagger, solo para el personal (en desarrollo, abiertos)

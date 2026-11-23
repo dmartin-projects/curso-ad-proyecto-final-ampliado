@@ -97,6 +97,9 @@ services:
       test: ["CMD-SHELL", "celery -A config inspect ping -d default@$$HOSTNAME --timeout 10 || exit 1"]
 
   worker-ocr: # tickets: Tesseract + IA (cola "ocr"), uno a uno y reciclado cada 50
+    # También con TICKETS_COLA=sqs (módulo 86b), aunque entonces los tickets los lea la Lambda: en esta cola está el
+    # barrido de los atascados (reencola los que la Lambda no terminó) y, desde el módulo 100b, el texto de los
+    # documentos. Y volver a Celery es cambiar una variable, sin arrancar otro servicio
     <<: *backend
     environment: { OTEL_SERVICE_NAME: gastos-worker-ocr }
     depends_on: *tras-migrar

@@ -19,7 +19,7 @@ class _DeLaLambda(APIView):
     authentication_classes: list = []  # ni sesión ni JWT (ni CSRF, que va con la sesión): la firma
     permission_classes = [PeticionFirmada]
     secreto_ajuste = "TICKETS_LAMBDA_SECRETO"
-    throttle_classes: list = []  # la limita la concurrencia reservada de la Lambda, no un usuario
+    throttle_classes: list = []  # la limita maximum_concurrency del event source mapping (tickets.tf), no un usuario
     schema = None  # fuera del OpenAPI público
 
 

@@ -6,7 +6,10 @@
 #                                               DLQ ──alarma──▶ SNS (email)
 
 locals {
-  lambda_segundos = 120 # un ticket: OCR (unos segundos) y la IA (hasta IA_TIMEOUT con reintentos)
+  # El LOTE entero (hasta 5 tickets seguidos, unos 10 s cada uno). Cada ticket empieza solo si quedan IA_TIMEOUT + 15 s
+  # (handler.py): si no, vuelve a la cola sin leerse, en vez de que un timeout devuelva también los ya leídos
+  lambda_segundos = 120
+  ventana_lote    = 5 # maximum_batching_window_in_seconds del event source mapping
 }
 
 resource "aws_sqs_queue" "tickets_dlq" {
@@ -19,15 +22,18 @@ resource "aws_sqs_queue" "tickets_dlq" {
 resource "aws_sqs_queue" "tickets" {
   for_each = local.entornos
   name     = "gastos-tickets-${each.key}"
-  # ≥ 6 × el timeout de la Lambda (lo que recomienda AWS): si no, un mensaje que aún se está leyendo se vuelve
-  # visible y lo coge otra instancia (dos lecturas a la vez del mismo ticket)
-  visibility_timeout_seconds = 6 * local.lambda_segundos
+  # 6 × el timeout de la Lambda + la ventana del lote (lo que recomienda AWS): si no, un mensaje que aún se está
+  # leyendo se vuelve visible y lo coge otra instancia (dos lecturas a la vez del mismo ticket). Es también lo que
+  # tarda en volver un mensaje fallido: unos 12 minutos
+  visibility_timeout_seconds = 6 * local.lambda_segundos + local.ventana_lote
   receive_wait_time_seconds  = 20 # long polling: menos peticiones vacías (cada una cuenta para el gratuito)
   message_retention_seconds  = 4 * 24 * 3600
   sqs_managed_sse_enabled    = true # cifrado en reposo, gestionado por SQS (sin coste ni clave que administrar)
   redrive_policy = jsonencode({
     deadLetterTargetArn = aws_sqs_queue.tickets_dlq[each.key].arn
-    maxReceiveCount     = 3 # tres entregas fallidas → DLQ (antes, el barrido de beat ya lo habrá reencolado)
+    # Tres entregas fallidas (una cada ~12 min) → DLQ y su alarma, a los ~36 min. El ticket sigue en "procesando":
+    # lo reencola después el barrido de beat (módulo 74), que espera a que lleve una hora quieto
+    maxReceiveCount = 3
   })
 }
 
@@ -162,7 +168,7 @@ resource "aws_lambda_event_source_mapping" "tickets" {
   event_source_arn                   = aws_sqs_queue.tickets[each.key].arn
   function_name                      = each.value.arn
   batch_size                         = 5
-  maximum_batching_window_in_seconds = 5
+  maximum_batching_window_in_seconds = local.ventana_lote
   function_response_types            = ["ReportBatchItemFailures"] # partial batch response: el handler lo usa
   scaling_config {
     # Como mucho 2 a la vez: no saturar la cuota de la IA. Mejor que la concurrencia reservada, que una cuenta

@@ -35,7 +35,10 @@ def _avisar_presupuesto_superado(presupuesto_id: int, gastado) -> None:
     if presupuesto is None:  # lo han borrado entre el commit y este aviso: no hay a quién avisar
         return
     presupuesto.gastado = gastado.cantidad
-    finanzas_signals.presupuesto_superado.send(sender=PresupuestoModel, presupuesto=presupuesto)
+    # send_robust, como los demás avisos en on_commit (módulo 76): la alerta ya está marcada y confirmada, así que
+    # un receiver que lanzara no la deshace; solo haría fallar la tarea (cuyo reintento ya no avisa) y dejaría sin
+    # aviso a los demás receivers. Django registra el error de cada uno
+    finanzas_signals.presupuesto_superado.send_robust(sender=PresupuestoModel, presupuesto=presupuesto)
 
 
 class PublicadorEventosDjango(IPublicadorEventos):

@@ -51,7 +51,7 @@ def registrar_metrica() -> None:
         try:
             for topic, pendientes in retraso(timeout=3).items():
                 yield Observation(pendientes, {"topic": topic})
-        except Exception:  # Kafka caído: sin dato (la alerta de "sin datos" lo cubre), no un 0 falso
+        except Exception:  # Kafka caído: sin dato, un hueco en la gráfica y no un 0 falso (ya avisa outbox-atascado)
             logger.warning("No se pudo medir el retraso del consumidor", exc_info=True)
 
     metrics.get_meter("estadisticas").create_observable_gauge(

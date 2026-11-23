@@ -4,7 +4,7 @@
 
 
 class EsquemaDesconocidoException(Exception):
-    """Un mensaje con un formato que este servicio todavía no entiende (módulo 85, §4).
+    """Un mensaje con un formato que este servicio todavía no entiende (módulo 85, §6 y §10).
 
     El consumidor se PARA en vez de saltárselo: se actualiza el servicio y, al volver, sigue por ese mensaje.
     """

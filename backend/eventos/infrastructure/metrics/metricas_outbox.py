@@ -4,8 +4,9 @@
 # La proyección se queda atrás y nadie lo nota hasta que alguien mira las estadísticas. Con estas dos
 # métricas, Grafana avisa en minutos.
 #
-# Se exportan desde TODOS los procesos (no solo desde el relay): si el relay está caído, es justo cuando
-# más falta hace el dato. En Grafana, max() y no sum().
+# No las exporta el relay: con el relay caído es justo cuando más falta hace el dato, y un proceso muerto no
+# exporta nada. Las exporta un solo proceso que no es el relay (Beat en producción, METRICAS_GLOBALES, módulo
+# 84). En Grafana, max() y no sum(), por si un despliegue deja dos a la vez.
 
 from django.db import connection
 from django.db.models import Count, Min
@@ -33,7 +34,7 @@ def _observar(indice: int):
 
     def callback(_opciones):
         try:
-            with suppress_instrumentation():  # una consulta por minuto y proceso: sin traza propia en Tempo
+            with suppress_instrumentation():  # una consulta por minuto: sin traza propia en Tempo
                 valor = estado_outbox()[indice]
             yield Observation(valor)
         except Exception:  # sin base de datos no hay dato: un hueco en la gráfica, no un 0 falso

@@ -8,7 +8,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Ajustes(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    # Su PROPIA base de datos: el servicio nunca lee la de Django (módulo 85, §2)
+    # Su PROPIA base de datos: el servicio nunca lee la de Django (módulo 85, §1)
     database_url: str = "postgresql+psycopg://gastos:gastos@localhost:5432/estadisticas"
     # Módulo 86: Aurora no tiene contraseñas. Con db_iam, DATABASE_URL va sin ella y cada conexión lleva un token de
     # IAM firmado con el rol de la EC2 (y TLS verificado)

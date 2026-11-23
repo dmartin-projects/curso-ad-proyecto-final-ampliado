@@ -13,7 +13,7 @@ from eventos.domain.services.mensajes import MEMBRESIAS, MOVIMIENTOS, SESIONES
 COMPACTADO = {
     "cleanup.policy": "compact",
     "min.cleanable.dirty.ratio": "0.1",  # compacta cuando el 10 % del topic son versiones viejas
-    "segment.ms": str(24 * 3600 * 1000),  # el segmento activo no se compacta: se cierra cada día
+    "segment.ms": str(24 * 3600 * 1000),  # el segmento activo (el archivo en uso) no se compacta: se cierra cada día
     "delete.retention.ms": str(7 * 24 * 3600 * 1000),  # los tombstones viven 7 días: da tiempo a verlos
 }
 

@@ -5,10 +5,10 @@
 #   - AWS Budgets: avisos al 50 % y al 80 % y por previsión; al 100 %, además, para la EC2 (el freno)
 #   - Cost Anomaly Detection: un servicio que de pronto gasta más de lo normal (una NAT Gateway olvidada)
 #   - una Lambda diaria: lo gastado por servicio y la previsión, por email, a las 8:00 de Madrid
-#   - y la alarma de facturación de CloudWatch (us-east-1), que mide la factura NETA (con los créditos ya restados):
-#     mientras quedan créditos no salta; es la red para cuando ya se paga (plan de pago, o créditos agotados)
+#   - y la alarma de facturación de CloudWatch (us-east-1), sobre la factura estimada (EstimatedCharges): no es el
+#     aviso mientras quedan créditos, sino la red para cuando ya se paga (plan de pago, o créditos agotados)
 
-# ── SNS: que Budgets pueda publicar en los temas ──
+# ── SNS: quién puede publicar en cada tema ──
 resource "aws_sns_topic" "presupuesto" {
   name = "gastos-presupuesto-superado" # el 100 %: lo escuchan el email y el freno
 }
@@ -19,27 +19,41 @@ resource "aws_sns_topic_subscription" "presupuesto_email" {
   endpoint  = var.alertas_email
 }
 
-data "aws_iam_policy_document" "budgets_publica" {
-  for_each = { alertas = aws_sns_topic.alertas.arn, presupuesto = aws_sns_topic.presupuesto.arn }
-  statement {
-    actions   = ["sns:Publish"]
-    resources = [each.value]
-    principals {
-      type        = "Service"
-      identifiers = ["budgets.amazonaws.com", "costalerts.amazonaws.com"]
-    }
-    condition {
-      test     = "StringEquals"
-      variable = "aws:SourceAccount" # solo los presupuestos de ESTA cuenta (el "confused deputy")
-      values   = [local.cuenta]
+# Poner una política a un tema SUSTITUYE la que trae por defecto: hay que nombrar a todos los servicios que publican
+# en él. En gastos-alertas, Budgets y las alarmas de CloudWatch (la de la DLQ de los tickets, módulo 86b); en
+# gastos-presupuesto-superado, solo Budgets. El resumen diario publica con su rol (misma cuenta): no hace falta aquí.
+locals {
+  publican_en = {
+    alertas     = { arn = aws_sns_topic.alertas.arn, servicios = ["budgets.amazonaws.com", "cloudwatch.amazonaws.com"] }
+    presupuesto = { arn = aws_sns_topic.presupuesto.arn, servicios = ["budgets.amazonaws.com"] }
+  }
+}
+
+data "aws_iam_policy_document" "publican_en" {
+  for_each = local.publican_en
+  dynamic "statement" {
+    for_each = each.value.servicios
+    content {
+      sid       = replace(split(".", statement.value)[0], "-", "")
+      actions   = ["sns:Publish"]
+      resources = [each.value.arn]
+      principals {
+        type        = "Service"
+        identifiers = [statement.value]
+      }
+      condition {
+        test     = "StringEquals"
+        variable = "aws:SourceAccount" # solo los presupuestos y las alarmas de ESTA cuenta (el "confused deputy")
+        values   = [local.cuenta]
+      }
     }
   }
 }
 
-resource "aws_sns_topic_policy" "budgets" {
-  for_each = data.aws_iam_policy_document.budgets_publica
-  arn      = each.key == "alertas" ? aws_sns_topic.alertas.arn : aws_sns_topic.presupuesto.arn
-  policy   = each.value.json
+resource "aws_sns_topic_policy" "publican_en" {
+  for_each = local.publican_en
+  arn      = each.value.arn
+  policy   = data.aws_iam_policy_document.publican_en[each.key].json
 }
 
 # ── El presupuesto ──
@@ -257,8 +271,9 @@ resource "aws_lambda_permission" "freno" {
 }
 
 # ── La red de seguridad: la alarma de facturación (necesita "Receive CloudWatch billing alerts" en las
-#    preferencias de Billing, una vez, a mano). Solo en us-east-1, con su propio tema. EstimatedCharges incluye
-#    los créditos (es lo que se pagaría): con créditos queda en ~0, y salta cuando ya se paga de verdad ──
+#    preferencias de Billing, una vez, a mano). Solo en us-east-1, con su propio tema. EstimatedCharges es la
+#    factura estimada del mes; la documentación de CloudWatch no dice cómo cuenta los créditos, así que no se
+#    cuenta con ella para avisar mientras quedan: eso lo hacen el presupuesto y el resumen, que miden el bruto ──
 resource "aws_sns_topic" "facturacion" {
   provider = aws.virginia
   name     = "gastos-facturacion"

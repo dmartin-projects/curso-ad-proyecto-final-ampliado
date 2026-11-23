@@ -212,6 +212,12 @@ run "costes" {
     condition     = aws_cloudwatch_metric_alarm.facturacion.namespace == "AWS/Billing" && aws_cloudwatch_metric_alarm.facturacion.threshold == 30
     error_message = "La alarma de facturación, al presupuesto"
   }
+  assert {
+    condition = alltrue([for servicio in ["budgets.amazonaws.com", "cloudwatch.amazonaws.com"] :
+      anytrue([for s in data.aws_iam_policy_document.publican_en["alertas"].statement :
+    anytrue([for p in s.principals : contains(p.identifiers, servicio)])])])
+    error_message = "En gastos-alertas publican Budgets y la alarma de la DLQ (CloudWatch): la política sustituye a la de por defecto"
+  }
 }
 
 run "dns_y_vercel" {

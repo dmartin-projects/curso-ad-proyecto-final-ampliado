@@ -62,11 +62,44 @@ def test_el_resumen_sin_creditos_por_servicio_y_con_prevision(monkeypatch):
         texto = resumen_diario.manejar({}, ce=ce, sns=sns, hoy=date(2026, 11, 15))
 
     assert texto.splitlines()[:3] == [
-        "Gastos en AWS, noviembre hasta hoy: 9.75 $ (sin créditos).",
+        "Gastos en AWS, noviembre hasta ayer: 9.75 $ (sin créditos).",
         "Previsión a fin de mes: 20.75 $.",
         "Pagado con créditos: 9.75 $.",
     ]
     assert "Compute" in texto.splitlines()[4] and "Lambda" not in texto  # de mayor a menor, sin los céntimos sueltos
+
+
+def test_el_dia_1_el_mes_cerrado_sin_sumarle_la_prevision_del_nuevo(monkeypatch):
+    monkeypatch.setenv("TEMA_ARN", "arn:aws:sns:eu-west-1:123456789012:gastos-alertas")
+    ce, sns = boto3.client("ce", region_name="us-east-1"), boto3.client("sns", region_name="eu-west-1")
+    with Stubber(ce) as s_ce, Stubber(sns) as s_sns:
+        s_ce.add_response(
+            "get_cost_and_usage",
+            {
+                "ResultsByTime": [
+                    {"Groups": [{"Keys": ["Amazon Elastic Compute Cloud - Compute"], "Metrics": _coste(22)}]}
+                ]
+            },
+            {
+                "TimePeriod": {"Start": "2026-11-01", "End": "2026-12-01"},
+                "Granularity": "MONTHLY",
+                "Metrics": ["UnblendedCost"],
+                "Filter": resumen_diario.SIN_CREDITOS,
+                "GroupBy": ANY,
+            },  # fmt: skip
+        )
+        s_ce.add_response("get_cost_and_usage", {"ResultsByTime": [{"Total": _coste(-22)}]}, None)
+        # Sin get_cost_forecast: la de diciembre no es la de noviembre (si se llamara, Stubber fallaría)
+        s_sns.add_response(
+            "publish", {"MessageId": "1"}, {"TopicArn": ANY, "Subject": "Gastos en AWS: 22.00 $", "Message": ANY}
+        )
+        texto = resumen_diario.manejar({}, ce=ce, sns=sns, hoy=date(2026, 12, 1))
+
+    assert texto.splitlines()[:2] == [
+        "Gastos en AWS, noviembre (mes cerrado): 22.00 $ (sin créditos).",
+        "Pagado con créditos: 22.00 $.",
+    ]
+    assert "Previsión" not in texto
 
 
 def test_una_cuenta_nueva_sin_datos_para_prever(monkeypatch):

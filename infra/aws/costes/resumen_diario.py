@@ -1,5 +1,6 @@
 # infra/aws/costes/resumen_diario.py — una Lambda que cada mañana manda lo gastado en AWS (módulo 86c)
-"""Lo gastado este mes hasta ayer, por servicio, y la previsión hasta fin de mes, por email (SNS).
+"""Lo gastado este mes hasta ayer, por servicio, y la previsión hasta fin de mes, por email (SNS). El día 1, el mes
+que acaba de cerrar, sin previsión (la que hay es la del mes nuevo: sumarla mezclaría dos meses).
 
 SIN los créditos: con el Free Plan, la factura neta es 0 mientras quedan créditos, y lo que interesa es a qué ritmo
 se gastan. Cost Explorer cobra 0,01 $ por petición: tres al día, unos 0,90 $ al mes. Sin dependencias: el runtime
@@ -27,13 +28,18 @@ def _siguiente_mes(d: date) -> date:
     return (d.replace(day=28) + timedelta(days=4)).replace(day=1)
 
 
-def resumen(grupos: list[tuple[str, float]], prevision: float | None, creditos: float, inicio: str) -> str:
+def resumen(
+    grupos: list[tuple[str, float]], prevision: float | None, creditos: float, inicio: str, *, cerrado: bool = False
+) -> str:
     total = sum(c for _, c in grupos)
     mes = MESES[int(inicio[5:7]) - 1]
-    lineas = [f"Gastos en AWS, {mes} hasta hoy: {total:.2f} $ (sin créditos)."]
-    lineas.append(
-        f"Previsión a fin de mes: {prevision:.2f} $." if prevision is not None else "Previsión: aún sin datos."
-    )
+    if cerrado:
+        lineas = [f"Gastos en AWS, {mes} (mes cerrado): {total:.2f} $ (sin créditos)."]
+    else:
+        lineas = [f"Gastos en AWS, {mes} hasta ayer: {total:.2f} $ (sin créditos)."]
+        lineas.append(
+            f"Previsión a fin de mes: {prevision:.2f} $." if prevision is not None else "Previsión: aún sin datos."
+        )
     if creditos:
         lineas.append(f"Pagado con créditos: {abs(creditos):.2f} $.")
     lineas.append("")
@@ -65,6 +71,17 @@ def manejar(evento, contexto=None, *, ce=None, sns=None, hoy: date | None = None
         TimePeriod={"Start": inicio, "End": fin}, Granularity="MONTHLY", Metrics=["UnblendedCost"], Filter=SOLO_CREDITOS
     )
     creditos = sum(float(p["Total"]["UnblendedCost"]["Amount"]) for p in c["ResultsByTime"])
+    cerrado = hoy.day == 1  # el periodo es el mes anterior entero (periodo())
+    prevision = None if cerrado else _prevision(ce, hoy, sum(c for _, c in grupos))
+
+    texto = resumen(grupos, prevision, creditos, inicio, cerrado=cerrado)
+    total = sum(c for _, c in grupos)
+    sns.publish(TopicArn=os.environ["TEMA_ARN"], Subject=f"Gastos en AWS: {total:.2f} $", Message=texto)
+    return texto
+
+
+def _prevision(ce, hoy: date, gastado: float) -> float | None:
+    """Lo gastado hasta ayer más lo que Cost Explorer prevé de hoy a fin de mes (None sin historial)."""
     try:
         f = ce.get_cost_forecast(
             TimePeriod={"Start": hoy.isoformat(), "End": _siguiente_mes(hoy).isoformat()},
@@ -72,11 +89,6 @@ def manejar(evento, contexto=None, *, ce=None, sns=None, hoy: date | None = None
             Granularity="MONTHLY",
             Filter=SIN_CREDITOS,
         )
-        prevision = sum(c for _, c in grupos) + float(f["Total"]["Amount"])
+        return gastado + float(f["Total"]["Amount"])
     except ce.exceptions.DataUnavailableException:  # las primeras semanas de una cuenta: no hay con qué prever
-        prevision = None
-
-    texto = resumen(grupos, prevision, creditos, inicio)
-    total = sum(c for _, c in grupos)
-    sns.publish(TopicArn=os.environ["TEMA_ARN"], Subject=f"Gastos en AWS: {total:.2f} $", Message=texto)
-    return texto
+        return None

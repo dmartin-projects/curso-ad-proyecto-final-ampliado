@@ -53,7 +53,7 @@ ENV PATH="/app/.venv/bin:$PATH" \
     DJANGO_SETTINGS_MODULE=config.settings.prod
 
 # Por capas, de lo que menos cambia a lo que más: las dependencias, el modelo y, al final, el código. Una versión
-# nueva solo construye y sube la capa del código (unos MB); las otras dos ya están en el registro y en la VM.
+# nueva solo construye y sube la capa del código (unos MB); las otras dos ya están en el registro y en la máquina.
 COPY --from=builder --chown=app:app /app/.venv /app/.venv
 
 # Módulo 100: el modelo de embeddings, DENTRO de la imagen (≈ 240 MB): el contenedor no lo descarga al arrancar ni

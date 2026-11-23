@@ -58,7 +58,7 @@ $COMPOSE run --rm estadisticas-migrate         # módulo 85: migraciones de Alem
 $COMPOSE up -d --no-deps --remove-orphans $SERVICIOS || echo "⚠️  docker compose up terminó con error"
 
 # ── 3. ¿Responde a través de Caddy, con su certificado? ──
-# --resolve: a este mismo servidor, sin depender del DNS (ni de que la VM se alcance a sí misma por su IP pública)
+# --resolve: a este mismo servidor, sin depender del DNS (ni de que la máquina se alcance a sí misma por su IP pública)
 echo "▶ Comprobando salud en https://$API_HOST …"
 for _ in $(seq 1 30); do
   if curl -fsS --resolve "$API_HOST:443:127.0.0.1" "https://$API_HOST/health/ready/" >/dev/null; then

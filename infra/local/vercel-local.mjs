@@ -9,7 +9,8 @@
 //   cd frontend && vercel build                       # o: npx vercel@65 build (sin cuenta: ver el módulo)
 //   node ../infra/local/vercel-local.mjs .vercel/output entornos.json
 //
-// entornos.json: { "puerto": 8443, "cert": "cert.pem", "clave": "clave.pem",
+// entornos.json (cópialo de entornos.json.example; ORIGEN_SECRETO, el del .env de cada entorno):
+//   { "puerto": 8443, "cert": "cert.pem", "clave": "clave.pem",
 //   "hosts": { "gastos.tudominio.test": "production", "staging.gastos.tudominio.test": "preview" },
 //   "env": { "production": { "API_ORIGEN": "https://api.gastos.tudominio.test", "ORIGEN_SECRETO": "…" },
 //            "preview":    { "API_ORIGEN": "https://api.staging.gastos.tudominio.test", "ORIGEN_SECRETO": "…" } } }

@@ -1,4 +1,4 @@
-"""Módulo 86: Django detrás de DOS proxies, Vercel (el rewrite de /api) y Caddy (en la VM).
+"""Módulo 86: Django detrás de DOS proxies, Vercel (el rewrite de /api) y Caddy (en la EC2).
 
 Lo que llega a Django, porque Caddy lo deja así (infra/Caddyfile):
 - Host: el de la API (api.gastos.tudominio.com), no el de la web;

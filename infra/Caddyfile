@@ -1,4 +1,4 @@
-# infra/Caddyfile — la puerta de la VM (módulos 65, 83 y 86): SOLO la API, para los dos entornos
+# infra/Caddyfile — la puerta de la EC2 (módulos 65, 83 y 86): SOLO la API, para los dos entornos
 # Angular ya no está aquí (lo sirve Vercel). Cada entorno se registra con su propio sitio, que escribe
 # desplegar.sh en entornos/<entorno>.caddy (host y secreto). Así un entorno se añade o cambia con "caddy reload"
 # (sin cortes), en vez de recrear el contenedor, que cortaría también al otro entorno (módulo 86, §7).

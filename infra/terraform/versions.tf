@@ -9,8 +9,8 @@ terraform {
     hostinger = { source = "hostinger/hostinger", version = "~> 0.1.7" } # 0.x: versión fija, revisa antes de subir
   }
 
-  # El estado, en S3 con bloqueo NATIVO (use_lockfile, Terraform 1.10+): dos "apply" a la vez no se pisan, y ya no
-  # hace falta la tabla de DynamoDB de antes. Configuración parcial: bucket y región en estado.s3.hcl
+  # El estado, en S3 con bloqueo NATIVO (use_lockfile, Terraform 1.10+): dos "apply" a la vez no se pisan, sin una
+  # tabla de DynamoDB. Configuración parcial: bucket y región en estado.s3.hcl
   # (terraform init -backend-config=estado.s3.hcl). El bucket lo crea infra/aws/crear-estado.sh, una vez.
   backend "s3" {
     key          = "gastos/terraform.tfstate"

@@ -1,0 +1,13 @@
+{
+  "puerto": 8443,
+  "cert": "cert.pem",
+  "clave": "clave.pem",
+  "hosts": {
+    "gastos.tudominio.test": "production",
+    "staging.gastos.tudominio.test": "preview"
+  },
+  "env": {
+    "production": { "API_ORIGEN": "https://api.gastos.tudominio.test", "ORIGEN_SECRETO": "EL_DE_PRODUCCION_EN_SU_ENV" },
+    "preview": { "API_ORIGEN": "https://api.staging.gastos.tudominio.test", "ORIGEN_SECRETO": "EL_DE_STAGING_EN_SU_ENV" }
+  }
+}

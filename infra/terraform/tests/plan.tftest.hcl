@@ -223,7 +223,7 @@ run "dns_y_vercel" {
   }
   assert {
     condition     = hostinger_dns_record.api_staging.name == "api.staging.gastos" && hostinger_dns_record.api_staging.type == "A"
-    error_message = "api.staging.gastos: registro A a la VM"
+    error_message = "api.staging.gastos: registro A a la Elastic IP"
   }
   assert {
     condition     = hostinger_dns_record.front_produccion.type == "CNAME" && hostinger_dns_record.front_produccion.value == "d1d4fc829fe7bc7c.vercel-dns-017.com"

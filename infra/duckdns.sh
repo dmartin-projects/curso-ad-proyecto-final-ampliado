@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# infra/duckdns.sh — la ALTERNATIVA sin dominio propio (módulo 86): apunta tus subdominios de Duck DNS a la VM.
-# Duck DNS no tiene provider de Terraform: se actualiza con una URL. Una vez tras crear la VM (la IP es
-# reservada y no cambia), o a mano si algún día cambia:
+# infra/duckdns.sh — la ALTERNATIVA sin dominio propio (módulo 86): apunta tus subdominios de Duck DNS a la EC2.
+# Duck DNS no tiene provider de Terraform: se actualiza con una URL. Una vez, con la Elastic IP (terraform
+# output ip): es la misma aunque la máquina se destruya y se cree otra.
 #   DUCKDNS_TOKEN=… ./infra/duckdns.sh gastos-api-tunombre,gastos-api-staging-tunombre 203.0.113.10
 set -euo pipefail
 SUBDOMINIOS="${1:?Uso: $0 sub1,sub2 [ip]  (sin .duckdns.org)}"

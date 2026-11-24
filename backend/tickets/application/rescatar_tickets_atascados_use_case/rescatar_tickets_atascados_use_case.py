@@ -15,7 +15,7 @@ from tickets.domain.events.ticket_pendiente_event import TicketPendienteEvent
 from tickets.domain.events.ticket_terminado_event import TicketTerminadoEvent
 from tickets.domain.repositories.i_ticket_command_repository import ITicketCommandRepository
 
-QUIETO = timedelta(hours=1)  # con los reintentos, uno vivo se reclama al menos cada 15 minutos
+QUIETO = timedelta(hours=1)  # con los reintentos, entre dos reclamos de uno vivo pasan 15 min como máximo
 MAX_INTENTOS = 8
 MENSAJE = "No se ha podido procesar el ticket. Puedes volver a intentarlo."
 

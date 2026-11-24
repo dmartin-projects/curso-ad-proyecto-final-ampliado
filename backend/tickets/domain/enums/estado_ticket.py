@@ -17,6 +17,6 @@ class EstadoTicket(StrEnum):
 
 
 SIN_TERMINAR = (EstadoTicket.PENDIENTE, EstadoTicket.PROCESANDO)
-# pendiente o procesando sin moverse: algo va mal (soporte, módulo 79; métrica, 84). Uno vivo se reclama cada 15 min como
-# mucho (retry_backoff_max=900): con 15, salían los que estaban esperando su reintento
+# pendiente o procesando sin moverse: algo va mal (soporte, módulo 79; métrica, 84). Entre dos reclamos de uno vivo pasan
+# 15 min como máximo (retry_backoff_max=900): con 15, saldrían los que están esperando su reintento
 ATASCADO = timedelta(minutes=30)

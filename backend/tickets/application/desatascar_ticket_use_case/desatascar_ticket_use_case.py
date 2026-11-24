@@ -14,7 +14,8 @@ from tickets.domain.repositories.i_ticket_command_repository import ITicketComma
 
 
 class DesatascarTicketUseCase(IDesatascarTicketUseCase):
-    """Soporte vuelve a encolar un ticket parado en pendiente o procesando, sin esperar al barrido de cada hora.
+    """Soporte vuelve a encolar un ticket parado en pendiente o procesando, sin esperar al barrido (Beat lo lanza
+    cada 15 minutos, pero solo recoge lo que lleva una hora quieto).
 
     Solo si lleva ATASCADO sin moverse: encolar uno que se está procesando sería trabajo doble. Los intentos vuelven
     a 0 (lo pide una persona, no es otro reintento) y queda en la auditoría.

@@ -35,8 +35,8 @@ export const reautenticacionInterceptor: HttpInterceptorFn = (req, next) => {
  *
  * El diálogo se descarga la primera vez que hace falta (lazy loading con import()): el interceptor está en la
  * configuración de la app, y con imports estáticos el diálogo, MatDialog y los signal forms irían en el bundle
- * inicial de todas las visitas (unos 180 kB, por encima del presupuesto de 800 kB de angular.json) para algo que
- * casi nunca se abre.
+ * inicial de todas las visitas: unos 180 kB más, que lo dejarían por encima del aviso de 800 kB de angular.json,
+ * para algo que casi nunca se abre.
  */
 @Service()
 export class Reautenticacion {

@@ -7,7 +7,7 @@ import { ErrorApi } from '../http/errores';
 import { AuthStore } from './auth-store';
 import { Reautenticacion } from './reautenticacion';
 
-/** El reto del RFC 9470 tal cual lo manda Django (módulo 92). */
+/** El reto del RFC 9470 como lo manda Django (módulo 92), sin la error_description. */
 const STEP_UP = {
   status: 401,
   statusText: 'Unauthorized',

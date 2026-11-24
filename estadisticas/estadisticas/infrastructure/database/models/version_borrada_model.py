@@ -1,4 +1,4 @@
-# estadisticas/infrastructure/database/models/version_borrada_model.py — la tabla `versiones_borradas` (módulo 85)
+# estadisticas/infrastructure/database/models/version_borrada_model.py — la tabla `versiones_borradas` (módulo 89)
 from sqlalchemy import BigInteger, String
 from sqlalchemy.orm import Mapped, mapped_column
 

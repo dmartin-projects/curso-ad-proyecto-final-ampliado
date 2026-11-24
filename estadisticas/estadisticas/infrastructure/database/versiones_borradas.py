@@ -1,4 +1,4 @@
-# estadisticas/infrastructure/database/versiones_borradas.py — los tombstones recuerdan su versión (módulo 85)
+# estadisticas/infrastructure/database/versiones_borradas.py — los tombstones recuerdan su versión (módulo 89)
 #
 # Lo comparten los command repositories de movimientos y membresías: `anotar` al borrar y `sin_borrar_despues` en
 # el INSERT de guardar, en la MISMA sentencia (INSERT … SELECT … WHERE NOT EXISTS), sin leer y luego escribir.

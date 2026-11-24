@@ -46,7 +46,9 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
-          cache-dependency-glob: backend/uv.lock
+          cache-dependency-glob: |
+            backend/uv.lock
+            maquetador/uv.lock
 
       - name: Sistema (WeasyPrint, Tesseract, gettext)
         working-directory: .
@@ -54,6 +56,15 @@ jobs:
 
       - name: Dependencias
         run: uv sync --locked
+
+      - name: El maquetador, para el test de paridad (módulo 118; lo arranca el propio test)
+        working-directory: maquetador
+        run: uv sync --locked
+
+      - name: Código de gRPC generado al día con el .proto (módulo 118)
+        run: |
+          sh ../contratos/generar.sh backend
+          git diff --exit-code -- informes/infrastructure/grpc/generado
 
       - name: Lint y formato
         run: |
@@ -170,6 +181,54 @@ jobs:
           exit 1
       - name: Tests de infraestructura (también los de Kafka)
         run: uv run pytest tests/infrastructure
+
+  maquetador: # módulo 118: el servicio de PDF por gRPC (sin base de datos ni broker: los tests arrancan su servidor)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: maquetador
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: maquetador/uv.lock
+      - name: Sistema (WeasyPrint)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
+      - run: uv sync --locked
+      - name: Lint y formato
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Capas (import-linter, contratos en pyproject.toml)
+        run: uv run lint-imports
+      - name: Código de gRPC generado al día con el .proto
+        run: |
+          sh ../contratos/generar.sh maquetador
+          git diff --exit-code -- maquetador/infrastructure/grpc/generado
+      - name: Tests (dominio, use case, PDF y el servidor gRPC de verdad en un puerto libre)
+        run: uv run pytest
+
+  contratos: # módulo 118: los .proto, con buf (su imagen de Docker: nada que instalar)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # buf breaking compara con otra versión del repositorio: hace falta la historia
+      - name: buf (con el usuario del runner: así git, dentro del contenedor, acepta el repositorio como suyo)
+        run: echo "BUF=docker run --rm --user $(id -u):$(id -g) -v $PWD:/repo -w /repo bufbuild/buf:1.75.0" >> "$GITHUB_ENV"
+      - name: buf lint y formato
+        run: |
+          $BUF lint contratos
+          $BUF format --diff --exit-code contratos
+      - name: buf breaking (contra la base del PR; en main, contra el commit anterior)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if ! git cat-file -e "$BASE:contratos/buf.yaml" 2>/dev/null; then
+            echo "En $BASE aún no hay contratos: nada con que comparar"; exit 0
+          fi
+          $BUF breaking contratos --against ".git#ref=$BASE,subdir=contratos"
 
   frontend:
     runs-on: ubuntu-latest

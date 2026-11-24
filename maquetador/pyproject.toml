@@ -1,0 +1,101 @@
+[project]
+name = "maquetador"
+version = "0.1.0"
+description = "Maquetador de Gastos: los datos del informe mensual entran por gRPC y sale el PDF (módulo 118)"
+requires-python = ">=3.13"
+dependencies = [
+    "babel>=2.18.0", # números, fechas y el catálogo de traducciones (.po)
+    "grpcio>=1.85.4",
+    "grpcio-health-checking>=1.85.4", # grpc.health.v1: lo que consultan Docker y los balanceadores
+    "grpcio-reflection>=1.85.4", # grpcurl sin el .proto, solo en desarrollo
+    "jinja2>=3.1.6",
+    "opentelemetry-exporter-otlp-proto-http>=1.45.1",
+    "opentelemetry-instrumentation-grpc>=0.66b1",
+    "opentelemetry-sdk>=1.45.1",
+    "protobuf>=7.36.2,<8",
+    "pydantic-settings>=2.16.1",
+    "weasyprint>=70.0",
+]
+
+[dependency-groups]
+dev = [
+    "grpcio-tools>=1.85.4", # protoc para Python: genera el código de infrastructure/grpc/generado
+    "import-linter>=2.15",
+    "pypdfium2>=5.14.0", # el texto de los PDF, en los tests
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
+    "ruff>=0.17.1",
+    "time-machine>=3.5.1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra -p no:cacheprovider"
+asyncio_mode = "auto" # los tests async (el servidor grpc.aio) sin @pytest.mark.asyncio en cada uno
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["maquetador/infrastructure/grpc/generado"] # lo escribe protoc (contratos/generar.sh)
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+# ── Arquitectura (módulo 118, como estadísticas en el 89): `uv run lint-imports` en el CI ──
+[tool.importlinter]
+root_packages = ["maquetador"]
+include_external_packages = true # para poder prohibir grpc, google.protobuf, weasyprint…
+
+[[tool.importlinter.contracts]]
+id = "nucleo-sin-frameworks"
+name = "El dominio y la aplicación no conocen gRPC, Protobuf, la plantilla, el motor de PDF ni la configuración"
+type = "forbidden"
+source_modules = ["maquetador.domain", "maquetador.application"]
+forbidden_modules = [
+    "grpc",
+    "grpc_health",
+    "grpc_reflection",
+    "google", # google.protobuf (import-linter solo admite el paquete de arriba de uno externo)
+    "jinja2",
+    "babel",
+    "weasyprint",
+    "opentelemetry",
+    "pydantic_settings",
+    "maquetador.ajustes",
+]
+
+[[tool.importlinter.contracts]]
+id = "dominio-puro"
+name = "El dominio es Python puro: ni siquiera Pydantic"
+type = "forbidden"
+source_modules = ["maquetador.domain"]
+forbidden_modules = ["pydantic"]
+
+[[tool.importlinter.contracts]]
+id = "maquetador-capas"
+name = "maquetador: cada capa solo importa las de debajo"
+type = "layers"
+containers = ["maquetador"]
+layers = [
+    "grpc | salud", # puntos de entrada del proceso (python -m)
+    "infrastructure.grpc", # adapter de entrada (con el código generado por protoc, que no sale de aquí)
+    "infrastructure.container", # composition root: monta el use case con los adapters de salida
+    "infrastructure.pdf | infrastructure.clock | infrastructure.telemetry | infrastructure.security", # adapters de salida, trazas y quién llama
+    "application", # use cases (con sus DTOs) y ports
+    "domain", # value objects, enums y excepciones
+]
+
+[[tool.importlinter.contracts]]
+id = "protobuf-en-su-adapter"
+name = "Lo generado por protoc solo lo usa el adapter de gRPC"
+type = "forbidden"
+source_modules = ["maquetador.infrastructure.pdf", "maquetador.infrastructure.clock", "maquetador.infrastructure.container"]
+forbidden_modules = ["maquetador.infrastructure.grpc", "grpc", "google"]
+
+[[tool.importlinter.contracts]]
+id = "seguridad-sin-contrato"
+name = "La autenticación es de gRPC, no del contrato: no conoce los mensajes del maquetador"
+type = "forbidden"
+source_modules = ["maquetador.infrastructure.security"]
+forbidden_modules = ["maquetador.infrastructure.grpc", "google"]

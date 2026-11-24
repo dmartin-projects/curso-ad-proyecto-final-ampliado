@@ -1,0 +1,232 @@
+"""MaquetadorGrpc contra un servidor gRPC de verdad (módulo 118): el mensaje que manda, el deadline, qué se reintenta
+y qué no, el circuit breaker y los canales después del fork."""
+
+import socket
+import subprocess
+import sys
+import time
+from datetime import date
+from decimal import Decimal
+
+import grpc
+import pytest
+from django.core.cache import cache
+
+from core.infrastructure.cache.circuit_breaker import CircuitBreaker
+from informes.domain.exceptions.maquetador_no_disponible_exception import MaquetadorNoDisponibleException
+from informes.domain.read_models.datos_del_informe import (
+    CategoriaDelInforme,
+    DatosDelInforme,
+    MovimientoDelInforme,
+    PresupuestoDelInforme,
+    ResumenDelInforme,
+)
+from informes.infrastructure.grpc import maquetador_grpc
+from informes.infrastructure.grpc.maquetador_grpc import MaquetadorGrpc
+from informes.tests.infrastructure.grpc.servidor_de_prueba import arrancar
+
+SECRETO = "secreto-de-los-tests-de-32-caracteres"
+U, D, X = grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.DEADLINE_EXCEEDED, grpc.StatusCode.RESOURCE_EXHAUSTED
+
+
+@pytest.fixture(autouse=True)
+def cache_vacia():
+    cache.clear()  # el estado del circuito vive en la caché
+
+
+@pytest.fixture
+def servidor():
+    s, servicer, destino = arrancar()
+    yield servicer, destino
+    s.stop(None)
+
+
+def adapter(destino, *, timeout=5.0, umbral=5, secreto=SECRETO) -> MaquetadorGrpc:
+    circuito = CircuitBreaker(
+        f"maquetador:{destino}", umbral=umbral, enfriamiento=30, cuentan=(MaquetadorNoDisponibleException,)
+    )
+    return MaquetadorGrpc(destino, timeout=timeout, circuito=circuito, secreto=secreto)
+
+
+def datos() -> DatosDelInforme:
+    resumen = ResumenDelInforme(
+        mes=date(2026, 10, 1),
+        gastos=Decimal("1254.50"),
+        ingresos=Decimal("2E+3"),  # un Decimal con exponente: viaja como "2000"
+        balance=Decimal("745.50"),
+        variacion=None,
+        por_categoria=(CategoriaDelInforme("Comida", "#1e88e5", Decimal("1234.50"), Decimal("98.4")),),
+        presupuestos=(PresupuestoDelInforme("Comida", Decimal("1000"), Decimal("1234.50"), 123),),
+    )
+    movimientos = (
+        MovimientoDelInforme(date(2026, 10, 2), "Muebles", "Común", Decimal("-1234.50"), "Comida"),
+        MovimientoDelInforme(date(2026, 10, 5), "Cine", "Común", Decimal("-20"), None),
+    )
+    return DatosDelInforme(hogar="Casa", resumen=resumen, movimientos=movimientos)
+
+
+def test_manda_los_datos_tipados_y_junta_los_trozos(servidor):
+    servicer, destino = servidor
+
+    assert adapter(destino).pdf(datos(), "en") == b"%PDF-1.7 de prueba"
+
+    (p,) = servicer.peticiones
+    assert p.idioma == "en" and p.datos.hogar == "Casa"
+    r = p.datos.resumen
+    assert (r.mes.anio, r.mes.mes, r.mes.dia) == (2026, 10, 1)
+    assert (r.gastos.valor, r.ingresos.valor) == ("1254.50", "2000")  # texto exacto, nunca un double
+    assert not r.HasField("variacion")  # None: el campo no va (no es un 0)
+    assert r.presupuestos[0].porcentaje == 123 and r.por_categoria[0].color == "#1e88e5"
+    assert p.datos.movimientos[0].categoria == "Comida"
+    assert not p.datos.movimientos[1].HasField("categoria")  # optional: None no es ""
+
+
+def test_el_deadline_viaja_con_la_llamada(servidor):
+    servicer, destino = servidor
+    adapter(destino, timeout=4.0).pdf(datos())
+    assert 3.0 < servicer.deadlines[0] <= 4.0  # el servidor sabe cuánto le queda a quien espera
+
+
+def test_unavailable_se_reintenta_y_acaba_bien(servidor):
+    """retryPolicy de la service config: UNAVAILABLE (no llegó a empezar), hasta 3 intentos con backoff."""
+    servicer, destino = servidor
+    servicer.fallos = [U, U]
+
+    assert adapter(destino).pdf(datos()) == b"%PDF-1.7 de prueba"
+    assert len(servicer.peticiones) == 3  # dos UNAVAILABLE y la buena: el que llama solo ve la buena
+
+
+def test_unavailable_tres_veces_es_maquetador_no_disponible(servidor):
+    servicer, destino = servidor
+    servicer.fallos = [U, U, U, U]
+
+    with pytest.raises(MaquetadorNoDisponibleException) as e:
+        adapter(destino).pdf(datos())
+    assert e.value.motivo.endswith("UNAVAILABLE") and len(servicer.peticiones) == 3  # maxAttempts: 3
+
+
+@pytest.mark.parametrize("codigo", [X, D])
+def test_resource_exhausted_y_deadline_no_se_reintentan(servidor, codigo):
+    servicer, destino = servidor
+    servicer.fallos = [codigo, codigo]
+
+    with pytest.raises(MaquetadorNoDisponibleException):
+        adapter(destino).pdf(datos())
+    assert len(servicer.peticiones) == 1
+
+
+def test_un_deadline_que_vence_esperando(servidor):
+    servicer, destino = servidor
+    servicer.tarda = 1.0
+
+    inicio = time.monotonic()
+    with pytest.raises(MaquetadorNoDisponibleException) as e:
+        adapter(destino, timeout=0.3).pdf(datos())
+    assert e.value.motivo.endswith("DEADLINE_EXCEEDED") and time.monotonic() - inicio < 0.9
+
+
+def test_un_dato_que_no_vale_no_es_falta_de_disponibilidad(servidor):
+    """INVALID_ARGUMENT: un error del contrato o de los datos. Ni se reintenta ni abre el circuito: un 500."""
+    servicer, destino = servidor
+    servicer.fallos = [grpc.StatusCode.INVALID_ARGUMENT] * 3
+    a = adapter(destino, umbral=2)
+
+    for _ in range(3):
+        with pytest.raises(grpc.RpcError) as e:
+            a.pdf(datos())
+        assert e.value.code() is grpc.StatusCode.INVALID_ARGUMENT
+    assert len(servicer.peticiones) == 3 and not a.circuito.abierto
+
+
+def puerto_cerrado() -> str:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return f"127.0.0.1:{s.getsockname()[1]}"  # al salir del with, nadie escucha ahí
+
+
+def test_sin_servidor_el_circuito_se_abre_y_deja_de_llamar():
+    destino = puerto_cerrado()
+    a = adapter(destino, umbral=2)
+    for _ in range(2):
+        with pytest.raises(MaquetadorNoDisponibleException):
+            a.pdf(datos())  # UNAVAILABLE, con sus reintentos
+    assert a.circuito.abierto
+
+    inicio = time.monotonic()
+    with pytest.raises(MaquetadorNoDisponibleException) as e:
+        a.pdf(datos())
+    assert e.value.motivo.endswith("circuito abierto") and time.monotonic() - inicio < 0.05  # ni lo intenta
+
+
+def test_el_circuito_es_por_destino(servidor):
+    _, destino = servidor
+    caido = adapter(puerto_cerrado(), umbral=1)
+    with pytest.raises(MaquetadorNoDisponibleException):
+        caido.pdf(datos())
+    assert caido.circuito.abierto
+    assert adapter(destino).pdf(datos()) == b"%PDF-1.7 de prueba"  # el otro destino, con su circuito cerrado
+
+
+# Un proceso nuevo, como el principal de un worker de Celery prefork: importa Django y el adapter (sin abrir ningún
+# canal) y crea sus hijos con fork; cada hijo llama al maquetador con su propio canal.
+PREFORK = """
+import multiprocessing, sys
+import django
+django.setup()
+from informes.tests.infrastructure.grpc.test_maquetador_grpc import adapter, datos
+
+def hijo(cola):
+    cola.put(adapter(sys.argv[1]).pdf(datos()))
+
+if __name__ == "__main__":
+    contexto = multiprocessing.get_context("fork")
+    cola = contexto.Queue()
+    hijos = [contexto.Process(target=hijo, args=(cola,)) for _ in range(3)]
+    for h in hijos:
+        h.start()
+    for h in hijos:
+        h.join(timeout=20)
+    print([cola.get(timeout=1) for _ in hijos], [h.exitcode for h in hijos])
+"""
+
+
+def test_los_canales_se_crean_despues_del_fork(servidor):
+    _, destino = servidor
+    r = subprocess.run([sys.executable, "-c", PREFORK, destino], capture_output=True, text=True, timeout=60)
+    assert r.stdout.strip() == "[b'%PDF-1.7 de prueba', b'%PDF-1.7 de prueba', b'%PDF-1.7 de prueba'] [0, 0, 0]", (
+        r.stderr
+    )
+
+
+def test_un_proceso_nuevo_no_usa_los_canales_del_padre(servidor, monkeypatch):
+    _, destino = servidor
+    canales = maquetador_grpc.Canales()
+    canales.stub(destino, lambda: "Bearer x")
+    canal = canales._canales[destino]
+    canales.stub(destino, lambda: "Bearer y")
+    assert canales._canales[destino] is canal  # el mismo proceso: el mismo canal (con la cabecera de cada uno)
+    monkeypatch.setattr(maquetador_grpc.os, "getpid", lambda: -1)  # como si fuera el hijo de un fork
+    canales.stub(destino, lambda: "Bearer x")
+    assert canales._canales[destino] is not canal
+
+
+# ── Quién llama ──
+def test_cada_llamada_lleva_el_secreto_tambien_los_reintentos(servidor):
+    servicer, destino = servidor
+    servicer.fallos = [U, U]
+    adapter(destino).pdf(datos())
+    assert servicer.autorizaciones == [f"Bearer {SECRETO}"] * 3
+
+
+def test_un_secreto_que_no_es_el_suyo_es_un_error_de_configuracion(servidor):
+    """UNAUTHENTICATED no es «no disponible»: ni se reintenta ni abre el circuito (un 500 que hay que mirar)."""
+    servicer, destino = servidor
+    servicer.exige = f"Bearer {SECRETO}"
+    a = adapter(destino, umbral=1, secreto="otro")
+
+    with pytest.raises(grpc.RpcError) as e:
+        a.pdf(datos())
+
+    assert e.value.code() is grpc.StatusCode.UNAUTHENTICATED and len(servicer.peticiones) == 1
+    assert not a.circuito.abierto
+    assert adapter(destino).pdf(datos()) == b"%PDF-1.7 de prueba"  # con el bueno, sí

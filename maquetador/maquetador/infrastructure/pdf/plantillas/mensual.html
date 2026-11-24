@@ -1,0 +1,97 @@
+{#- maquetador/infrastructure/pdf/plantillas/mensual.html — el informe del mes (módulos 78 y 118). La de Django
+    (informes/templates/informes/mensual.html), en Jinja2: el mismo HTML y el mismo CSS de Paged Media. Los textos van
+    con _() (el catálogo de traducciones) y los números y fechas, con f (formatos.py, en el idioma del informe). -#}
+<!doctype html>
+<html lang="{{ idioma }}">
+<head>
+<meta charset="utf-8">
+<title>{{ _("Informe mensual") }} · {{ hogar }}</title>
+<style>
+  @page {
+    size: A4;
+    margin: 2cm 1.6cm;
+    /* el texto de la cabecera sale del propio documento (string-set): nunca se mete un dato del usuario en el CSS */
+    @top-left { content: string(cabecera); font: 8pt "DejaVu Sans", sans-serif; color: #777; }
+    @bottom-right { content: "{{ _('Página') }} " counter(page) " / " counter(pages); font: 8pt "DejaVu Sans", sans-serif; color: #777; }
+  }
+  body { font-family: "DejaVu Sans", sans-serif; font-size: 9.5pt; color: #222; }
+  h1 { font-size: 18pt; margin: 0 0 4pt; }
+  h2 { font-size: 12pt; margin: 18pt 0 6pt; border-bottom: 1px solid #ddd; padding-bottom: 3pt; }
+  .sub { color: #666; margin: 0 0 14pt; }
+  .cabecera { string-set: cabecera content(); }
+  .tarjetas { width: 100%; border-collapse: separate; border-spacing: 6pt 0; margin: 0 -6pt; }
+  .tarjetas td { background: #f4f6f8; padding: 8pt; width: 25%; }
+  .tarjetas .cifra { font-size: 14pt; font-weight: bold; display: block; }
+  table.datos { width: 100%; border-collapse: collapse; }
+  table.datos th, table.datos td { text-align: left; padding: 3pt 4pt; border-bottom: 1px solid #eee; }
+  table.datos .num { text-align: right; white-space: nowrap; }
+  .barra { height: 7pt; background: #e0e0e0; }
+  .barra span { display: block; height: 7pt; }
+  .excedido { color: #c62828; font-weight: bold; }
+  .grupo { break-inside: avoid; }        /* no partir una categoría corta entre dos páginas */
+  thead { display: table-header-group; }  /* la cabecera de la tabla se repite en cada página */
+</style>
+</head>
+<body>
+  <h1>{{ _("Informe mensual") }}</h1>
+  <p class="sub cabecera">{{ hogar }} · {{ f.mes(resumen.mes) }}</p>
+
+  <table class="tarjetas"><tr>
+    <td>{{ _("Gastos") }}<span class="cifra">{{ f.importe(resumen.gastos) }} €</span></td>
+    <td>{{ _("Ingresos") }}<span class="cifra">{{ f.importe(resumen.ingresos) }} €</span></td>
+    <td>{{ _("Balance") }}<span class="cifra">{{ f.importe(resumen.balance) }} €</span></td>
+    <td>{{ _("Frente al mes anterior") }}<span class="cifra">
+      {% if resumen.variacion is none %}—{% else %}{% if resumen.variacion > 0 %}+{% endif %}{{ f.decimal(resumen.variacion, 1) }} %{% endif %}
+    </span></td>
+  </tr></table>
+
+  <h2>{{ _("Gasto por categoría") }}</h2>
+  <table class="datos">
+    <thead><tr><th>{{ _("Categoría") }}</th><th style="width:45%"></th><th class="num">{{ _("Importe") }}</th><th class="num">%</th></tr></thead>
+    {% for c in resumen.por_categoria %}
+      <tr>
+        <td>{{ c.nombre }}</td>
+        {#- el color es un #rrggbb (lo exige el dominio) y el ancho, un número: nada de quien llama llega al CSS tal cual #}
+        <td><div class="barra"><span style="width: {{ '%.1f'|format(c.porcentaje) }}%; background: {{ c.color }}"></span></div></td>
+        <td class="num">{{ f.importe(c.total) }} €</td>
+        <td class="num">{{ f.decimal(c.porcentaje, 1) }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="4">{{ _("Sin gastos este mes.") }}</td></tr>
+    {% endfor %}
+  </table>
+
+  {% if resumen.presupuestos %}
+    <h2>{{ _("Presupuestos") }}</h2>
+    <table class="datos">
+      <thead><tr><th>{{ _("Categoría") }}</th><th class="num">{{ _("Presupuesto") }}</th><th class="num">{{ _("Gastado") }}</th><th class="num">%</th></tr></thead>
+      {% for p in resumen.presupuestos %}
+        <tr{% if p.porcentaje >= 100 %} class="excedido"{% endif %}>
+          <td>{{ p.categoria }}</td>
+          <td class="num">{{ f.importe(p.importe) }} €</td>
+          <td class="num">{{ f.importe(p.gastado) }} €</td>
+          <td class="num">{{ p.porcentaje }}</td>
+        </tr>
+      {% endfor %}
+    </table>
+  {% endif %}
+
+  <h2>{{ _("Movimientos") }}</h2>
+  {#- grupos: los movimientos consecutivos de la misma categoría (como {% regroup %}; el groupby de Jinja ordena) #}
+  {% for categoria, movimientos in grupos %}
+    <div class="grupo">
+      <h3>{{ _("Sin categoría") if categoria is none else categoria }}</h3>
+      <table class="datos">
+        <thead><tr><th style="width:16%">{{ _("Fecha") }}</th><th>{{ _("Concepto") }}</th><th>{{ _("Cuenta") }}</th><th class="num">{{ _("Importe") }}</th></tr></thead>
+        {% for m in movimientos %}
+          <tr><td>{{ f.fecha(m.fecha) }}</td><td>{{ m.concepto }}</td><td>{{ m.cuenta }}</td><td class="num">{{ f.importe(m.importe) }} €</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  {% else %}
+    <p>{{ _("No hay movimientos este mes.") }}</p>
+  {% endfor %}
+
+  <p class="sub" style="margin-top: 20pt">{{ _("Generado el %(fecha)s.", fecha=f.fecha_y_hora(generado)) }}</p>
+</body>
+</html>

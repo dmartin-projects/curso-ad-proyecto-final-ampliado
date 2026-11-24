@@ -37,6 +37,8 @@ ASISTENTE_SQL_PASSWORD = "gastos-asistente-sql-test"
 # grabarlos con Groq, quitar esta línea (el test del Agente con fakes ya comprueba que el tope viaja)
 ASISTENTE_TOKENS_POR_VUELTA = None
 
+# Módulo 118: el secreto que el adapter manda al maquetador (los tests con un servidor de verdad lo comprueban)
+MAQUETADOR_SECRETO = "secreto-de-los-tests-de-32-caracteres"
 # Módulo 85: una clave RSA nueva en cada ejecución (cada worker de xdist, la suya); nada que configurar
 SIMPLE_JWT["SIGNING_KEY"] = nueva_clave_privada()
 SIMPLE_JWT["VERIFYING_KEY"] = publica_de(SIMPLE_JWT["SIGNING_KEY"])

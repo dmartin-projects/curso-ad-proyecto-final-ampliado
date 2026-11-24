@@ -3404,6 +3404,36 @@ paths:
       responses:
         '200':
           description: El PDF
+  /api/v1/hogares/{hogar_pk}/informes/{mes}/vista-previa/:
+    get:
+      operationId: hogares_informes_vista_previa_retrieve
+      description: |-
+        El PDF del mes al momento, para verlo en el navegador: no se guarda ni se envía. Si ahora no se puede
+        generar, 503 con Retry-After; pedir el informe (POST a la lista) sigue funcionando y avisa cuando está.
+      parameters:
+      - in: path
+        name: hogar_pk
+        schema:
+          type: string
+          pattern: ^\d+$
+        required: true
+      - in: path
+        name: mes
+        schema:
+          type: string
+          pattern: ^\d{4}-\d{2}$
+        required: true
+      tags:
+      - hogares
+      security:
+      - jwtAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          description: El PDF del mes, al momento (no se guarda)
+        '503':
+          description: 'El maquetador no puede ahora: Retry-After, o pedir el informe
+            (202)'
   /api/v1/hogares/{hogar_pk}/miembros/:
     get:
       operationId: hogares_miembros_list

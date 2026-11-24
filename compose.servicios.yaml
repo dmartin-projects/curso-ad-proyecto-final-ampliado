@@ -1,0 +1,38 @@
+# compose.servicios.yaml — los servicios propios como CONTENEDORES, en DESARROLLO (módulo 118)
+#   docker compose -f compose.yaml -f compose.servicios.yaml up -d --build maquetador
+#
+# El mismo proyecto (gastos-dev) que compose.yaml y el Dev Container. Mientras depuras el maquetador, lo normal es el
+# proceso dentro de `dev` (localhost:50051, el valor por defecto); este archivo es para ver la imagen de verdad y la red.
+#
+# La red `servicios` es interna (internal: true): sus contenedores se ven entre ellos, pero no salen a internet ni se
+# llega a ellos desde fuera. En ella solo están el maquetador y `dev` (.devcontainer/compose.yaml): Django lo encuentra
+# en maquetador:50051 (INFORMES_MAQUETADOR=grpc MAQUETADOR_GRPC_DESTINO=maquetador:50051), y el resto de contenedores
+# (db, redis…) ni lo ven. SIN `ports`: el 50051 no se publica en tu Mac.
+#
+# Y además, quién llama: cada llamada lleva `authorization: Bearer <MAQUETADOR_SECRETO>` (el de desarrollo, el mismo que
+# backend/.env.example). Es un secreto compartido y, sin TLS, va en claro por la red interna: el JWT de servicio llega
+# en el 119 y mTLS en el 120. Hasta entonces el maquetador no está en compose.prod.yaml, y prod.py no deja usarlo.
+# grpcurl, desde otro contenedor de la misma red (reflection, solo aquí, y también pide el secreto):
+#   docker run --rm --network gastos-dev_servicios fullstorydev/grpcurl -plaintext \
+#     -H 'authorization: Bearer desarrollo-no-es-un-secreto' maquetador:50051 list
+services:
+  maquetador:
+    build: ./maquetador
+    image: gastos-maquetador:dev
+    environment:
+      MAQUETADOR_ENTORNO: desarrollo # con otro valor, el secreto de desarrollo no arranca
+      MAQUETADOR_SECRETO: desarrollo-no-es-un-secreto
+      MAQUETADOR_REFLECTION: "true" # solo en desarrollo: enseña el contrato
+    networks: [servicios] # solo la interna: ni internet ni los demás contenedores
+    expose: ["50051"] # documenta el puerto; no lo publica
+    # Lo mínimo para hacer PDF: sin escribir en su sistema de archivos (salvo /tmp, en memoria: la caché de
+    # fontconfig), sin capabilities de Linux y con un tope de memoria (dos procesos de WeasyPrint: unos 190 MB)
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 384m
+
+networks:
+  servicios:
+    internal: true # la misma red que declara .devcontainer/compose.yaml para `dev`

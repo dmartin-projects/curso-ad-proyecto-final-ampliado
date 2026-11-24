@@ -151,6 +151,7 @@ def _instrumentar() -> None:
     from opentelemetry.instrumentation.botocore import BotocoreInstrumentor
     from opentelemetry.instrumentation.celery import CeleryInstrumentor
     from opentelemetry.instrumentation.django import DjangoInstrumentor
+    from opentelemetry.instrumentation.grpc import GrpcInstrumentorClient
     from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
     from opentelemetry.instrumentation.propagators import TraceResponsePropagator, set_global_response_propagator
     from opentelemetry.instrumentation.psycopg import PsycopgInstrumentor
@@ -166,6 +167,7 @@ def _instrumentar() -> None:
     RedisInstrumentor().instrument()  # caché, channel layer y resultados de Celery
     HTTPXClientInstrumentor().instrument()  # las llamadas a la IA
     BotocoreInstrumentor().instrument()  # S3/R2: subir y leer las fotos de los tickets
+    GrpcInstrumentorClient().instrument()  # módulo 118: las llamadas al maquetador (traceparent en la metadata)
 
 
 # ── Privacidad ──

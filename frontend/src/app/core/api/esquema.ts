@@ -1643,6 +1643,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hogares/{hogar_pk}/informes/{mes}/vista-previa/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description El PDF del mes al momento, para verlo en el navegador: no se guarda ni se envía. Si ahora no se puede
+         *     generar, 503 con Retry-After; pedir el informe (POST a la lista) sigue funcionando y avisa cuando está.
+         */
+        get: operations["hogares_informes_vista_previa_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hogares/{hogar_pk}/miembros/": {
         parameters: {
             query?: never;
@@ -6185,6 +6205,34 @@ export interface operations {
         responses: {
             /** @description El PDF */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    hogares_informes_vista_previa_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hogar_pk: string;
+                mes: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description El PDF del mes, al momento (no se guarda) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El maquetador no puede ahora: Retry-After, o pedir el informe (202) */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

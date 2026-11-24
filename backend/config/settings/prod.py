@@ -1,5 +1,7 @@
 """Producción (módulo 83): lo del módulo 67, con lo propio de este proyecto."""
 
+from django.core.exceptions import ImproperlyConfigured
+
 from .base import *  # noqa: F403
 
 DEBUG = False
@@ -114,6 +116,14 @@ MAILERS = {
 
 # ── IA (módulo 74): sin clave no hay tickets; que falle al arrancar, no con el primer ticket ──
 IA_API_KEY = env("IA_API_KEY")
+
+# ── Informes (módulo 118): en producción, el PDF lo hace Django ──
+# El maquetador por gRPC solo se autentica con un secreto compartido que, sin TLS, viaja en claro: en este módulo existe
+# solo en desarrollo. Entra en producción con el JWT de servicio (119) y mTLS (120)
+if INFORMES_MAQUETADOR != "local":
+    raise ImproperlyConfigured("INFORMES_MAQUETADOR: en producción, local (el maquetador aún no tiene mTLS ni JWT)")
+if MAQUETADOR_SECRETO == "desarrollo-no-es-un-secreto":  # el de .env.example: está en el repositorio
+    raise ImproperlyConfigured("MAQUETADOR_SECRETO: el de desarrollo, en producción")
 
 # ── Logs en JSON (módulo 30) ──
 LOGGING["handlers"]["consola"]["formatter"] = "json"

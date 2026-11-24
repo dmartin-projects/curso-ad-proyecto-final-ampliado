@@ -1,0 +1,81 @@
+// contratos/gastos/maquetador/v1/maquetador.proto — el contrato del maquetador (módulo 118)
+//
+// Django manda los DATOS del informe del mes (no el HTML) y el maquetador devuelve el PDF. La plantilla, sus
+// traducciones y el formato de números y fechas son del maquetador. Reglas para cambiarlo sin romper a nadie (las
+// comprueba `buf breaking` en el CI): no se cambia ni se reutiliza el número de un campo (si se quita uno, su número
+// va a `reserved`); un campo nuevo es opcional para quien no lo conoce; un cambio incompatible es otro paquete (v2).
+syntax = "proto3";
+
+package gastos.maquetador.v1;
+
+service MaquetadorService {
+  // El PDF del informe del mes, en trozos (server streaming): no hay que subir el límite de 4 MB por mensaje de
+  // gRPC para un informe largo, y quien llama puede escribir cada trozo según llega.
+  //
+  // Errores: INVALID_ARGUMENT (datos que no valen: un color que no es #rrggbb, un idioma que no se maqueta…);
+  // DEADLINE_EXCEEDED (al llegar le queda menos tiempo del que necesita: ni empieza); RESOURCE_EXHAUSTED (ya está
+  // maquetando todo lo que admite: vuelve a intentarlo más tarde); UNAVAILABLE (no está, o está parando).
+  rpc MaquetarInforme(MaquetarInformeRequest) returns (stream MaquetarInformeResponse);
+}
+
+message MaquetarInformeRequest {
+  DatosDelInforme datos = 1;
+  // "es" o "en" (BCP 47). Vacío: "es".
+  string idioma = 2;
+}
+
+message MaquetarInformeResponse {
+  // Un trozo del PDF (64 KiB como mucho). El PDF es la concatenación de los trozos en el orden en que llegan.
+  bytes trozo = 1;
+}
+
+message DatosDelInforme {
+  string hogar = 1; // su nombre
+  ResumenDelInforme resumen = 2; // los mismos números que el dashboard
+  repeated MovimientoDelInforme movimientos = 3; // ordenados por la categoría: se agrupan los consecutivos
+}
+
+message ResumenDelInforme {
+  Fecha mes = 1; // el día 1 del mes
+  Decimal gastos = 2;
+  Decimal ingresos = 3;
+  Decimal balance = 4;
+  Decimal variacion = 5; // frente al mes anterior, en %; sin él, el anterior no tuvo gastos
+  repeated CategoriaDelInforme por_categoria = 6;
+  repeated PresupuestoDelInforme presupuestos = 7;
+}
+
+message CategoriaDelInforme {
+  string nombre = 1; // la categoría principal (las subcategorías suman en su padre), o «Sin categoría»
+  string color = 2; // #rrggbb
+  Decimal total = 3;
+  Decimal porcentaje = 4;
+}
+
+message PresupuestoDelInforme {
+  string categoria = 1;
+  Decimal importe = 2;
+  Decimal gastado = 3;
+  int32 porcentaje = 4;
+}
+
+message MovimientoDelInforme {
+  Fecha fecha = 1;
+  string concepto = 2;
+  string cuenta = 3;
+  Decimal importe = 4;
+  optional string categoria = 5; // «Padre › Hija» si es una subcategoría; sin él, sin categoría
+}
+
+// Un número decimal exacto, en texto ("-1234.50": signo, cifras y "." como separador). Nunca un double: 0.1 + 0.2
+// no es 0.3, y en dinero eso no se admite. Es la misma idea que google.type.Decimal, sin depender de googleapis.
+message Decimal {
+  string valor = 1;
+}
+
+// Una fecha del calendario, sin hora ni zona (como google.type.Date).
+message Fecha {
+  int32 anio = 1;
+  int32 mes = 2; // 1-12
+  int32 dia = 3; // 1-31
+}

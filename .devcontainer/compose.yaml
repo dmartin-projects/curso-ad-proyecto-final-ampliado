@@ -23,16 +23,24 @@ services:
       - .:/workspace:cached # la raíz del repo (el directorio del proyecto de compose)
       - venv-backend:/workspace/backend/.venv # encima del .venv de tu Mac: cada uno el suyo
       - venv-estadisticas:/workspace/estadisticas/.venv
+      - venv-maquetador:/workspace/maquetador/.venv # módulo 118
       - node_modules:/workspace/frontend/node_modules
       - uvcache:/home/dev/.cache/uv
       - ${HOME}/cursos/labs:/home/dev/cursos/labs # los labs de los módulos: ~/cursos/labs, dentro y fuera
       - claude:/home/dev/.claude # la sesión de Claude Code dentro del contenedor (no se pierde al reconstruirlo)
     depends_on:
       db: { condition: service_healthy }
+    # default: db, redis… (compose.yaml). servicios (módulo 118): la red interna del maquetador (compose.servicios.yaml)
+    networks: [default, servicios]
+
+networks:
+  servicios:
+    internal: true # sin salida a internet; dev sale por default
 
 volumes:
   venv-backend:
   venv-estadisticas:
+  venv-maquetador:
   node_modules:
   uvcache:
   claude:

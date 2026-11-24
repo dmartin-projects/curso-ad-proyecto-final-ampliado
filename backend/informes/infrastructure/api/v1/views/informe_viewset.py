@@ -1,4 +1,6 @@
-# informes/infrastructure/api/v1/views/informe_viewset.py — adapter de entrada HTTP (módulos 78 y 88)
+# informes/infrastructure/api/v1/views/informe_viewset.py — adapter de entrada HTTP (módulos 78, 88 y 118)
+import io
+
 from django.core.files.storage import default_storage
 from django.http import FileResponse, Http404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
@@ -11,6 +13,7 @@ from hogares.infrastructure.api.base.del_hogar_viewset import DelHogarViewSet
 from informes.application.listar_informes_use_case.dtos.listar_informes_input_dto import ListarInformesInputDTO
 from informes.application.obtener_informe_use_case.dtos.obtener_informe_input_dto import ObtenerInformeInputDTO
 from informes.application.pedir_informe_use_case.dtos.pedir_informe_input_dto import PedirInformeInputDTO
+from informes.application.ver_vista_previa_use_case.dtos.ver_vista_previa_input_dto import VerVistaPreviaInputDTO
 from informes.infrastructure import container
 from informes.infrastructure.api.v1.presenters.informe_presenter import presentar
 from informes.infrastructure.api.v1.serializers.generar_informe_serializer import GenerarInformeSerializer
@@ -33,17 +36,22 @@ class InformeViewSet(DelHogarViewSet):
         return GenerarInformeSerializer if self.action == "create" else InformeSerializer
 
     def get_throttles(self):
-        # cada generación es un PDF de 1-2 s en el worker (y, con enviar, un email con adjunto a cada miembro)
-        self.throttle_scope = "informes" if self.action == "create" else None
+        # cada generación es un PDF de 1-2 s en el worker (y, con enviar, un email con adjunto a cada miembro); la
+        # vista previa, uno al momento
+        self.throttle_scope = {"create": "informes", "vista_previa": "vista_previa"}.get(self.action)
         return super().get_throttles()
 
-    def _leer(self):
-        """El informe del mes de la URL (AAAA-MM), o 404."""
+    def _mes(self) -> Mes:
+        """El mes de la URL (AAAA-MM), o 404."""
         anio, mes = map(int, self.kwargs["mes"].split("-"))
         try:
-            entrada = ObtenerInformeInputDTO(self.hogar.pk, self.actor, Mes(anio, mes))
+            return Mes(anio, mes)
         except ValueError as e:  # mes 13
             raise Http404 from e
+
+    def _leer(self):
+        """El informe del mes de la URL, o 404."""
+        entrada = ObtenerInformeInputDTO(self.hogar.pk, self.actor, self._mes())
         informe = container.obtener_informe().ejecutar(entrada)
         if informe is None:
             raise Http404
@@ -82,3 +90,24 @@ class InformeViewSet(DelHogarViewSet):
             filename=f"gastos-{self.hogar.nombre}-{informe.mes:%Y-%m}.pdf",
             content_type="application/pdf",
         )
+
+    @extend_schema(
+        responses={
+            (200, "application/pdf"): OpenApiResponse(description="El PDF del mes, al momento (no se guarda)"),
+            503: OpenApiResponse(description="El maquetador no puede ahora: Retry-After, o pedir el informe (202)"),
+        }
+    )
+    @action(detail=True, methods=["get"], url_path="vista-previa")
+    def vista_previa(self, request, *args, **kwargs):
+        """El PDF del mes al momento, para verlo en el navegador: no se guarda ni se envía. Si ahora no se puede
+        generar, 503 con Retry-After; pedir el informe (POST a la lista) sigue funcionando y avisa cuando está."""
+        # Módulo 118: síncrono de punta a punta (con INFORMES_MAQUETADOR=grpc, un deadline de 6 s). El 503 lo pone
+        # MaquetadorNoDisponibleException en el exception handler, como cualquier error de dominio
+        pdf = container.ver_vista_previa().ejecutar(VerVistaPreviaInputDTO(self.hogar.pk, self.actor, self._mes()))
+        respuesta = FileResponse(  # inline: el navegador lo abre en vez de descargarlo; filename, bien escapado
+            io.BytesIO(pdf),
+            filename=f"gastos-{self.hogar.nombre}-{self.kwargs['mes']}.pdf",
+            content_type="application/pdf",
+        )
+        respuesta["Cache-Control"] = "no-store"  # son los datos de ahora: el siguiente movimiento ya los cambia
+        return respuesta

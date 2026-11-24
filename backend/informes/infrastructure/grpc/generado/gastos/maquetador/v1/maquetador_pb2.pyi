@@ -1,0 +1,103 @@
+from google.protobuf.internal import containers as _containers
+from google.protobuf import descriptor as _descriptor
+from google.protobuf import message as _message
+from collections.abc import Iterable as _Iterable, Mapping as _Mapping
+from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
+
+DESCRIPTOR: _descriptor.FileDescriptor
+
+class MaquetarInformeRequest(_message.Message):
+    __slots__ = ("datos", "idioma")
+    DATOS_FIELD_NUMBER: _ClassVar[int]
+    IDIOMA_FIELD_NUMBER: _ClassVar[int]
+    datos: DatosDelInforme
+    idioma: str
+    def __init__(self, datos: _Optional[_Union[DatosDelInforme, _Mapping]] = ..., idioma: _Optional[str] = ...) -> None: ...
+
+class MaquetarInformeResponse(_message.Message):
+    __slots__ = ("trozo",)
+    TROZO_FIELD_NUMBER: _ClassVar[int]
+    trozo: bytes
+    def __init__(self, trozo: _Optional[bytes] = ...) -> None: ...
+
+class DatosDelInforme(_message.Message):
+    __slots__ = ("hogar", "resumen", "movimientos")
+    HOGAR_FIELD_NUMBER: _ClassVar[int]
+    RESUMEN_FIELD_NUMBER: _ClassVar[int]
+    MOVIMIENTOS_FIELD_NUMBER: _ClassVar[int]
+    hogar: str
+    resumen: ResumenDelInforme
+    movimientos: _containers.RepeatedCompositeFieldContainer[MovimientoDelInforme]
+    def __init__(self, hogar: _Optional[str] = ..., resumen: _Optional[_Union[ResumenDelInforme, _Mapping]] = ..., movimientos: _Optional[_Iterable[_Union[MovimientoDelInforme, _Mapping]]] = ...) -> None: ...
+
+class ResumenDelInforme(_message.Message):
+    __slots__ = ("mes", "gastos", "ingresos", "balance", "variacion", "por_categoria", "presupuestos")
+    MES_FIELD_NUMBER: _ClassVar[int]
+    GASTOS_FIELD_NUMBER: _ClassVar[int]
+    INGRESOS_FIELD_NUMBER: _ClassVar[int]
+    BALANCE_FIELD_NUMBER: _ClassVar[int]
+    VARIACION_FIELD_NUMBER: _ClassVar[int]
+    POR_CATEGORIA_FIELD_NUMBER: _ClassVar[int]
+    PRESUPUESTOS_FIELD_NUMBER: _ClassVar[int]
+    mes: Fecha
+    gastos: Decimal
+    ingresos: Decimal
+    balance: Decimal
+    variacion: Decimal
+    por_categoria: _containers.RepeatedCompositeFieldContainer[CategoriaDelInforme]
+    presupuestos: _containers.RepeatedCompositeFieldContainer[PresupuestoDelInforme]
+    def __init__(self, mes: _Optional[_Union[Fecha, _Mapping]] = ..., gastos: _Optional[_Union[Decimal, _Mapping]] = ..., ingresos: _Optional[_Union[Decimal, _Mapping]] = ..., balance: _Optional[_Union[Decimal, _Mapping]] = ..., variacion: _Optional[_Union[Decimal, _Mapping]] = ..., por_categoria: _Optional[_Iterable[_Union[CategoriaDelInforme, _Mapping]]] = ..., presupuestos: _Optional[_Iterable[_Union[PresupuestoDelInforme, _Mapping]]] = ...) -> None: ...
+
+class CategoriaDelInforme(_message.Message):
+    __slots__ = ("nombre", "color", "total", "porcentaje")
+    NOMBRE_FIELD_NUMBER: _ClassVar[int]
+    COLOR_FIELD_NUMBER: _ClassVar[int]
+    TOTAL_FIELD_NUMBER: _ClassVar[int]
+    PORCENTAJE_FIELD_NUMBER: _ClassVar[int]
+    nombre: str
+    color: str
+    total: Decimal
+    porcentaje: Decimal
+    def __init__(self, nombre: _Optional[str] = ..., color: _Optional[str] = ..., total: _Optional[_Union[Decimal, _Mapping]] = ..., porcentaje: _Optional[_Union[Decimal, _Mapping]] = ...) -> None: ...
+
+class PresupuestoDelInforme(_message.Message):
+    __slots__ = ("categoria", "importe", "gastado", "porcentaje")
+    CATEGORIA_FIELD_NUMBER: _ClassVar[int]
+    IMPORTE_FIELD_NUMBER: _ClassVar[int]
+    GASTADO_FIELD_NUMBER: _ClassVar[int]
+    PORCENTAJE_FIELD_NUMBER: _ClassVar[int]
+    categoria: str
+    importe: Decimal
+    gastado: Decimal
+    porcentaje: int
+    def __init__(self, categoria: _Optional[str] = ..., importe: _Optional[_Union[Decimal, _Mapping]] = ..., gastado: _Optional[_Union[Decimal, _Mapping]] = ..., porcentaje: _Optional[int] = ...) -> None: ...
+
+class MovimientoDelInforme(_message.Message):
+    __slots__ = ("fecha", "concepto", "cuenta", "importe", "categoria")
+    FECHA_FIELD_NUMBER: _ClassVar[int]
+    CONCEPTO_FIELD_NUMBER: _ClassVar[int]
+    CUENTA_FIELD_NUMBER: _ClassVar[int]
+    IMPORTE_FIELD_NUMBER: _ClassVar[int]
+    CATEGORIA_FIELD_NUMBER: _ClassVar[int]
+    fecha: Fecha
+    concepto: str
+    cuenta: str
+    importe: Decimal
+    categoria: str
+    def __init__(self, fecha: _Optional[_Union[Fecha, _Mapping]] = ..., concepto: _Optional[str] = ..., cuenta: _Optional[str] = ..., importe: _Optional[_Union[Decimal, _Mapping]] = ..., categoria: _Optional[str] = ...) -> None: ...
+
+class Decimal(_message.Message):
+    __slots__ = ("valor",)
+    VALOR_FIELD_NUMBER: _ClassVar[int]
+    valor: str
+    def __init__(self, valor: _Optional[str] = ...) -> None: ...
+
+class Fecha(_message.Message):
+    __slots__ = ("anio", "mes", "dia")
+    ANIO_FIELD_NUMBER: _ClassVar[int]
+    MES_FIELD_NUMBER: _ClassVar[int]
+    DIA_FIELD_NUMBER: _ClassVar[int]
+    anio: int
+    mes: int
+    dia: int
+    def __init__(self, anio: _Optional[int] = ..., mes: _Optional[int] = ..., dia: _Optional[int] = ...) -> None: ...

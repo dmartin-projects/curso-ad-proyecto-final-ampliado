@@ -59,6 +59,7 @@ def test_rotar_en_tres_pasos(claves):
     kid_nuevo = jwt.get_unverified_header(recien)["kid"]
     assert kid_nuevo != kid_viejo and {k["kid"] for k in jwks()["keys"]} == {kid_viejo, kid_nuevo}
     assert verificar(en_vuelo, jwks())["sub"] == verificar(recien, jwks())["sub"] == str(ana.pk)
+    en_cache = jwks()  # el que un cliente se guarda ahora (max-age=3600), con las dos claves
 
     # 3. Retirar la vieja (pasados los 10 minutos que dura un ID token): lo firmado con ella ya no se verifica
     claves(nueva)
@@ -66,6 +67,8 @@ def test_rotar_en_tres_pasos(claves):
     verificar(recien, jwks())
     with pytest.raises(LookupError):
         verificar(en_vuelo, jwks())
+    # …salvo para quien tiene el JWKS en caché: hasta que vuelva a pedirlo, la vieja le vale (si se filtró, también)
+    assert verificar(en_vuelo, en_cache)["sub"] == str(ana.pk)
 
 
 def test_los_access_tokens_no_dependen_de_la_clave(claves):

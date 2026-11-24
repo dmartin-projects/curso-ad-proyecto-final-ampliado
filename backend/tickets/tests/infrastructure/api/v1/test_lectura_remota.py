@@ -91,12 +91,12 @@ def test_de_la_subida_a_la_lambda_y_vuelta(escenario, subir, cola, lambda_contra
 
 
 def test_con_la_ia_caida_el_mensaje_vuelve_a_la_cola_y_el_ticket_espera(
-    escenario,
-    subir,
+    escenario,  # noqa: F811 — las fixtures importadas de test_api.py (arriba)
+    subir,  # noqa: F811
     cola,
     lambda_contra_django,
     respx_mock,
-    settings,  # noqa: F811
+    settings,
 ):
     hogar, roles, cuenta, _ = escenario
     respx_mock.post(URL_IA).mock(return_value=httpx.Response(503))

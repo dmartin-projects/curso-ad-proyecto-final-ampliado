@@ -1,5 +1,7 @@
 """GenerarInformeUseCase con fakes (módulo 88)."""
 
+from datetime import date
+
 import pytest
 
 from core.domain.vo.mes import Mes
@@ -41,3 +43,12 @@ def test_si_la_transaccion_falla_el_pdf_ya_subido_se_descarta(mundo, monkeypatch
     with pytest.raises(RuntimeError):
         generar.ejecutar(GenerarInformeInputDTO(1, OCT, usuario_id=7))
     assert informes.archivos == {primero.archivo}  # el nuevo, fuera; el que usa el informe, intacto
+
+
+def test_el_pdf_se_maqueta_con_los_datos_que_da_el_query_port(mundo):
+    """El maquetador no lee nada: recibe del use case los datos que este pide a IDatosDelInforme."""
+    _, generar, _, _ = mundo
+    informe = generar.ejecutar(GenerarInformeInputDTO(3, OCT, enviar=False))
+    (datos,) = generar.maquetador.maquetados
+    assert datos.hogar == "Hogar 3" and datos.resumen.mes == date(2026, 10, 1)
+    assert informe.tamano == len(b"%PDF-1.7 Hogar 3 2026-10")

@@ -383,6 +383,7 @@ protected_modules = [
     "informes.infrastructure.database.mappers",
     "informes.infrastructure.database.models",
     "informes.infrastructure.database.repositories.informe_command_repository_orm",
+    "informes.infrastructure.finanzas",
     "informes.infrastructure.messaging",
     "informes.infrastructure.pdf",
     "informes.infrastructure.tasks",

@@ -2,7 +2,7 @@
 <html lang="{{ LANGUAGE_CODE|default:'es' }}">
 <head>
 <meta charset="utf-8">
-<title>{% translate "Informe mensual" %} · {{ hogar.nombre }}</title>
+<title>{% translate "Informe mensual" %} · {{ hogar }}</title>
 <style>
   @page {
     size: A4;
@@ -31,7 +31,7 @@
 </head>
 <body>
   <h1>{% translate "Informe mensual" %}</h1>
-  <p class="sub cabecera">{{ hogar.nombre }} · {{ resumen.mes|date:"F Y"|capfirst }}</p>
+  <p class="sub cabecera">{{ hogar }} · {{ resumen.mes|date:"F Y"|capfirst }}</p>
 
   <table class="tarjetas"><tr>
     <td>{% translate "Gastos" %}<span class="cifra">{{ resumen.gastos|floatformat:"2g" }} €</span></td>

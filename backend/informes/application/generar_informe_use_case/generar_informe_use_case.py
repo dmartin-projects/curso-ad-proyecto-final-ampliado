@@ -4,6 +4,7 @@ from core.application.ports.i_reloj import IReloj
 from core.application.ports.i_unidad_de_trabajo import IUnidadDeTrabajo
 from informes.application.generar_informe_use_case.dtos.generar_informe_input_dto import GenerarInformeInputDTO
 from informes.application.generar_informe_use_case.i_generar_informe_use_case import IGenerarInformeUseCase
+from informes.application.ports.i_datos_del_informe import IDatosDelInforme
 from informes.application.ports.i_maquetador import IMaquetador
 from informes.application.shared.dtos.informe_output_dto import InformeOutputDTO
 from informes.domain.bo.informe import Informe
@@ -19,17 +20,19 @@ class GenerarInformeUseCase(IGenerarInformeUseCase):
         self,
         *,
         informes: IInformeCommandRepository,
+        datos: IDatosDelInforme,
         maquetador: IMaquetador,
         eventos: IPublicadorEventos,
         uow: IUnidadDeTrabajo,
         reloj: IReloj,
     ):
-        self.informes, self.maquetador, self.eventos, self.uow = informes, maquetador, eventos, uow
-        self.reloj = reloj
+        self.informes, self.datos, self.maquetador, self.eventos = informes, datos, maquetador, eventos
+        self.uow, self.reloj = uow, reloj
 
     def ejecutar(self, entrada: GenerarInformeInputDTO) -> InformeOutputDTO:
         hogar_id, mes = entrada.hogar_id, entrada.mes
-        pdf = self.maquetador.pdf(hogar_id, mes)  # FUERA de la transacción: puede tardar segundos
+        datos = self.datos.del_mes(hogar_id, mes)  # lo que lleva el PDF, de finanzas y hogares
+        pdf = self.maquetador.pdf(datos)  # FUERA de la transacción: puede tardar segundos
         archivo = self.informes.subir(hogar_id, mes, pdf)  # también fuera: con S3 es red
         try:
             with self.uow:

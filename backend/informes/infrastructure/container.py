@@ -17,6 +17,7 @@ from informes.application.pedir_informe_use_case.i_pedir_informe_use_case import
 from informes.application.pedir_informe_use_case.pedir_informe_use_case import PedirInformeUseCase
 from informes.infrastructure.database.repositories.informe_command_repository_orm import InformeCommandRepositoryORM
 from informes.infrastructure.database.repositories.informe_query_service_orm import InformeQueryServiceORM
+from informes.infrastructure.finanzas.datos_del_informe_en_finanzas import DatosDelInformeEnFinanzas
 from informes.infrastructure.messaging.publicador_eventos_django import PublicadorEventosDjango
 from informes.infrastructure.pdf.maquetador_weasyprint import MaquetadorWeasyPrint
 
@@ -28,6 +29,7 @@ def pedir_informe() -> IPedirInformeUseCase:
 def generar_informe() -> IGenerarInformeUseCase:
     return GenerarInformeUseCase(
         informes=InformeCommandRepositoryORM(),
+        datos=DatosDelInformeEnFinanzas(),
         maquetador=MaquetadorWeasyPrint(),
         eventos=PublicadorEventosDjango(),
         uow=UnidadDeTrabajoDjango(),

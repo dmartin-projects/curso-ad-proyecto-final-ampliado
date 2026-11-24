@@ -34,16 +34,16 @@ urlpatterns = [
         name="oidc-connect-discovery-info",
     ),
     path(".well-known/jwks.json", dot.JwksInfoView.as_view(), name="jwks-info"),
-    # Ejercicio 3: device authorization grant (RFC 8628)
+    # Ejercicio 3: device authorization grant (RFC 8628). <str:client_id> y no <slug:>: el client_id admite «.»
     path("device-authorization/", PedirCodigoView.as_view(), name="device-authorization"),
     path("device/", IntroducirCodigoView.as_view(), name="device"),
     path(
-        "device-confirm/<slug:client_id>/<slug:user_code>",
+        "device-confirm/<str:client_id>/<slug:user_code>",
         ConfirmarDispositivoView.as_view(),
         name="device-confirm",
     ),
     path(
-        "device-grant-status/<slug:client_id>/<slug:user_code>",
+        "device-grant-status/<str:client_id>/<slug:user_code>",
         EstadoDispositivoView.as_view(),
         name="device-grant-status",
     ),

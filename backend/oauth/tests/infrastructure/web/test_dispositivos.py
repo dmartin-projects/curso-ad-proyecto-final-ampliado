@@ -149,3 +149,12 @@ def test_un_cliente_de_otro_tipo_no_usa_el_device_flow(tele):
 def test_discovery_anuncia_el_endpoint():
     meta = Client().get("/api/oauth/.well-known/openid-configuration").json()
     assert meta["device_authorization_endpoint"] == "http://localhost:8000/api/oauth/device-authorization/"
+
+
+def test_un_client_id_con_punto_tambien_llega_a_confirmar(time_machine):
+    """El client_id admite «.» (ClienteNuevo): las rutas de confirmar y de su estado, también (<str:>, no <slug:>)."""
+    registrar("gastos.tv", tipo=TipoCliente.DISPOSITIVO, scopes="gastos:leer", redirect_uris=())
+    d = pedir_codigo("gastos.tv").json()
+    assert escribir_y_decidir(persona(), d["user_code"]).status_code == 302
+    time_machine.move_to(timezone.now() + timedelta(seconds=5))
+    assert preguntar(d["device_code"], "gastos.tv").json()["access_token"].startswith("gst_at_")

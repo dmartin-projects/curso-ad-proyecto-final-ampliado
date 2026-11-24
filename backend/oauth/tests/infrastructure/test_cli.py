@@ -92,7 +92,9 @@ def navegador(password="clave-segura-123", permitir=True):
 
 
 def atacante(**vuelta):
-    """Alguien que llama al servidor de loopback del CLI con lo que le conviene (un code suyo, otro state…)."""
+    """Alguien que llama al servidor de loopback del CLI con lo que le conviene (un code suyo, otro state…).
+
+    Un valor "=nombre" copia ese parámetro de la petición real: state="=state" es el state bueno."""
 
     def llamar(url):
         params = dict(httpx.URL(url).params)
@@ -368,12 +370,10 @@ def test_login_desde_un_dispositivo_errores(errores, mensaje):
 
 
 def test_at_hash_si_viene_se_comprueba(clave):
-    # La mitad izquierda del SHA-256 del access token, en base64url (OIDC Core §3.1.3.6)
-    import base64
-    import hashlib
-
+    """at_hash (OIDC Core §3.1.3.8): opcional con code, pero si el servidor lo pone, tiene que ser el del access token
+    que llegó con el ID token: la mitad izquierda de su SHA-256, en base64url."""
     pem, jwks = clave
-    at_hash = base64.urlsafe_b64encode(hashlib.sha256(b"gst_at_bueno").digest()[:16]).rstrip(b"=").decode()
+    at_hash = _b64(hashlib.sha256(b"gst_at_bueno").digest()[:16])
     token = firmar(pem, at_hash=at_hash)
     datos = {"jwks": jwks, "emisor": EMISOR, "client_id": CLIENTE, "nonce": NONCE}
     assert cli.validar_id_token(token, access_token="gst_at_bueno", **datos)["sub"] == "1"

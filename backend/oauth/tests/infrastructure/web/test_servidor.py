@@ -279,7 +279,7 @@ def test_el_consentimiento_exige_el_token_csrf(cli, ana):
     assert r.status_code == 403
 
 
-# ── Volver a autenticar: prompt=login y max_age (OIDC Core §3.1.2.1) ──
+# ── Volver a autenticar: prompt=login (OIDC Core §3.1.2.3) y max_age (§3.1.2.1) ──
 def al_login(respuesta) -> dict:
     """Adónde vuelve el login: los parámetros de la petición de autorización que lleva en `next`."""
     assert respuesta.status_code == 302 and respuesta["Location"].startswith("/api/oauth/login/?next="), respuesta

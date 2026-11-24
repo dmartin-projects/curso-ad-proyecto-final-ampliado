@@ -23,10 +23,10 @@ class AutorizarView(AuthorizationView):
     """El endpoint /authorize de django-oauth-toolkit, con la plantilla de Gastos y dos reglas más:
 
     - Volver a pedir la contraseña cuando el cliente lo pide (`prompt=login`) o cuando la autenticación del navegador
-      es más antigua de lo que admite (`max_age`): OIDC Core §3.1.2.1 dice que el servidor DEBE hacerlo, no solo
-      contarlo en `auth_time`. Antes se cierra la sesión: el login de Gastos devuelve aquí, sin preguntar, a quien ya
-      la tiene (redirect_authenticated_user). Módulo 92: y cuando pide el multifactor (`acr_values`) y la sesión es
-      de un factor.
+      es más antigua de lo que admite (`max_age`): OIDC Core dice que el servidor DEBE hacerlo (§3.1.2.3 para
+      `prompt=login`, §3.1.2.1 para `max_age`), no solo contarlo en `auth_time`. Antes se cierra la sesión: el login
+      de Gastos devuelve aquí, sin preguntar, a quien ya la tiene (redirect_authenticated_user). Módulo 92: y cuando
+      pide el multifactor (`acr_values`) y la sesión es de un factor.
     - El consentimiento lo decide el servidor, no la URL.
     """
 

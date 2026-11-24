@@ -225,7 +225,7 @@ def test_hoy_es_una_dependencia(token, el_15_de_octubre):
     [
         ("tendencia", {"hasta": "octubre"}),
         ("tendencia", {"hasta": "2026-1"}),  # el mes, con dos dígitos
-        ("tendencia", {"hasta": "9999-12"}),  # el mes siguiente ya no cabe en date: sin comprobar el año, un 500
+        ("tendencia", {"hasta": "9999-12"}),  # el mes siguiente ya no cabe en date: sin validarlo, un 500
         ("dias-semana", {"hasta": "0001-01", "meses": 12}),  # el primero del periodo, tampoco
     ],
 )

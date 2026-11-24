@@ -288,6 +288,12 @@ def test_el_almacen_sin_llavero_es_un_archivo_600(tmp_path):
     assert stat.S_IMODE(almacen.ruta.stat().st_mode) == 0o600
 
 
+def test_una_sesion_de_solo_el_refresh_token_es_de_gastos_cli(almacen):
+    """La que guarda el login de §16 (solo el refresh token) se sigue leyendo con el ejercicio 3: es de gastos-cli."""
+    almacen.guardar("https://a", "gst_rt_1")
+    assert cli.leer_sesion(almacen, "https://a") == ("gastos-cli", "gst_rt_1")
+
+
 def test_si_el_kid_no_esta_en_el_jwks_se_vuelve_a_pedir_una_vez(clave):
     """Ejercicio 2: el servidor ha rotado su clave y el JWKS que teníamos (de una caché) aún no trae la nueva."""
     pem, jwks_nuevo = clave

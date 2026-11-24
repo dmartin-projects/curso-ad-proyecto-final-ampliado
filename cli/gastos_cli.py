@@ -266,6 +266,8 @@ def leer_sesion(almacen, emisor: str) -> tuple[str, str] | None:
     guardado = almacen.leer(emisor)
     if guardado is None:
         return None
+    if not guardado.startswith("{"):  # la del login del cuerpo del módulo: solo el refresh token, de gastos-cli
+        return CLIENT_ID, guardado
     sesion = json.loads(guardado)
     return sesion["client_id"], sesion["refresh_token"]
 

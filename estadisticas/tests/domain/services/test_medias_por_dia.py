@@ -13,7 +13,7 @@ def test_gasto_medio_por_dia():
 
 
 def test_un_periodo_de_menos_de_siete_dias_no_divide_entre_cero():
-    # ?meses=1 el día 4 del mes: del 1 al 3, solo tres días de la semana tienen alguno (antes, 0/0: un 500)
+    # ?meses=1 el día 4 del mes: del 1 al 3, tres días de la semana tienen alguno; los demás, sin el `if`, 0/0: un 500
     from datetime import date
 
     periodo = Periodo.de_meses_hasta_hoy(Mes(2026, 11), 1, date(2026, 11, 4))

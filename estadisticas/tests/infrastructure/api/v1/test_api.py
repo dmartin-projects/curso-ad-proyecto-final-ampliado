@@ -188,14 +188,14 @@ def test_dias_semana(token):
 
 def test_el_mes_en_curso_solo_cuenta_hasta_hoy(token):
     miembro()
-    hoy = date.today()
+    hoy = container.reloj().hoy()  # el mismo "hoy" que la API: el reloj del composition root
     r = get(f"{URL}/dias-semana", token(5), meses=1).json()
     assert r["desde"] == f"{hoy:%Y-%m}-01" and r["hasta"] == hoy.isoformat()
 
 
 def test_un_mes_futuro_cuenta_como_el_actual(token):
     miembro()
-    hoy = date.today()
+    hoy = container.reloj().hoy()  # el mismo "hoy" que la API: el reloj del composition root
     r = get(f"{URL}/dias-semana", token(5), meses=1, hasta=f"{hoy.year + 1}-{hoy.month:02d}")
     assert r.status_code == 200
     assert (r.json()["desde"], r.json()["hasta"]) == (f"{hoy:%Y-%m}-01", hoy.isoformat())
@@ -225,7 +225,7 @@ def test_hoy_es_una_dependencia(token, el_15_de_octubre):
     [
         ("tendencia", {"hasta": "octubre"}),
         ("tendencia", {"hasta": "2026-1"}),  # el mes, con dos dígitos
-        ("tendencia", {"hasta": "9999-12"}),  # el mes siguiente ya no cabe en date: antes, un 500
+        ("tendencia", {"hasta": "9999-12"}),  # el mes siguiente ya no cabe en date: sin comprobar el año, un 500
         ("dias-semana", {"hasta": "0001-01", "meses": 12}),  # el primero del periodo, tampoco
     ],
 )

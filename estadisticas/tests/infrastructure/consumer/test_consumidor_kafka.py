@@ -220,8 +220,7 @@ def test_un_mensaje_venenoso_se_aparca_y_no_bloquea_la_particion(topics):
 
 
 def test_una_clave_o_una_cabecera_que_no_son_utf8_se_aparcan(topics):
-    """Antes se rompían al traducir el mensaje, ANTES del use case: ni se aplicaban ni se aparcaban, y el lote se
-    repetía sin fin. Ahora son un mensaje mal formado más."""
+    """Una clave o una cabecera que no son UTF-8 son un mensaje mal formado más: se aparcan y la partición sigue."""
     from confluent_kafka import Consumer, Producer
 
     p = Producer(KAFKA)

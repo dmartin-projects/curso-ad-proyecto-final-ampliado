@@ -1,0 +1,121 @@
+"""Ejercicio 3 del módulo 118: load shedding, medido.
+
+    uv run python -m scripts.medir_carga --concurrentes 2      # con load shedding
+    uv run python -m scripts.medir_carga --concurrentes 1000   # sin él (todas entran y esperan su turno)
+
+Arranca el servidor de verdad (en un puerto libre, con el pool de procesos y WeasyPrint) y le manda `--llamadas` a la
+vez, cada una con su deadline. Cuenta qué código recibe cada una y cuánto tarda, y cuántos PDF llegó a hacer el
+servidor: un PDF terminado cuando su llamada ya ha vencido es CPU tirada.
+"""
+
+import argparse
+import asyncio
+import statistics
+import threading
+import time
+from collections import defaultdict
+
+import grpc
+from grpc_health.v1 import health_pb2
+
+from maquetador.ajustes import Ajustes
+from maquetador.application.maquetar_informe_use_case.maquetar_informe_use_case import MaquetarInformeUseCase
+from maquetador.infrastructure.clock.reloj_sistema import RelojSistema
+from maquetador.infrastructure.grpc.generado.gastos.maquetador.v1 import maquetador_pb2 as pb
+from maquetador.infrastructure.grpc.generado.gastos.maquetador.v1 import maquetador_pb2_grpc as pb_grpc
+from maquetador.infrastructure.grpc.servidor import crear_servidor, marcar
+from maquetador.infrastructure.pdf.generador_en_procesos import GeneradorEnProcesos
+
+SECRETO = "medir-carga"  # el servidor es de este script: un secreto cualquiera
+AUTORIZADO = (("authorization", f"Bearer {SECRETO}"),)
+PETICION = pb.MaquetarInformeRequest(
+    datos=pb.DatosDelInforme(
+        hogar="Casa",
+        resumen=pb.ResumenDelInforme(
+            mes=pb.Fecha(anio=2026, mes=10, dia=1),
+            gastos=pb.Decimal(valor="20.00"),
+            ingresos=pb.Decimal(valor="0"),
+            balance=pb.Decimal(valor="-20.00"),
+        ),
+        movimientos=[  # unas páginas: un PDF de unos cientos de ms
+            pb.MovimientoDelInforme(
+                fecha=pb.Fecha(anio=2026, mes=10, dia=1 + i % 28),
+                concepto=f"Compra {i}",
+                cuenta="Común",
+                importe=pb.Decimal(valor="-1.00"),
+                categoria=f"Categoría {i % 10}",
+            )
+            for i in range(100)
+        ],
+    )
+)
+
+
+class Contador(GeneradorEnProcesos):
+    """El generador del servidor, contando los PDF que termina (los entregue o no)."""
+
+    def __init__(self, procesos):
+        super().__init__(procesos)
+        self.hechos, self._lock = 0, threading.Lock()
+
+    def pdf(self, *args):
+        contenido = super().pdf(*args)
+        with self._lock:
+            self.hechos += 1
+        return contenido
+
+
+async def una(stub, deadline) -> tuple[str, float]:
+    inicio = time.monotonic()
+    try:
+        async for _ in stub.MaquetarInforme(PETICION, timeout=deadline, metadata=AUTORIZADO):
+            pass
+        codigo = "OK"
+    except grpc.aio.AioRpcError as e:
+        codigo = e.code().name
+    return codigo, time.monotonic() - inicio
+
+
+async def medir(a: argparse.Namespace) -> None:
+    generador = Contador(a.procesos)
+    generador.calentar()
+    ajustes = Ajustes(
+        direccion="127.0.0.1:0", concurrentes=a.concurrentes, procesos=a.procesos, secreto=SECRETO, entorno="desarrollo"
+    )
+    servidor, salud, puerto = crear_servidor(
+        ajustes, lambda: MaquetarInformeUseCase(generador=generador, reloj=RelojSistema(ajustes.zona_horaria))
+    )
+    await servidor.start()
+    await marcar(salud, health_pb2.HealthCheckResponse.SERVING)
+    async with grpc.aio.insecure_channel(f"127.0.0.1:{puerto}") as canal:
+        stub = pb_grpc.MaquetadorServiceStub(canal)
+        _, solo = await una(stub, 30)  # lo que tarda uno, sin nadie más
+        generador.hechos = 0
+        inicio = time.monotonic()
+        resultados = await asyncio.gather(*(una(stub, a.deadline) for _ in range(a.llamadas)))
+        total = time.monotonic() - inicio
+        await asyncio.sleep(a.deadline)  # lo que el servidor sigue maquetando cuando ya nadie espera
+    await servidor.stop(None)
+    generador.cerrar()
+
+    por_codigo = defaultdict(list)
+    for codigo, segundos in resultados:
+        por_codigo[codigo].append(segundos)
+    print(
+        f"concurrentes={a.concurrentes} procesos={a.procesos} llamadas={a.llamadas} deadline={a.deadline:g} s "
+        f"(un PDF solo: {solo:.2f} s; todas: {total:.2f} s)"
+    )
+    for codigo, tiempos in sorted(por_codigo.items()):
+        p95 = statistics.quantiles(tiempos, n=20, method="inclusive")[-1] if len(tiempos) > 1 else tiempos[0]
+        print(f"  {codigo:<20} {len(tiempos):>3}   mediana {statistics.median(tiempos):5.2f} s   p95 {p95:5.2f} s")
+    hechos, entregados = generador.hechos, len(por_codigo["OK"])
+    print(f"  PDF hechos por el servidor: {hechos} (entregados: {entregados}; tirados: {hechos - entregados})")
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    p.add_argument("--concurrentes", type=int, default=2)
+    p.add_argument("--procesos", type=int, default=2)
+    p.add_argument("--llamadas", type=int, default=20)
+    p.add_argument("--deadline", type=float, default=3.0)
+    asyncio.run(medir(p.parse_args()))

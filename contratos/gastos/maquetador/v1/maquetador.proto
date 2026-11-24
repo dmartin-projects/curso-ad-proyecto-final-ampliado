@@ -22,6 +22,10 @@ message MaquetarInformeRequest {
   DatosDelInforme datos = 1;
   // "es" o "en" (BCP 47). Vacío: "es".
   string idioma = 2;
+  // Ejercicio 2 del 118: la zona horaria del «Generado el …» (IANA: "Europe/Madrid"). Vacío: la del maquetador. Un
+  // campo nuevo con un número nuevo: un cliente que no lo conoce no lo manda, y uno nuevo contra un servidor viejo
+  // tampoco rompe nada (el servidor lo ignora). buf breaking: verde.
+  string zona_horaria = 3;
 }
 
 message MaquetarInformeResponse {

@@ -83,15 +83,16 @@ canales = Canales()  # el objeto sí al importar: vacío, no abre nada
 
 
 class MaquetadorGrpc(IMaquetador):
-    def __init__(self, destino: str, *, timeout: float, circuito: CircuitBreaker, secreto: str):
+    def __init__(self, destino: str, *, timeout: float, circuito: CircuitBreaker, secreto: str, zona_horaria: str = ""):
         self.destino, self.timeout, self.circuito = destino, timeout, circuito
         self._secreto = secreto  # nunca en un log ni en una excepción
+        self.zona_horaria = zona_horaria  # ejercicio 2: la del «Generado el …» (TIME_ZONE, como el local)
 
     def _cabecera(self) -> str:
         return f"Bearer {self._secreto}"
 
     def pdf(self, datos: DatosDelInforme, idioma: str | None = None) -> bytes:
-        peticion = a_peticion(datos, idioma)
+        peticion = a_peticion(datos, idioma, self.zona_horaria)
         try:
             return self.circuito.llamar(self._maquetar, peticion)
         except CircuitoAbiertoException as e:  # falló hace poco: ni se intenta (ni se espera su deadline)

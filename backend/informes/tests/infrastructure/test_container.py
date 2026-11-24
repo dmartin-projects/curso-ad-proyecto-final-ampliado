@@ -25,7 +25,7 @@ def test_grpc_con_su_destino_su_deadline_y_su_circuito(settings):
 
 def test_otro_valor_no_arranca(settings):
     settings.INFORMES_MAQUETADOR = "rest"
-    with pytest.raises(ValueError, match="local o grpc"):
+    with pytest.raises(ValueError, match="local, grpc o sombra"):
         container.maquetador()
 
 
@@ -39,3 +39,8 @@ def test_grpc_sin_secreto_no_se_monta(settings):
     settings.INFORMES_MAQUETADOR, settings.MAQUETADOR_SECRETO = "grpc", ""
     with pytest.raises(ImproperlyConfigured, match="MAQUETADOR_SECRETO"):
         container.maquetador()
+
+
+def test_ejercicio_2_el_maquetador_recibe_la_zona_horaria_del_proyecto(settings):
+    settings.INFORMES_MAQUETADOR = "grpc"
+    assert container.maquetador().zona_horaria == "Europe/Madrid"  # TIME_ZONE: la del «Generado el …» local

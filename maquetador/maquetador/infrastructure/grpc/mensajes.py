@@ -44,7 +44,9 @@ def a_entrada(peticion: pb.MaquetarInformeRequest) -> MaquetarInformeInputDTO:
         for m in d.movimientos
     )
     return MaquetarInformeInputDTO(
-        datos=DatosDelInforme(hogar=d.hogar, resumen=resumen, movimientos=movimientos), idioma=peticion.idioma
+        datos=DatosDelInforme(hogar=d.hogar, resumen=resumen, movimientos=movimientos),
+        idioma=peticion.idioma,
+        zona_horaria=peticion.zona_horaria,  # ejercicio 2: un cliente que no conoce el campo manda "" (la del servicio)
     )
 
 

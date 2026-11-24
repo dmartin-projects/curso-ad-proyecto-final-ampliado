@@ -7,12 +7,14 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class MaquetarInformeRequest(_message.Message):
-    __slots__ = ("datos", "idioma")
+    __slots__ = ("datos", "idioma", "zona_horaria")
     DATOS_FIELD_NUMBER: _ClassVar[int]
     IDIOMA_FIELD_NUMBER: _ClassVar[int]
+    ZONA_HORARIA_FIELD_NUMBER: _ClassVar[int]
     datos: DatosDelInforme
     idioma: str
-    def __init__(self, datos: _Optional[_Union[DatosDelInforme, _Mapping]] = ..., idioma: _Optional[str] = ...) -> None: ...
+    zona_horaria: str
+    def __init__(self, datos: _Optional[_Union[DatosDelInforme, _Mapping]] = ..., idioma: _Optional[str] = ..., zona_horaria: _Optional[str] = ...) -> None: ...
 
 class MaquetarInformeResponse(_message.Message):
     __slots__ = ("trozo",)

@@ -28,28 +28,39 @@ from informes.infrastructure.database.repositories.informe_query_service_orm imp
 from informes.infrastructure.finanzas.datos_del_informe_en_finanzas import DatosDelInformeEnFinanzas
 from informes.infrastructure.grpc.maquetador_grpc import MaquetadorGrpc
 from informes.infrastructure.messaging.publicador_eventos_django import PublicadorEventosDjango
+from informes.infrastructure.pdf.maquetador_en_sombra import MaquetadorEnSombra
 from informes.infrastructure.pdf.maquetador_weasyprint import MaquetadorWeasyPrint
 
 
 # ── Quién hace el PDF (módulo 118): INFORMES_MAQUETADOR ──
-def maquetador(*, timeout: float | None = None) -> IMaquetador:
-    """local (WeasyPrint aquí) o grpc (el servicio maquetador). `timeout`: el deadline de la llamada por gRPC."""
-    if settings.INFORMES_MAQUETADOR == "local":
+def maquetador(*, timeout: float | None = None, sombra: bool = True) -> IMaquetador:
+    """local (WeasyPrint aquí) o grpc (el servicio maquetador). `timeout`: el deadline de la llamada por gRPC.
+
+    Ejercicio 1: sombra, el local y, de sombra, el de gRPC (se comparan; vale el local). Con `sombra=False` (la vista
+    previa: hay alguien esperando), solo el local."""
+    if settings.INFORMES_MAQUETADOR == "local" or (settings.INFORMES_MAQUETADOR == "sombra" and not sombra):
         return MaquetadorWeasyPrint()
+    if settings.INFORMES_MAQUETADOR == "sombra":
+        return MaquetadorEnSombra(MaquetadorWeasyPrint(), _grpc(timeout), muestreo=settings.MAQUETADOR_SOMBRA_MUESTREO)
     if settings.INFORMES_MAQUETADOR == "grpc":
-        destino = settings.MAQUETADOR_GRPC_DESTINO
-        if not settings.MAQUETADOR_SECRETO:
-            raise ImproperlyConfigured("INFORMES_MAQUETADOR=grpc necesita MAQUETADOR_SECRETO (el del maquetador)")
-        return MaquetadorGrpc(
-            destino,
-            timeout=timeout or settings.MAQUETADOR_GRPC_TIMEOUT,
-            # Uno por destino: un maquetador caído no abre el circuito de otro. 5 fallos seguidos → 30 s sin llamarlo
-            circuito=CircuitBreaker(
-                f"maquetador:{destino}", umbral=5, enfriamiento=30, cuentan=(MaquetadorNoDisponibleException,)
-            ),
-            secreto=settings.MAQUETADOR_SECRETO,
-        )
-    raise ValueError(f"INFORMES_MAQUETADOR={settings.INFORMES_MAQUETADOR!r}: local o grpc")
+        return _grpc(timeout)
+    raise ValueError(f"INFORMES_MAQUETADOR={settings.INFORMES_MAQUETADOR!r}: local, grpc o sombra")
+
+
+def _grpc(timeout: float | None) -> MaquetadorGrpc:
+    destino = settings.MAQUETADOR_GRPC_DESTINO
+    if not settings.MAQUETADOR_SECRETO:
+        raise ImproperlyConfigured("INFORMES_MAQUETADOR=grpc necesita MAQUETADOR_SECRETO (el del maquetador)")
+    return MaquetadorGrpc(
+        destino,
+        timeout=timeout or settings.MAQUETADOR_GRPC_TIMEOUT,
+        # Uno por destino: un maquetador caído no abre el circuito de otro. 5 fallos seguidos → 30 s sin llamarlo
+        circuito=CircuitBreaker(
+            f"maquetador:{destino}", umbral=5, enfriamiento=30, cuentan=(MaquetadorNoDisponibleException,)
+        ),
+        secreto=settings.MAQUETADOR_SECRETO,
+        zona_horaria=settings.TIME_ZONE,  # ejercicio 2 del 118: la misma que usa el adapter local
+    )
 
 
 def pedir_informe() -> IPedirInformeUseCase:
@@ -70,7 +81,7 @@ def generar_informe() -> IGenerarInformeUseCase:
 def ver_vista_previa() -> IVerVistaPreviaUseCase:
     return VerVistaPreviaUseCase(
         datos=DatosDelInformeEnFinanzas(),
-        maquetador=maquetador(timeout=settings.MAQUETADOR_GRPC_TIMEOUT_VISTA_PREVIA),
+        maquetador=maquetador(timeout=settings.MAQUETADOR_GRPC_TIMEOUT_VISTA_PREVIA, sombra=False),
         reloj=RelojDjango(),
     )
 

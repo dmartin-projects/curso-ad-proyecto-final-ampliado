@@ -8,6 +8,7 @@ from maquetador.application.maquetar_informe_use_case.i_maquetar_informe_use_cas
 from maquetador.application.ports.i_generador_de_pdf import IGeneradorDePdf
 from maquetador.application.ports.i_reloj import IReloj
 from maquetador.domain.enums.idioma import Idioma
+from maquetador.domain.vo.zona_horaria import zona_horaria
 
 
 class MaquetarInformeUseCase(IMaquetarInformeUseCase):
@@ -18,4 +19,7 @@ class MaquetarInformeUseCase(IMaquetarInformeUseCase):
         idioma = Idioma.desde(entrada.idioma)  # antes de maquetar: un idioma que no hay no gasta ni un segundo de CPU
         # La hora del pie, aquí y no en el generador: la decide el servicio (su reloj y su zona) y el generador sigue
         # siendo una función pura, que da igual en qué proceso se ejecute
-        return PdfOutputDTO(contenido=self.generador.pdf(entrada.datos, idioma, self.reloj.ahora()))
+        generado = self.reloj.ahora()
+        if entrada.zona_horaria:  # ejercicio 2: la pide quien llama (el mismo instante, en otra zona)
+            generado = generado.astimezone(zona_horaria(entrada.zona_horaria))
+        return PdfOutputDTO(contenido=self.generador.pdf(entrada.datos, idioma, generado))

@@ -9,3 +9,4 @@ class MaquetarInformeInputDTO(BaseModel):
 
     datos: DatosDelInforme
     idioma: str = ""  # "es", "en"; vacío: español
+    zona_horaria: str = ""  # ejercicio 2: la del «Generado el …» (IANA); vacía, la del servicio

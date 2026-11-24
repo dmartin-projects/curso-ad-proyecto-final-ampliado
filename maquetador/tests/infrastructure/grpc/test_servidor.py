@@ -200,3 +200,16 @@ async def test_reflection_tambien_pide_el_secreto(arrancar):
     with pytest.raises(grpc.aio.AioRpcError) as e:
         await listar_servicios(canal, metadata=None)
     assert e.value.code() is grpc.StatusCode.UNAUTHENTICATED
+
+
+async def test_ejercicio_2_el_campo_nuevo_y_un_cliente_que_no_lo_conoce(arrancar):
+    """zona_horaria (el campo 3): con él, el pie en esa zona; sin él (lo que manda un cliente del contrato anterior),
+    la del servicio. El mismo servidor atiende a los dos."""
+    canal = await arrancar(GeneradorWeasyPrint())
+    p = peticion(datos_de_octubre())
+    p.zona_horaria = "America/Los_Angeles"
+    con_zona, _ = await maquetar(canal, p, timeout=10)
+    sin_zona, _ = await maquetar(canal, peticion(datos_de_octubre()), timeout=10)
+
+    assert "Generado el 31 de octubre de 2026 a las 23:00." in texto_pdf(con_zona)
+    assert "Generado el 1 de noviembre de 2026 a las 07:00." in texto_pdf(sin_zona)

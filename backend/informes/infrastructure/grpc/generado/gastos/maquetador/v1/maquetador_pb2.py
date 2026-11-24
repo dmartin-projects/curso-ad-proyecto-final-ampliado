@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\nKinformes/infrastructure/grpc/generado/gastos/maquetador/v1/maquetador.proto\x12\x14gastos.maquetador.v1\"^\n\x16MaquetarInformeRequest\x12\x34\n\x05\x64\x61tos\x18\x01 \x01(\x0b\x32%.gastos.maquetador.v1.DatosDelInforme\x12\x0e\n\x06idioma\x18\x02 \x01(\t\"(\n\x17MaquetarInformeResponse\x12\r\n\x05trozo\x18\x01 \x01(\x0c\"\x9b\x01\n\x0f\x44\x61tosDelInforme\x12\r\n\x05hogar\x18\x01 \x01(\t\x12\x38\n\x07resumen\x18\x02 \x01(\x0b\x32\'.gastos.maquetador.v1.ResumenDelInforme\x12?\n\x0bmovimientos\x18\x03 \x03(\x0b\x32*.gastos.maquetador.v1.MovimientoDelInforme\"\x84\x03\n\x11ResumenDelInforme\x12(\n\x03mes\x18\x01 \x01(\x0b\x32\x1b.gastos.maquetador.v1.Fecha\x12-\n\x06gastos\x18\x02 \x01(\x0b\x32\x1d.gastos.maquetador.v1.Decimal\x12/\n\x08ingresos\x18\x03 \x01(\x0b\x32\x1d.gastos.maquetador.v1.Decimal\x12.\n\x07\x62\x61lance\x18\x04 \x01(\x0b\x32\x1d.gastos.maquetador.v1.Decimal\x12\x30\n\tvariacion\x18\x05 \x01(\x0b\x32\x1d.gastos.maquetador.v1.Decimal\x12@\n\rpor_categoria\x18\x06 \x03(\x0b\x32).gastos.maquetador.v1.CategoriaDelInforme\x12\x41\n\x0cpresupuestos\x18\x07 \x03(\x0b\x32+.gastos.maquetador.v1.PresupuestoDelInforme\"\x95\x01\n\x13\x43\x61tegoriaDelInforme\x12\x0e\n\x06nombre\x18\x01 \x01(\t\x12\r\n\x05\x63olor\x18\x02 \x01(\t\x12,\n\x05total\x18\x03 \x01(\x0b\x32\x1d.gastos.maquetador.v1.Decimal\x12\x31\n\nporcentaje\x18\x04 \x01(\x0b\x32\x1d.gastos.maquetador.v1.Decimal\"\x9e\x01\n\x15PresupuestoDelInforme\x12\x11\n\tcategoria\x18\x01 \x01(\t\x12.\n\x07importe\x18\x02 \x01(\x0b\x32\x1d.gastos.maquetador.v1.Decimal\x12.\n\x07gastado\x18\x03 \x01(\x0b\x32\x1d.gastos.maquetador.v1.Decimal\x12\x12\n\nporcentaje\x18\x04 \x01(\x05\"\xba\x01\n\x14MovimientoDelInforme\x12*\n\x05\x66\x65\x63ha\x18\x01 \x01(\x0b\x32\x1b.gastos.maquetador.v1.Fecha\x12\x10\n\x08\x63oncepto\x18\x02 \x01(\t\x12\x0e\n\x06\x63uenta\x18\x03 \x01(\t\x12.\n\x07importe\x18\x04 \x01(\x0b\x32\x1d.gastos.maquetador.v1.Decimal\x12\x16\n\tcategoria\x18\x05 \x01(\tH\x00\x88\x01\x01\x42\x0c\n\n_categoria\"\x18\n\x07\x44\x65\x63imal\x12\r\n\x05valor\x18\x01 \x01(\t\"/\n\x05\x46\x65\x63ha\x12\x0c\n\x04\x61nio\x18\x01 \x01(\x05\x12\x0b\n\x03mes\x18\x02 \x01(\x05\x12\x0b\n\x03\x64ia\x18\x03 \x01(\x05\x32\x85\x01\n\x11MaquetadorService\x12p\n\x0fMaquetarInforme\x12,.gastos.maquetador.v1.MaquetarInformeRequest\x1a-.gastos.maquetador.v1.MaquetarInformeResponse0\x01\x62\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\nKinformes/infrastructure/grpc/generado/gastos/maquetador/v1/maquetador.proto\x12\x14gastos.maquetador.v1\"t\n\x16MaquetarInformeRequest\x12\x34\n\x05\x64\x61tos\x18\x01 \x01(\x0b\x32%.gastos.maquetador.v1.DatosDelInforme\x12\x0e\n\x06idioma\x18\x02 \x01(\t\x12\x14\n\x0czona_horaria\x18\x03 \x01(\t\"(\n\x17MaquetarInformeResponse\x12\r\n\x05trozo\x18\x01 \x01(\x0c\"\x9b\x01\n\x0f\x44\x61tosDelInforme\x12\r\n\x05hogar\x18\x01 \x01(\t\x12\x38\n\x07resumen\x18\x02 \x01(\x0b\x32\'.gastos.maquetador.v1.ResumenDelInforme\x12?\n\x0bmovimientos\x18\x03 \x03(\x0b\x32*.gastos.maquetador.v1.MovimientoDelInforme\"\x84\x03\n\x11ResumenDelInforme\x12(\n\x03mes\x18\x01 \x01(\x0b\x32\x1b.gastos.maquetador.v1.Fecha\x12-\n\x06gastos\x18\x02 \x01(\x0b\x32\x1d.gastos.maquetador.v1.Decimal\x12/\n\x08ingresos\x18\x03 \x01(\x0b\x32\x1d.gastos.maquetador.v1.Decimal\x12.\n\x07\x62\x61lance\x18\x04 \x01(\x0b\x32\x1d.gastos.maquetador.v1.Decimal\x12\x30\n\tvariacion\x18\x05 \x01(\x0b\x32\x1d.gastos.maquetador.v1.Decimal\x12@\n\rpor_categoria\x18\x06 \x03(\x0b\x32).gastos.maquetador.v1.CategoriaDelInforme\x12\x41\n\x0cpresupuestos\x18\x07 \x03(\x0b\x32+.gastos.maquetador.v1.PresupuestoDelInforme\"\x95\x01\n\x13\x43\x61tegoriaDelInforme\x12\x0e\n\x06nombre\x18\x01 \x01(\t\x12\r\n\x05\x63olor\x18\x02 \x01(\t\x12,\n\x05total\x18\x03 \x01(\x0b\x32\x1d.gastos.maquetador.v1.Decimal\x12\x31\n\nporcentaje\x18\x04 \x01(\x0b\x32\x1d.gastos.maquetador.v1.Decimal\"\x9e\x01\n\x15PresupuestoDelInforme\x12\x11\n\tcategoria\x18\x01 \x01(\t\x12.\n\x07importe\x18\x02 \x01(\x0b\x32\x1d.gastos.maquetador.v1.Decimal\x12.\n\x07gastado\x18\x03 \x01(\x0b\x32\x1d.gastos.maquetador.v1.Decimal\x12\x12\n\nporcentaje\x18\x04 \x01(\x05\"\xba\x01\n\x14MovimientoDelInforme\x12*\n\x05\x66\x65\x63ha\x18\x01 \x01(\x0b\x32\x1b.gastos.maquetador.v1.Fecha\x12\x10\n\x08\x63oncepto\x18\x02 \x01(\t\x12\x0e\n\x06\x63uenta\x18\x03 \x01(\t\x12.\n\x07importe\x18\x04 \x01(\x0b\x32\x1d.gastos.maquetador.v1.Decimal\x12\x16\n\tcategoria\x18\x05 \x01(\tH\x00\x88\x01\x01\x42\x0c\n\n_categoria\"\x18\n\x07\x44\x65\x63imal\x12\r\n\x05valor\x18\x01 \x01(\t\"/\n\x05\x46\x65\x63ha\x12\x0c\n\x04\x61nio\x18\x01 \x01(\x05\x12\x0b\n\x03mes\x18\x02 \x01(\x05\x12\x0b\n\x03\x64ia\x18\x03 \x01(\x05\x32\x85\x01\n\x11MaquetadorService\x12p\n\x0fMaquetarInforme\x12,.gastos.maquetador.v1.MaquetarInformeRequest\x1a-.gastos.maquetador.v1.MaquetarInformeResponse0\x01\x62\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -32,23 +32,23 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'informes.infrastructure.grp
 if not _descriptor._USE_C_DESCRIPTORS:
   DESCRIPTOR._loaded_options = None
   _globals['_MAQUETARINFORMEREQUEST']._serialized_start=101
-  _globals['_MAQUETARINFORMEREQUEST']._serialized_end=195
-  _globals['_MAQUETARINFORMERESPONSE']._serialized_start=197
-  _globals['_MAQUETARINFORMERESPONSE']._serialized_end=237
-  _globals['_DATOSDELINFORME']._serialized_start=240
-  _globals['_DATOSDELINFORME']._serialized_end=395
-  _globals['_RESUMENDELINFORME']._serialized_start=398
-  _globals['_RESUMENDELINFORME']._serialized_end=786
-  _globals['_CATEGORIADELINFORME']._serialized_start=789
-  _globals['_CATEGORIADELINFORME']._serialized_end=938
-  _globals['_PRESUPUESTODELINFORME']._serialized_start=941
-  _globals['_PRESUPUESTODELINFORME']._serialized_end=1099
-  _globals['_MOVIMIENTODELINFORME']._serialized_start=1102
-  _globals['_MOVIMIENTODELINFORME']._serialized_end=1288
-  _globals['_DECIMAL']._serialized_start=1290
-  _globals['_DECIMAL']._serialized_end=1314
-  _globals['_FECHA']._serialized_start=1316
-  _globals['_FECHA']._serialized_end=1363
-  _globals['_MAQUETADORSERVICE']._serialized_start=1366
-  _globals['_MAQUETADORSERVICE']._serialized_end=1499
+  _globals['_MAQUETARINFORMEREQUEST']._serialized_end=217
+  _globals['_MAQUETARINFORMERESPONSE']._serialized_start=219
+  _globals['_MAQUETARINFORMERESPONSE']._serialized_end=259
+  _globals['_DATOSDELINFORME']._serialized_start=262
+  _globals['_DATOSDELINFORME']._serialized_end=417
+  _globals['_RESUMENDELINFORME']._serialized_start=420
+  _globals['_RESUMENDELINFORME']._serialized_end=808
+  _globals['_CATEGORIADELINFORME']._serialized_start=811
+  _globals['_CATEGORIADELINFORME']._serialized_end=960
+  _globals['_PRESUPUESTODELINFORME']._serialized_start=963
+  _globals['_PRESUPUESTODELINFORME']._serialized_end=1121
+  _globals['_MOVIMIENTODELINFORME']._serialized_start=1124
+  _globals['_MOVIMIENTODELINFORME']._serialized_end=1310
+  _globals['_DECIMAL']._serialized_start=1312
+  _globals['_DECIMAL']._serialized_end=1336
+  _globals['_FECHA']._serialized_start=1338
+  _globals['_FECHA']._serialized_end=1385
+  _globals['_MAQUETADORSERVICE']._serialized_start=1388
+  _globals['_MAQUETADORSERVICE']._serialized_end=1521
 # @@protoc_insertion_point(module_scope)

@@ -71,7 +71,7 @@ def test_manda_los_datos_tipados_y_junta_los_trozos(servidor):
     assert adapter(destino).pdf(datos(), "en") == b"%PDF-1.7 de prueba"
 
     (p,) = servicer.peticiones
-    assert p.idioma == "en" and p.datos.hogar == "Casa"
+    assert p.idioma == "en" and p.datos.hogar == "Casa" and p.zona_horaria == ""
     r = p.datos.resumen
     assert (r.mes.anio, r.mes.mes, r.mes.dia) == (2026, 10, 1)
     assert (r.gastos.valor, r.ingresos.valor) == ("1254.50", "2000")  # texto exacto, nunca un double

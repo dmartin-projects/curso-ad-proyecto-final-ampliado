@@ -8,7 +8,9 @@ import os
 import shutil
 import socket
 import subprocess
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import grpc
 import pytest
@@ -19,8 +21,10 @@ from django.core.cache import cache
 from core.domain.vo.mes import Mes
 from core.infrastructure.cache.circuit_breaker import CircuitBreaker
 from informes.domain.exceptions.maquetador_no_disponible_exception import MaquetadorNoDisponibleException
+from informes.infrastructure import container
 from informes.infrastructure.finanzas.datos_del_informe_en_finanzas import DatosDelInformeEnFinanzas
 from informes.infrastructure.grpc.maquetador_grpc import MaquetadorGrpc
+from informes.infrastructure.pdf import maquetador_weasyprint
 from informes.infrastructure.pdf.maquetador_weasyprint import MaquetadorWeasyPrint
 from informes.tests.infrastructure.pdf.test_maquetador_weasyprint import OCT, texto_pdf
 
@@ -77,3 +81,25 @@ def test_el_pdf_por_grpc_dice_lo_mismo_que_el_local(hogar_con_datos, maquetador_
     assert texto_pdf(remoto) == texto_pdf(local)
     assert "Piso Ruzafa · Octubre 2026" in texto_pdf(remoto) and "1\xa0254,50 €" in texto_pdf(remoto)
     assert "Generado el 1 de noviembre de 2026 a las 07:00." in texto_pdf(remoto)
+
+
+@pytest.mark.django_db
+def test_ejercicio_1_en_sombra_contra_el_maquetador_de_verdad(
+    hogar_con_datos, maquetador_real, settings, caplog, monkeypatch
+):
+    """INFORMES_MAQUETADOR=sombra: el informe del worker sale del local, y el del maquetador se compara sin diferencias.
+
+    La hora del local se fija solo en su adapter, no con time-machine: grpcio calcula el deadline con time.time(), y
+    con la hora congelada en el 1 de noviembre la llamada nacería vencida (DEADLINE_EXCEEDED al momento)."""
+    cache.clear()
+    pie = datetime(2026, 11, 1, 7, 0, tzinfo=ZoneInfo("Europe/Madrid"))
+    monkeypatch.setattr(maquetador_weasyprint.timezone, "localtime", lambda *a: pie)
+    settings.INFORMES_MAQUETADOR, settings.MAQUETADOR_GRPC_DESTINO = "sombra", maquetador_real
+    hogar, _ = hogar_con_datos
+    sombra = container.generar_informe().maquetador
+    datos = DatosDelInformeEnFinanzas().del_mes(hogar.pk, Mes.de(OCT))
+
+    pdf = sombra.pdf(datos, "es")
+
+    assert "Piso Ruzafa · Octubre 2026" in texto_pdf(pdf)
+    assert "Modo sombra" not in caplog.text  # ni distinto ni error

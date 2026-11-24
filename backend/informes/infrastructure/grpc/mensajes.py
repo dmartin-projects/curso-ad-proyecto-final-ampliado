@@ -8,7 +8,7 @@ from informes.domain.read_models.datos_del_informe import DatosDelInforme
 from informes.infrastructure.grpc.generado.gastos.maquetador.v1 import maquetador_pb2 as pb
 
 
-def a_peticion(datos: DatosDelInforme, idioma: str | None) -> pb.MaquetarInformeRequest:
+def a_peticion(datos: DatosDelInforme, idioma: str | None, zona_horaria: str = "") -> pb.MaquetarInformeRequest:
     r = datos.resumen
     resumen = pb.ResumenDelInforme(
         mes=_fecha(r.mes),
@@ -40,7 +40,9 @@ def a_peticion(datos: DatosDelInforme, idioma: str | None) -> pb.MaquetarInforme
         for m in datos.movimientos
     ]
     return pb.MaquetarInformeRequest(
-        datos=pb.DatosDelInforme(hogar=datos.hogar, resumen=resumen, movimientos=movimientos), idioma=idioma or ""
+        datos=pb.DatosDelInforme(hogar=datos.hogar, resumen=resumen, movimientos=movimientos),
+        idioma=idioma or "",
+        zona_horaria=zona_horaria,  # ejercicio 2: un maquetador que aún no conoce el campo lo ignora
     )
 
 

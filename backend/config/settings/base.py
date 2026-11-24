@@ -604,6 +604,7 @@ IMPORTACION_DIAS_CONCILIACION = 3  # un gasto manual o de ticket y la fila del b
 # ── Informes: quién hace el PDF (módulo 118) ──
 # local: WeasyPrint en este proceso (módulo 78). grpc: el servicio maquetador (contratos/gastos/maquetador/v1). Es el
 # strangler fig: el mismo port (IMaquetador) con dos adapters, y se cambia de uno a otro sin tocar los use cases.
+# sombra (ejercicio 1): los dos, y se comparan.
 INFORMES_MAQUETADOR = env("INFORMES_MAQUETADOR", default="local")
 MAQUETADOR_GRPC_DESTINO = env("MAQUETADOR_GRPC_DESTINO", default="localhost:50051")
 # El secreto que pide el maquetador (Bearer, en la metadata). Sin valor por defecto: el de desarrollo está en
@@ -612,6 +613,9 @@ MAQUETADOR_SECRETO = env("MAQUETADOR_SECRETO", default="")
 # Deadlines: la vista previa tiene una persona esperando (8 s en total; unos 2 para reunir los datos); el worker, no
 MAQUETADOR_GRPC_TIMEOUT_VISTA_PREVIA = env.float("MAQUETADOR_GRPC_TIMEOUT_VISTA_PREVIA", default=6.0)
 MAQUETADOR_GRPC_TIMEOUT = env.float("MAQUETADOR_GRPC_TIMEOUT", default=60.0)
+# Ejercicio 1 del 118, INFORMES_MAQUETADOR=sombra: vale el PDF local y el del maquetador se compara. Qué parte de los
+# informes se comparan (1.0: todos)
+MAQUETADOR_SOMBRA_MUESTREO = env.float("MAQUETADOR_SOMBRA_MUESTREO", default=1.0)
 
 # ── Eventos: outbox → Kafka (módulo 85) ──
 KAFKA_BOOTSTRAP_SERVERS = env("KAFKA_BOOTSTRAP_SERVERS", default="localhost:9092")

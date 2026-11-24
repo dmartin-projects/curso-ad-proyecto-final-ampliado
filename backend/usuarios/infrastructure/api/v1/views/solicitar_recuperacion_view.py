@@ -9,7 +9,7 @@ from usuarios.infrastructure.api.v1.serializers.enlace_serializer import EmailSe
 from usuarios.infrastructure.api.v1.views.vista_publica_auth import VistaPublicaAuth
 
 
-class SolicitarRecuperacionView(VistaPublicaAuth):  # base de la sección 4
+class SolicitarRecuperacionView(VistaPublicaAuth):  # base del módulo 35, §4: pública, y responde 401 (no 403)
     throttle_scope = "recuperar"
 
     def post(self, request, **kwargs):

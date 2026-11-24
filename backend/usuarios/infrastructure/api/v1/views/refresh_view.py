@@ -16,7 +16,7 @@ from usuarios.infrastructure.api.v1.views.vista_publica_auth import VistaPublica
 
 
 class RefreshView(VistaPublicaAuth):
-    throttle_scope = "refresh"  # revisión de seguridad: también estas puertas públicas tienen límite
+    throttle_scope = "refresh"  # puerta pública: el límite es por IP (DEFAULT_THROTTLE_RATES)
     permission_classes = [AllowAny, DesdeLaWeb]  # la cookie viaja también desde otro subdominio (módulo 86)
 
     def post(self, request, **kwargs):

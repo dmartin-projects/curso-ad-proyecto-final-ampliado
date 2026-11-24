@@ -17,7 +17,7 @@ class Sesion(models.Model):
     autenticada = models.DateTimeField()  # la última vez que demostró quién es (al entrar o en un step-up)
     creada = models.DateTimeField(default=timezone.now)
     ultimo_uso = models.DateTimeField(default=timezone.now)  # en la SPA, la última rotación de su refresh
-    caduca = models.DateTimeField()  # sin usarse hasta entonces, ya no está abierta (SesionesDjango.vida)
+    caduca = models.DateTimeField()  # sin usarse hasta entonces, ya no está abierta (vida(), sesiones_orm.py)
     dispositivo = models.CharField(max_length=64)  # SHA-256 de la cookie `dispositivo`, no la cookie
     descripcion = models.CharField(max_length=100, blank=True)  # "Chrome en macOS"
     ip = models.CharField(max_length=50, blank=True)  # aproximada: la red, no la máquina

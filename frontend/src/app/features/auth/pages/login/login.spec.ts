@@ -112,7 +112,10 @@ describe('Login con verificación en dos pasos', () => {
   });
 });
 
-/** Módulo 92: entrar con una passkey (el botón; el autorrelleno lo prueba el E2E con el autenticador virtual). */
+/**
+ * Módulo 92: entrar con una passkey, con el botón y con el autorrelleno (y su rearme). Al E2E
+ * (mfa.spec.ts) solo le queda elegirla en el desplegable del navegador (el autenticador virtual).
+ */
 describe('Login con passkey', () => {
   it('pide el reto, lo firma el autenticador y entra sin contraseña', async () => {
     const firmar = vi.fn().mockResolvedValue({ id: 'cred', type: 'public-key' });

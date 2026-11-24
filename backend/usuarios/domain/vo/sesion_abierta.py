@@ -1,6 +1,6 @@
 # usuarios/domain/vo/sesion_abierta.py — una sesión recién abierta (módulo 92)
 #
-# y, desde el módulo 92, la sesión como algo con nombre: desde dónde, cuándo, con qué factores; y el segundo paso
+# La sesión como algo con nombre: desde dónde, cuándo y con qué factores
 from dataclasses import dataclass
 
 from usuarios.domain.vo.autenticacion import Autenticacion

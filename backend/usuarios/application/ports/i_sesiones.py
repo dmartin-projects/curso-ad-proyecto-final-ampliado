@@ -27,7 +27,8 @@ class ISesiones(ABC):
         """La de una sesión abierta; None si está cerrada, ha caducado o no existe."""
 
     @abstractmethod
-    def reautenticada(self, sid: str, autenticacion: Autenticacion) -> None: ...
+    def reautenticada(self, sid: str, autenticacion: Autenticacion) -> None:
+        """Tras un step-up: la sesión pasa a tener los factores y el momento (auth_time) de `autenticacion`."""
 
     @abstractmethod
     def rotar(self, sid: str, *, presentado: str, nuevo: str, contexto: Contexto) -> Renovacion:
@@ -40,10 +41,12 @@ class ISesiones(ABC):
         renueva y su access se rechaza desde ya."""
 
     @abstractmethod
-    def cerrar_las_demas(self, usuario_id: int, sid: str) -> int: ...
+    def cerrar_las_demas(self, usuario_id: int, sid: str) -> int:
+        """Cierra sus sesiones abiertas menos `sid` (la de quien lo pide), como `cerrar`. Devuelve cuántas."""
 
     @abstractmethod
-    def dispositivo_conocido(self, usuario_id: int, dispositivo: str) -> bool: ...
+    def dispositivo_conocido(self, usuario_id: int, dispositivo: str) -> bool:
+        """Si alguna de sus sesiones (abierta o cerrada) se abrió desde ese dispositivo (la cookie, con hash)."""
 
     @abstractmethod
     def cuantas(self, usuario_id: int) -> int:

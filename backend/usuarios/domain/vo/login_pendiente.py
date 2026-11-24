@@ -10,7 +10,7 @@ class LoginPendiente:
 
     usuario_id: int
     primero: Factor
-    canal: str  # Canal (sesiones.py): dónde se abrirá la sesión al completarlo
+    canal: str  # Canal (enums/canal.py): dónde se abrirá la sesión al completarlo
     intentos: int = 0
     volver: str = "/"
 

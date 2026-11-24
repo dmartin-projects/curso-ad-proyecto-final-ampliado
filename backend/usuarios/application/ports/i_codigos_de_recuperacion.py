@@ -12,7 +12,8 @@ class ICodigosDeRecuperacion(ABC):
         """True si es uno de los suyos sin usar; y ya no vale más."""
 
     @abstractmethod
-    def quedan(self, usuario_id: int) -> int: ...
+    def quedan(self, usuario_id: int) -> int:
+        """Cuántos le quedan sin usar."""
 
     @abstractmethod
     def borrar(self, usuario_id: int) -> None: ...

@@ -10,7 +10,7 @@ class PedirRetoUseCase(IPedirRetoUseCase):
     """Las opciones de navigator.credentials.get() para un ámbito. Con `usuario_id` (segundo paso, step-up), solo sus
     passkeys; sin él (entrar sin contraseña), ninguna: el autenticador ofrece las que tenga para este sitio.
 
-    Los retos se guardan por `ambito`: el registro y el step-up, por usuario (ya tienen sesión); el segundo paso, por
+    Los retos se guardan por `ambito`: el registro y el step-up, por usuario y sesión (ambitos_de_reto); el segundo paso, por
     su login pendiente; entrar sin contraseña, por una cookie de ese navegador (todavía no se sabe quién es)."""
 
     def __init__(self, *, passkeys: IPasskeyCommandRepository, webauthn: IWebAuthn, retos: IRetos):

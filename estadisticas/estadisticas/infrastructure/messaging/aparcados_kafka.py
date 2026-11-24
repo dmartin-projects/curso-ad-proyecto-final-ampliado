@@ -5,8 +5,7 @@
 # fallar…). Se aparca en otro topic, con el error y de dónde venía, y se sigue.
 import logging
 
-from confluent_kafka import KafkaError, KafkaException, Producer
-from confluent_kafka.admin import AdminClient, NewTopic
+from confluent_kafka import Consumer, KafkaError, Producer
 
 from estadisticas.application.ports.i_aparcados import IAparcados
 from estadisticas.application.shared.dtos.mensaje_input_dto import MensajeInputDTO
@@ -14,15 +13,12 @@ from estadisticas.application.shared.dtos.mensaje_input_dto import MensajeInputD
 logger = logging.getLogger("estadisticas.consumidor")
 
 
-def asegurar_topic(servidores: str, topic: str) -> None:
-    """El topic de aparcados es cosa del consumidor: lo crea él al arrancar (si no existe)."""
-    admin = AdminClient({"bootstrap.servers": servidores})
-    nuevo = NewTopic(topic, num_partitions=1, replication_factor=1, config={"retention.ms": str(30 * 86_400_000)})
-    try:
-        admin.create_topics([nuevo])[topic].result()
-    except KafkaException as e:
-        if e.args[0].code() != KafkaError.TOPIC_ALREADY_EXISTS:
-            raise
+def comprobar_topic(consumidor: Consumer, topic: str) -> None:
+    """El topic de aparcados lo crea `manage.py crear_topics` (Django), con los demás: el consumidor lee y escribe,
+    pero no crea topics. Si falta, mejor no arrancar que descubrirlo al aparcar el primer mensaje."""
+    meta = consumidor.list_topics(topic, timeout=10).topics[topic]
+    if meta.error is not None:  # UNKNOWN_TOPIC_OR_PART: no existe
+        raise RuntimeError(f"Falta el topic {topic}: créalo con `manage.py crear_topics` ({meta.error})")
 
 
 class AparcadosKafka(IAparcados):

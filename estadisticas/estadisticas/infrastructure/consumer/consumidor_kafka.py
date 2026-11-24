@@ -22,7 +22,7 @@ from estadisticas.application.shared.dtos.mensaje_input_dto import MensajeInputD
 from estadisticas.domain.exceptions.esquema_desconocido_exception import EsquemaDesconocidoException
 from estadisticas.domain.services.interpretacion import ILEGIBLE
 from estadisticas.infrastructure import container
-from estadisticas.infrastructure.messaging.aparcados_kafka import asegurar_topic
+from estadisticas.infrastructure.messaging.aparcados_kafka import comprobar_topic
 from estadisticas.infrastructure.telemetry import telemetria
 
 logger = logging.getLogger("estadisticas.consumidor")
@@ -94,7 +94,7 @@ def _rebobinar(consumidor: Consumer, mensajes: list[Message]) -> None:
 def ejecutar(parar: threading.Event, consumidor: Consumer | None = None) -> None:
     a = ajustes()
     consumidor = consumidor or crear_consumidor()
-    asegurar_topic(a.kafka_bootstrap_servers, a.topic_dlq)
+    comprobar_topic(consumidor, a.topic_dlq)  # sin él, un mensaje venenoso no tendría dónde ir
     procesar = container.procesar_lote()  # el use case, montado por el composition root
     consumidor.subscribe([a.topic_movimientos, a.topic_membresias, a.topic_sesiones])
     espera = 1.0

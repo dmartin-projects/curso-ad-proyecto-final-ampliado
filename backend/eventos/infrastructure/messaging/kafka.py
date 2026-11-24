@@ -27,6 +27,10 @@ TOPICS = {
     # movimiento van a la misma partición y se leen en el orden en que se publicaron.
     MOVIMIENTOS: {"particiones": 3, "config": COMPACTADO},
     MEMBRESIAS: {"particiones": 1, "config": COMPACTADO},
+    # Los mensajes que estadísticas no puede aplicar (su dead letter queue, topic_dlq en estadisticas/ajustes.py;
+    # módulo 85, ejercicio 3). Es suyo, pero lo crea crear_topics, como todos: el consumidor solo comprueba al
+    # arrancar que existe. Se guardan 30 días: da tiempo a arreglar lo que falla y reintentarlos
+    "estadisticas.aparcados": {"particiones": 1, "config": {"retention.ms": str(30 * 24 * 3600 * 1000)}},
     SESIONES: {"particiones": 1, "config": POR_TIEMPO},  # módulo 92
 }
 

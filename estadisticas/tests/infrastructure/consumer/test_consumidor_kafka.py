@@ -42,20 +42,19 @@ def topics(monkeypatch):
     admin = AdminClient(KAFKA)
     sufijo = uuid.uuid4().hex[:8]
     movs, membs, ses = f"test.movimientos.{sufijo}", f"test.membresias.{sufijo}", f"test.sesiones.{sufijo}"
-    for f in admin.create_topics([NewTopic(movs, 3, 1), NewTopic(membs, 1, 1), NewTopic(ses, 1, 1)]).values():
+    dlq = f"test.aparcados.{sufijo}"  # el consumidor no lo crea: solo comprueba que existe (como crear_topics)
+    nuevos = [NewTopic(movs, 3, 1), NewTopic(membs, 1, 1), NewTopic(ses, 1, 1), NewTopic(dlq, 1, 1)]
+    for f in admin.create_topics(nuevos).values():
         f.result()
     a = ajustes()
     monkeypatch.setattr(a, "topic_movimientos", movs)
     monkeypatch.setattr(a, "topic_membresias", membs)
     monkeypatch.setattr(a, "topic_sesiones", ses)  # módulo 92: tampoco se lee el de desarrollo
     monkeypatch.setattr(a, "kafka_grupo", f"test-{sufijo}")
-    monkeypatch.setattr(a, "topic_dlq", f"test.aparcados.{sufijo}")
+    monkeypatch.setattr(a, "topic_dlq", dlq)
     yield movs
-    for f in admin.delete_topics([movs, membs, ses, a.topic_dlq]).values():
-        try:
-            f.result()
-        except Exception:  # noqa: BLE001  (el de aparcados solo existe si ha arrancado un consumidor)
-            pass
+    for f in admin.delete_topics([movs, membs, ses, dlq]).values():
+        f.result()
 
 
 def publicar(topic, eventos):

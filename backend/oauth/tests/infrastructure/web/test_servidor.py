@@ -448,7 +448,7 @@ def test_un_cliente_no_revoca_los_tokens_de_otro(cli, ana):
     registrar("otra-app", redirect_uris=("https://otra.example.com/callback",))
     t = tokens(ana)
     r = Client().post("/api/oauth/revoke_token/", {"token": t["refresh_token"], "client_id": "otra-app"})
-    assert r.status_code == 200  # RFC 7009 §2.2: siempre 200, no revela si el token existe…
+    assert r.status_code == 200  # DOT trata el token ajeno como inexistente (RFC 7009 §2.2): 200
     assert refrescar(t["refresh_token"]).status_code == 200  # …pero no lo ha revocado
 
 

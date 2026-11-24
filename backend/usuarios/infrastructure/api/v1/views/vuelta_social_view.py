@@ -31,8 +31,9 @@ from usuarios.infrastructure.api.v1.views.vista_publica_auth import VistaPublica
 
 
 class VueltaSocialView(VistaPublicaAuth):
-    throttle_scope = "social"  # puerta pública: el límite es por IP (DEFAULT_THROTTLE_RATES)
     """La redirect URI registrada en el proveedor. GET (code y state en la query) o, en Apple, POST (form_post)."""
+
+    throttle_scope = "social"  # puerta pública: el límite es por IP (DEFAULT_THROTTLE_RATES)
 
     parser_classes = [FormParser]  # el form_post de Apple es application/x-www-form-urlencoded
 

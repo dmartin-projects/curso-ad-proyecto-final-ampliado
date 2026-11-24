@@ -7069,7 +7069,6 @@ components:
           type: array
           items:
             type: integer
-          maxItems: 1000
         categoria:
           type: integer
       required:

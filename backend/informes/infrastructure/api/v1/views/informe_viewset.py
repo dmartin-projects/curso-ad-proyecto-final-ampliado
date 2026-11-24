@@ -63,7 +63,14 @@ class InformeViewSet(DelHogarViewSet):
         entrada.is_valid(raise_exception=True)
         pedido = PedirInformeInputDTO(self.hogar.pk, self.actor, **entrada.validated_data)
         mes = container.pedir_informe().ejecutar(pedido)
-        return Response({"mes": str(mes), "estado": "generando"}, status=status.HTTP_202_ACCEPTED)
+        # 202: aceptado, aún sin hacer. Location dice dónde estará el informe y Retry-After cuándo mirar (el PDF tarda
+        # 1-2 s en el worker). Angular no mira: le avisa la notificación (módulo 76)
+        ubicacion = self.reverse_action("detail", kwargs={"hogar_pk": self.hogar.pk, "mes": str(mes)})
+        return Response(
+            {"mes": str(mes), "estado": "generando"},
+            status=status.HTTP_202_ACCEPTED,
+            headers={"Location": ubicacion, "Retry-After": "2"},
+        )
 
     @extend_schema(responses={(200, "application/pdf"): OpenApiResponse(description="El PDF")})
     @action(detail=True, methods=["get"])

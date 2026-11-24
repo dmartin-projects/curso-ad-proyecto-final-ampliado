@@ -1,7 +1,7 @@
 # maquetador/application/maquetar_informe_use_case/maquetar_informe_use_case.py (módulo 118)
 #
-# El caso de uso del servicio. Lo llama el adapter de entrada de gRPC (y, en los módulos siguientes, los de la cola y
-# del REST asíncrono: el mismo caso de uso con otras puertas). No sabe de gRPC, ni de procesos, ni de WeasyPrint.
+# El caso de uso del servicio. Lo llama el adapter de entrada de gRPC (y, más adelante, el de la cola de RabbitMQ: el
+# mismo caso de uso con otra puerta). No sabe de gRPC, ni de procesos, ni de WeasyPrint.
 from maquetador.application.maquetar_informe_use_case.dtos.maquetar_informe_input_dto import MaquetarInformeInputDTO
 from maquetador.application.maquetar_informe_use_case.dtos.pdf_output_dto import PdfOutputDTO
 from maquetador.application.maquetar_informe_use_case.i_maquetar_informe_use_case import IMaquetarInformeUseCase

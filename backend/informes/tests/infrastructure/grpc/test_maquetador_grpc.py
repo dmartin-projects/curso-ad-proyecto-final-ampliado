@@ -84,7 +84,8 @@ def test_manda_los_datos_tipados_y_junta_los_trozos(servidor):
 def test_el_deadline_viaja_con_la_llamada(servidor):
     servicer, destino = servidor
     adapter(destino, timeout=4.0).pdf(datos())
-    assert 3.0 < servicer.deadlines[0] <= 4.0  # el servidor sabe cuánto le queda a quien espera
+    # el servidor sabe cuánto le queda a quien espera (unos milisegundos de holgura: los relojes de los dos lados)
+    assert 3.0 < servicer.deadlines[0] <= 4.1
 
 
 def test_unavailable_se_reintenta_y_acaba_bien(servidor):

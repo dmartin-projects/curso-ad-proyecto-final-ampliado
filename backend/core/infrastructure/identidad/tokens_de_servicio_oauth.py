@@ -1,0 +1,143 @@
+# core/infrastructure/identidad/tokens_de_servicio_oauth.py — ITokenDeServicio con client credentials y
+# private_key_jwt contra el authorization server de Gastos (módulo 119)
+#
+# Django es aquí un CLIENTE de su propio authorization server (el del módulo 90), como lo sería cualquier otro servicio:
+# pide el token por HTTP al token endpoint. Lo que añade a una petición de token sin más:
+# - una caché en memoria por (audiencia, scopes), en cada proceso. No en Redis: un token en una caché compartida es
+#   un secreto más que proteger, y pedir uno por proceso cada pocos minutos no cuesta nada;
+# - la renovación ANTES de caducar (al 80 % de su vida, menos unos segundos al azar: así los procesos que arrancaron a
+#   la vez no lo piden todos en el mismo segundo);
+# - single flight: diez peticiones a la vez que se encuentran sin token piden UNO (las demás esperan a ese);
+# - si el servidor de autorización no contesta y el token que se tiene aún no ha caducado, se sigue usando.
+import os
+import random
+import threading
+import time
+import uuid
+from dataclasses import dataclass
+
+import httpx
+import jwt
+
+from core.application.ports.i_token_de_servicio import ITokenDeServicio
+from core.domain.exceptions.token_de_servicio_no_disponible_exception import TokenDeServicioNoDisponibleException
+from core.domain.exceptions.token_de_servicio_rechazado_exception import TokenDeServicioRechazadoException
+from core.infrastructure.identidad.claves_de_servicio import jwk_publica
+
+TIPO_ASERCION = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
+VIDA_ASERCION = 60  # segundos: el máximo que acepta el servidor (oauth/infrastructure/server/asercion_de_cliente.py)
+RENOVAR = 0.8  # al 80 % de la vida del token
+
+
+@dataclass(frozen=True, slots=True)
+class _Guardado:
+    token: str
+    renovar: float  # time.monotonic(): cuándo pedir otro
+    caduca: float  # time.monotonic(): cuándo deja de valer
+
+
+class TokensDeServicioOAuth(ITokenDeServicio):
+    def __init__(
+        self,
+        *,
+        client_id: str,
+        clave_privada: str,
+        emisor: str,
+        token_url: str,
+        timeout: float = 5.0,
+        transporte: httpx.BaseTransport | None = None,  # los tests: el token endpoint de Django sin red
+        reloj=time.monotonic,
+        azar=random.uniform,
+    ):
+        self.client_id, self.emisor, self.token_url, self.timeout = client_id, emisor, token_url, timeout
+        self._clave = clave_privada  # nunca en un log ni en una excepción
+        publica = jwk_publica(clave_privada)
+        self._kid, self._alg = publica["kid"], publica["alg"]  # el kid que tiene registrado (RFC 7638: su huella)
+        self._transporte, self._reloj, self._azar = transporte, reloj, azar
+        self._pid, self._guardados, self._cerrojos, self._cerrojo = None, {}, {}, threading.Lock()
+
+    def token(self, audiencia: str, scopes: frozenset[str]) -> str:
+        clave = (audiencia, frozenset(scopes))
+        guardado = self._vigente(clave)
+        if guardado is not None:
+            return guardado.token
+        with self._cerrojo_de(clave):  # single flight: uno pide; los demás esperan aquí y se llevan el suyo
+            guardado = self._guardados.get(clave)
+            if guardado is not None and self._reloj() < guardado.renovar:
+                return guardado.token
+            try:
+                nuevo = self._pedir(audiencia, clave[1])
+            except TokenDeServicioNoDisponibleException:
+                if guardado is not None and self._reloj() < guardado.caduca:
+                    return guardado.token  # el servidor no contesta, pero el que hay todavía vale
+                raise
+            self._guardados[clave] = nuevo
+            return nuevo.token
+
+    def descartar(self, audiencia: str, scopes: frozenset[str], token: str) -> None:
+        clave = (audiencia, frozenset(scopes))
+        with self._cerrojo_de(clave):
+            guardado = self._guardados.get(clave)
+            if guardado is not None and guardado.token == token:  # si otro ya lo ha renovado, el nuevo se queda
+                del self._guardados[clave]
+
+    # ── Lo de dentro ──
+    def _vigente(self, clave) -> _Guardado | None:
+        self._por_proceso()
+        guardado = self._guardados.get(clave)
+        return guardado if guardado is not None and self._reloj() < guardado.renovar else None
+
+    def _por_proceso(self) -> None:
+        """Tras un fork (Celery prefork, gunicorn), el hijo empieza de cero: un cerrojo copiado mientras otro hilo del
+        padre lo tenía cogido se quedaría cerrado para siempre."""
+        if self._pid != (pid := os.getpid()):
+            self._pid, self._guardados, self._cerrojos, self._cerrojo = pid, {}, {}, threading.Lock()
+
+    def _cerrojo_de(self, clave) -> threading.Lock:
+        self._por_proceso()
+        with self._cerrojo:
+            return self._cerrojos.setdefault(clave, threading.Lock())
+
+    def _asercion(self) -> str:
+        ahora = int(time.time())
+        claims = {  # RFC 7523 §3, con el aud de 7523bis: el issuer del servidor, no la URL de su token endpoint
+            "iss": self.client_id,
+            "sub": self.client_id,
+            "aud": self.emisor,
+            "iat": ahora,
+            "exp": ahora + VIDA_ASERCION,
+            "jti": uuid.uuid4().hex,  # una por petición: el servidor no admite la misma dos veces
+        }
+        cabecera = {"typ": "client-authentication+jwt", "kid": self._kid}
+        return jwt.encode(claims, self._clave, algorithm=self._alg, headers=cabecera)
+
+    def _pedir(self, audiencia: str, scopes: frozenset[str]) -> _Guardado:
+        datos = {
+            "grant_type": "client_credentials",
+            "scope": " ".join(sorted(scopes)),
+            "resource": audiencia,  # RFC 8707: el servicio al que se va a llamar (el `aud` del token)
+            "client_assertion_type": TIPO_ASERCION,
+            "client_assertion": self._asercion(),
+        }
+        try:
+            with httpx.Client(transport=self._transporte, timeout=self.timeout) as http:
+                respuesta = http.post(self.token_url, data=datos)
+        except httpx.HTTPError as e:
+            raise TokenDeServicioNoDisponibleException(f"Token endpoint: {type(e).__name__}") from e
+        if respuesta.status_code >= 500:
+            raise TokenDeServicioNoDisponibleException(f"Token endpoint: {respuesta.status_code}")
+        if respuesta.status_code != 200:
+            error = _campo(respuesta, "error")
+            raise TokenDeServicioRechazadoException(f"Token endpoint: {respuesta.status_code} {error}")
+        cuerpo = respuesta.json()
+        vida = float(cuerpo["expires_in"])
+        ahora = self._reloj()
+        # Al 80 %, menos hasta un 10 % al azar (jitter): con 300 s, entre los 210 y los 240
+        return _Guardado(cuerpo["access_token"], ahora + vida * RENOVAR - self._azar(0, vida * 0.1), ahora + vida)
+
+
+def _campo(respuesta: httpx.Response, nombre: str) -> str:
+    try:
+        return str(respuesta.json().get(nombre, ""))
+    except ValueError:
+        return ""

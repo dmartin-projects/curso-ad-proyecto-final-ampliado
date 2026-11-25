@@ -24,6 +24,7 @@ dependencies = [
 dev = [
     "httpx>=0.28.1",
     "import-linter>=2.15",
+    "pact-python>=4.2", # módulo 119: estadísticas verifica el pact de Django (provider)
     "pytest>=9.1.1",
     "ruff>=0.17.1",
 ]
@@ -94,4 +95,5 @@ modules = [
     "estadisticas.application.obtener_tendencia_use_case",
     "estadisticas.application.obtener_dias_semana_use_case",
     "estadisticas.application.obtener_sin_revisar_use_case",
+    "estadisticas.application.obtener_resumen_informe_use_case",
 ]

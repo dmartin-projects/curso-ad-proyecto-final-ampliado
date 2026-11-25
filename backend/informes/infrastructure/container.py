@@ -1,10 +1,10 @@
-# informes/infrastructure/container.py — composition root de los informes (módulos 88 y 118)
+# informes/infrastructure/container.py — composition root de los informes (módulos 88, 118 y 119)
 from django.conf import settings
-from django.core.exceptions import ImproperlyConfigured
 
 from core.infrastructure.cache.circuit_breaker import CircuitBreaker
 from core.infrastructure.clock.reloj_django import RelojDjango
 from core.infrastructure.database.unidad_de_trabajo_django import UnidadDeTrabajoDjango
+from core.infrastructure.identidad.fabrica import tokens_de_servicio
 from informes.application.generar_informe_use_case.generar_informe_use_case import GenerarInformeUseCase
 from informes.application.generar_informe_use_case.i_generar_informe_use_case import IGenerarInformeUseCase
 from informes.application.listar_hogares_sin_informe_use_case.i_listar_hogares_sin_informe_use_case import (
@@ -19,12 +19,14 @@ from informes.application.obtener_informe_use_case.i_obtener_informe_use_case im
 from informes.application.obtener_informe_use_case.obtener_informe_use_case import ObtenerInformeUseCase
 from informes.application.pedir_informe_use_case.i_pedir_informe_use_case import IPedirInformeUseCase
 from informes.application.pedir_informe_use_case.pedir_informe_use_case import PedirInformeUseCase
+from informes.application.ports.i_estadisticas_del_informe import IEstadisticasDelInforme
 from informes.application.ports.i_maquetador import IMaquetador
 from informes.application.ver_vista_previa_use_case.i_ver_vista_previa_use_case import IVerVistaPreviaUseCase
 from informes.application.ver_vista_previa_use_case.ver_vista_previa_use_case import VerVistaPreviaUseCase
 from informes.domain.exceptions.maquetador_no_disponible_exception import MaquetadorNoDisponibleException
 from informes.infrastructure.database.repositories.informe_command_repository_orm import InformeCommandRepositoryORM
 from informes.infrastructure.database.repositories.informe_query_service_orm import InformeQueryServiceORM
+from informes.infrastructure.estadisticas.estadisticas_por_http import EstadisticasPorHttp, Transitorio
 from informes.infrastructure.finanzas.datos_del_informe_en_finanzas import DatosDelInformeEnFinanzas
 from informes.infrastructure.grpc.maquetador_grpc import MaquetadorGrpc
 from informes.infrastructure.messaging.publicador_eventos_django import PublicadorEventosDjango
@@ -49,8 +51,6 @@ def maquetador(*, timeout: float | None = None, sombra: bool = True) -> IMaqueta
 
 def _grpc(timeout: float | None) -> MaquetadorGrpc:
     destino = settings.MAQUETADOR_GRPC_DESTINO
-    if not settings.MAQUETADOR_SECRETO:
-        raise ImproperlyConfigured("INFORMES_MAQUETADOR=grpc necesita MAQUETADOR_SECRETO (el del maquetador)")
     return MaquetadorGrpc(
         destino,
         timeout=timeout or settings.MAQUETADOR_GRPC_TIMEOUT,
@@ -58,8 +58,26 @@ def _grpc(timeout: float | None) -> MaquetadorGrpc:
         circuito=CircuitBreaker(
             f"maquetador:{destino}", umbral=5, enfriamiento=30, cuentan=(MaquetadorNoDisponibleException,)
         ),
-        secreto=settings.MAQUETADOR_SECRETO,
+        # Módulo 119: quién llama. Sin la clave de gastos-backend, ImproperlyConfigured (no hay llamada sin identidad)
+        tokens=tokens_de_servicio(),
+        audiencia=settings.MAQUETADOR_AUDIENCIA,
         zona_horaria=settings.TIME_ZONE,  # ejercicio 2 del 118: la misma que usa el adapter local
+    )
+
+
+# ── La sección de estadísticas (módulo 119): INFORMES_ESTADISTICAS_URL ──
+def estadisticas() -> IEstadisticasDelInforme | None:
+    """El servicio de estadísticas por REST, o None si no está configurado (el informe sale sin la sección)."""
+    url = settings.INFORMES_ESTADISTICAS_URL
+    if not url:
+        return None
+    return EstadisticasPorHttp(
+        url,
+        tokens=tokens_de_servicio(),
+        audiencia=settings.ESTADISTICAS_AUDIENCIA,
+        # Uno por destino: 5 fallos seguidos → 30 s sin llamarlo (los informes salen sin la sección, sin esperar)
+        circuito=CircuitBreaker(f"estadisticas:{url}", umbral=5, enfriamiento=30, cuentan=(Transitorio,)),
+        timeout=settings.INFORMES_ESTADISTICAS_TIMEOUT,
     )
 
 
@@ -75,6 +93,7 @@ def generar_informe() -> IGenerarInformeUseCase:
         eventos=PublicadorEventosDjango(),
         uow=UnidadDeTrabajoDjango(),
         reloj=RelojDjango(),
+        estadisticas=estadisticas(),  # módulo 119; la vista previa no la lleva (con una persona delante: el 124)
     )
 
 

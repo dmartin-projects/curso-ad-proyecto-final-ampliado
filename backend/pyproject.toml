@@ -71,6 +71,7 @@ dev = [
     "grpcio-tools>=1.85.4",  # módulo 118: protoc para Python (contratos/generar.sh)
     "import-linter>=2.15",
     "moto[sqs,ssm]>=5.2",
+    "pact-python>=4.2",  # módulo 119: el contrato Django → estadísticas (consumer-driven: Django escribe el pact)
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.0",
     "pytest-cov>=7.1.0",
@@ -145,7 +146,7 @@ layers = [
     "(infrastructure.tasks) | (infrastructure.lambda_)", # adapters de entrada (Celery, django.tasks; la Lambda de SQS, módulo 86b)
     "(infrastructure.relay)", # adapter de entrada del relay (eventos): el comando y la tarea lo llaman
     "(infrastructure.container)", # composition root: monta los use cases con los adapters de salida
-    "(infrastructure.messaging) | (infrastructure.grpc) | (infrastructure.remoto) | (infrastructure.finanzas) | (infrastructure.hogares) | (infrastructure.tickets) | (infrastructure.notificaciones) | (infrastructure.externos) | (infrastructure.mcp) | (infrastructure.server) | (infrastructure.providers)", # adapters de salida: el publicador de eventos, el cliente gRPC del maquetador (118), el ACL hacia finanzas, lo que se enchufa en django-oauth-toolkit…
+    "(infrastructure.messaging) | (infrastructure.grpc) | (infrastructure.estadisticas) | (infrastructure.remoto) | (infrastructure.finanzas) | (infrastructure.hogares) | (infrastructure.tickets) | (infrastructure.notificaciones) | (infrastructure.externos) | (infrastructure.mcp) | (infrastructure.server) | (infrastructure.providers)", # adapters de salida: el publicador de eventos, el cliente gRPC del maquetador (118), el ACL hacia finanzas, lo que se enchufa en django-oauth-toolkit…
     "(infrastructure.cache) | (infrastructure.realtime)", # …la caché del dashboard, el aviso por WebSocket…
     "(infrastructure.database) | (infrastructure.storage) | (infrastructure.auth) | (infrastructure.crypto) | (infrastructure.mfa) | (infrastructure.ocr) | (infrastructure.ia) | (infrastructure.lectores) | (infrastructure.pdf) | (infrastructure.i18n) | (infrastructure.llm) | (infrastructure.telemetria) | (infrastructure.tarifas) | (infrastructure.estado) | (infrastructure.embeddings) | (infrastructure.ayuda) | (infrastructure.documentos) | (infrastructure.sql) | (infrastructure.signals.finanzas_signals) | (infrastructure.signals.hogares_signals) | (infrastructure.signals.tickets_signals) | (infrastructure.signals.importaciones_signals) | (infrastructure.signals.informes_signals)", # …la base de datos, los servicios externos y las signals que la app ofrece
     "(application)", # use cases, sus DTOs y los ports de la aplicación
@@ -386,6 +387,7 @@ protected_modules = [
     "informes.infrastructure.database.mappers",
     "informes.infrastructure.database.models",
     "informes.infrastructure.database.repositories.informe_command_repository_orm",
+    "informes.infrastructure.estadisticas",
     "informes.infrastructure.finanzas",
     "informes.infrastructure.grpc",
     "informes.infrastructure.messaging",

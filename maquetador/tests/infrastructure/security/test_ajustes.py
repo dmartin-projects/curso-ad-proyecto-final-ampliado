@@ -1,28 +1,21 @@
-"""El secreto del maquetador (módulo 118): obligatorio y, fuera de desarrollo, ni el del repositorio ni uno corto."""
+"""Quién puede llamar al maquetador (módulo 119): sin el emisor y su JWKS, el servicio no arranca."""
 
 import pytest
 from pydantic import ValidationError
 
-from maquetador.ajustes import SECRETO_DE_DESARROLLO, Ajustes
+from maquetador.ajustes import Ajustes
 
 
-def test_sin_secreto_no_arranca(monkeypatch):
-    monkeypatch.delenv("MAQUETADOR_SECRETO", raising=False)
-    with pytest.raises(ValidationError, match="secreto"):
+def test_sin_emisor_ni_jwks_no_arranca(monkeypatch):
+    for variable in ("MAQUETADOR_EMISOR", "MAQUETADOR_JWKS_URL"):
+        monkeypatch.delenv(variable, raising=False)
+    with pytest.raises(ValidationError) as e:
         Ajustes(_env_file=None)
+    assert {error["loc"][0] for error in e.value.errors()} == {"emisor", "jwks_url"}
 
 
-def test_el_de_desarrollo_solo_en_desarrollo():
-    assert Ajustes(_env_file=None, entorno="desarrollo", secreto=SECRETO_DE_DESARROLLO)
-    with pytest.raises(ValidationError, match="el de desarrollo"):
-        Ajustes(_env_file=None, secreto=SECRETO_DE_DESARROLLO)  # sin decir el entorno: es de verdad
-
-
-def test_fuera_de_desarrollo_al_menos_32_caracteres():
-    with pytest.raises(ValidationError, match="32 caracteres"):
-        Ajustes(_env_file=None, secreto="corto")
-    assert Ajustes(_env_file=None, secreto="x" * 32).secreto.get_secret_value() == "x" * 32
-
-
-def test_el_secreto_no_sale_en_los_logs():
-    assert "x" * 32 not in repr(Ajustes(_env_file=None, secreto="x" * 32))  # SecretStr: '**********'
+def test_el_jwks_es_una_url_y_la_audiencia_la_del_maquetador():
+    with pytest.raises(ValidationError, match="jwks_url"):
+        Ajustes(_env_file=None, emisor="http://localhost:8000/api/oauth", jwks_url="jwks.json")
+    a = Ajustes(_env_file=None, emisor="http://e", jwks_url="http://web:8000/api/oauth/.well-known/jwks.json")
+    assert a.audiencia == "https://maquetador.gastos.internal"

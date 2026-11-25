@@ -36,6 +36,29 @@ def peticion(datos: DatosDelInforme, idioma: str = "es") -> pb.MaquetarInformeRe
         )
         for m in datos.movimientos
     ]
+    e = datos.estadisticas  # módulo 119
+    estadisticas = (
+        None
+        if e is None
+        else pb.EstadisticasDelInforme(
+            tendencia=[
+                pb.MesDeTendencia(
+                    mes=fecha(m.mes), gastos=dec(m.gastos), ingresos=dec(m.ingresos), ahorro=dec(m.ahorro)
+                )
+                for m in e.tendencia
+            ],
+            dia_de_mas_gasto=None
+            if e.dia_de_mas_gasto is None
+            else pb.DiaDeMasGasto(dia=e.dia_de_mas_gasto.dia, gasto_medio=dec(e.dia_de_mas_gasto.gasto_medio)),
+        )
+    )
     return pb.MaquetarInformeRequest(
-        datos=pb.DatosDelInforme(hogar=datos.hogar, resumen=resumen, movimientos=movimientos), idioma=idioma
+        datos=pb.DatosDelInforme(
+            hogar=datos.hogar,
+            resumen=resumen,
+            movimientos=movimientos,
+            estadisticas=estadisticas,
+            estadisticas_no_disponibles=datos.estadisticas_no_disponibles,
+        ),
+        idioma=idioma,
     )

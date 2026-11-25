@@ -21,6 +21,8 @@ class RegistrarClienteUseCase(IRegistrarClienteUseCase):
             scopes=frozenset(entrada.scopes),
             redirect_uris=tuple(entrada.redirect_uris),
             client_id=entrada.client_id,
+            audiencias=dict(entrada.audiencias),
+            jwks=entrada.jwks,
         )
         with self.uow:
             if cliente.client_id is not None and self.clientes.existe(cliente.client_id):

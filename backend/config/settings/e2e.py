@@ -50,6 +50,7 @@ EXIGIR_CASOS_DE_USO = True  # módulo 88: los E2E también fallan si algo escrib
 OAUTH_ISSUER = "http://localhost:4200/api/oauth"
 OAUTH2_PROVIDER.update(urls_del_emisor(OAUTH_ISSUER))
 OAUTH2_PROVIDER["OIDC_RSA_PRIVATE_KEY"] = nueva_clave_pem()
+CLIENTE_DE_SERVICIO = cliente_de_servicio(OAUTH_ISSUER)  # módulo 119
 # Módulo 91: Google y Apple son el proveedor OIDC falso (ghcr.io/navikt/mock-oauth2-server, compose.yaml: oidc), un
 # emisor por proveedor. El "secreto" de Apple es un JWT ES256 firmado con una clave nueva en cada arranque
 OIDC_FALSO = env("OIDC_FALSO", default="http://localhost:8089")

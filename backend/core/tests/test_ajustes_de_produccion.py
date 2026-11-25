@@ -78,3 +78,15 @@ def test_s3_compatible_fuera_de_aws_con_sus_claves():
         S3_REGION="auto",
     )
     assert (a["s3"]["access_key"], a["s3"]["region_name"]) == ("ak", "auto")
+
+
+@pytest.mark.parametrize(
+    ("variable", "valor"),
+    [("INFORMES_MAQUETADOR", "grpc"), ("INFORMES_ESTADISTICAS_URL", "http://estadisticas-api:8000")],
+)
+def test_sin_tls_los_tokens_de_servicio_no_salen_en_produccion(variable, valor):
+    """Módulo 119: el JWT de servicio viajaría en claro por la red interna; las dos llamadas entran con mTLS (120)."""
+    entorno = {k: v for k, v in os.environ.items() if not k.startswith(("DJANGO_", "S3_", "DB_", "DATABASE_"))}
+    entorno |= COMUNES | {"DATABASE_URL": "postgresql://gastos@db/gastos", variable: valor}
+    salida = subprocess.run([sys.executable, "-c", LEER], cwd=BACKEND, env=entorno, capture_output=True, text=True)
+    assert salida.returncode != 0 and variable in salida.stderr

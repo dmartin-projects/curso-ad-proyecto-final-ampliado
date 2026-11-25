@@ -87,3 +87,22 @@ def test_el_pdf_no_pide_nada_fuera_ni_al_disco(monkeypatch):
 
     assert MaquetadorWeasyPrint().pdf(DatosDelInforme("Casa", resumen, ())).startswith(b"%PDF-")
     assert pedidas == []
+
+
+# ── Módulo 119: la sección de estadísticas (y la nota cuando no llegan) ──
+def test_la_seccion_de_estadisticas_y_la_nota():
+    from dataclasses import replace
+
+    from informes.tests.fakes.estadisticas_fake import estadisticas_de_octubre
+
+    resumen = ResumenDelInforme(OCT, Decimal("0"), Decimal("0"), Decimal("0"), None, por_categoria=(), presupuestos=())
+    datos = DatosDelInforme(hogar="Casa", resumen=resumen, movimientos=())
+
+    texto = texto_pdf(MaquetadorWeasyPrint().pdf(replace(datos, estadisticas=estadisticas_de_octubre()), "es"))
+    assert "Los últimos seis meses" in texto and "Mayo 2026 900,00 € 2\xa0000,00 € 1\xa0100,00 €" in texto
+    assert "El día de la semana con más gasto: viernes, 72,30 € de media." in texto
+
+    nota = texto_pdf(MaquetadorWeasyPrint().pdf(replace(datos, estadisticas_no_disponibles=True), "es"))
+    assert "Las estadísticas no estaban disponibles al generar este informe." in nota and "seis meses" not in nota
+    sin = texto_pdf(MaquetadorWeasyPrint().pdf(datos, "es"))
+    assert "seis meses" not in sin and "no estaban disponibles" not in sin

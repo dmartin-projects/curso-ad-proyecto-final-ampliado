@@ -37,6 +37,10 @@ x-estadisticas: &estadisticas
     AWS_REGION: ${AWS_REGION}
     KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     JWT_JWKS_URL: http://web:8000/api/v1/auth/jwks/ # las públicas de Django, por la red interna
+    # Módulo 119: los endpoints internos (/v1/interno/), con el JWT de servicio de gastos-backend: el emisor exacto
+    # (el público) y las claves del authorization server, por la red interna
+    OAUTH_EMISOR: ${OAUTH_ISSUER:?Falta OAUTH_ISSUER en .env}
+    OAUTH_JWKS_URL: http://web:8000/api/oauth/.well-known/jwks.json
     PUBLICAR_DOCS: "false" # sin /estadisticas/docs ni openapi.json en producción (Django tampoco publica el suyo)
     OTEL_ENABLED: ${OTEL_ENABLED:-false}
     OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318

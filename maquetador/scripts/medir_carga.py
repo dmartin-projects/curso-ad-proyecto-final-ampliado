@@ -16,6 +16,8 @@ import time
 from collections import defaultdict
 
 import grpc
+import jwt
+from cryptography.hazmat.primitives.asymmetric import rsa
 from grpc_health.v1 import health_pb2
 
 from maquetador.ajustes import Ajustes
@@ -25,9 +27,23 @@ from maquetador.infrastructure.grpc.generado.gastos.maquetador.v1 import maqueta
 from maquetador.infrastructure.grpc.generado.gastos.maquetador.v1 import maquetador_pb2_grpc as pb_grpc
 from maquetador.infrastructure.grpc.servidor import crear_servidor, marcar
 from maquetador.infrastructure.pdf.generador_en_procesos import GeneradorEnProcesos
+from maquetador.infrastructure.security.validador_de_tokens import ValidadorDeTokens
 
-SECRETO = "medir-carga"  # el servidor es de este script: un secreto cualquiera
-AUTORIZADO = (("authorization", f"Bearer {SECRETO}"),)
+# El servidor es de este script: un emisor de mentira con su clave, y un token suyo (módulo 119)
+EMISOR, AUDIENCIA = "http://medir-carga", "https://maquetador.gastos.internal"
+_CLAVE = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+_CLAIMS = {"iss": EMISOR, "sub": "medir", "client_id": "medir", "aud": AUDIENCIA, "scope": "maquetador:maquetar"}
+_CLAIMS |= {"iat": int(time.time()), "exp": int(time.time()) + 3600, "jti": "medir-carga"}
+AUTORIZADO = (("authorization", "Bearer " + jwt.encode(_CLAIMS, _CLAVE, "RS256", headers={"typ": "at+jwt"})),)
+
+
+class SuClave:
+    """Las «claves del emisor» del script: la pública de su clave, sin JWKS."""
+
+    def clave(self, _token):
+        return _CLAVE.public_key()
+
+
 PETICION = pb.MaquetarInformeRequest(
     datos=pb.DatosDelInforme(
         hogar="Casa",
@@ -80,10 +96,17 @@ async def medir(a: argparse.Namespace) -> None:
     generador = Contador(a.procesos)
     generador.calentar()
     ajustes = Ajustes(
-        direccion="127.0.0.1:0", concurrentes=a.concurrentes, procesos=a.procesos, secreto=SECRETO, entorno="desarrollo"
+        _env_file=None,
+        direccion="127.0.0.1:0",
+        concurrentes=a.concurrentes,
+        procesos=a.procesos,
+        emisor=EMISOR,
+        jwks_url="http://medir-carga/jwks",  # no se pide: SuClave
     )
     servidor, salud, puerto = crear_servidor(
-        ajustes, lambda: MaquetarInformeUseCase(generador=generador, reloj=RelojSistema(ajustes.zona_horaria))
+        ajustes,
+        lambda: MaquetarInformeUseCase(generador=generador, reloj=RelojSistema(ajustes.zona_horaria)),
+        ValidadorDeTokens(SuClave(), emisor=EMISOR, audiencia=AUDIENCIA),
     )
     await servidor.start()
     await marcar(salud, health_pb2.HealthCheckResponse.SERVING)

@@ -77,6 +77,15 @@ jobs:
       - name: Tests
         run: uv run pytest -n auto --cov --cov-report=xml --cov-fail-under=85
 
+      - name: Contrato de Pact con estadísticas al día (módulo 119; lo escribe el test del consumidor)
+        run: git diff --exit-code -- ../contratos/pacts
+
+      - name: El contrato, como artefacto (lo verifica el job de estadísticas, y se puede descargar)
+        uses: actions/upload-artifact@v4
+        with:
+          name: pacts
+          path: contratos/pacts/
+
       - name: Esquema OpenAPI sin avisos y sin cambios sin commitear
         run: |
           uv run python manage.py spectacular --file schema.yml --validate --fail-on-warn
@@ -179,7 +188,7 @@ jobs:
             sleep 2
           done
           exit 1
-      - name: Tests de infraestructura (también los de Kafka)
+      - name: Tests de infraestructura (también los de Kafka y, módulo 119, la verificación del contrato de Pact)
         run: uv run pytest tests/infrastructure
 
   maquetador: # módulo 118: el servicio de PDF por gRPC (sin base de datos ni broker: los tests arrancan su servidor)

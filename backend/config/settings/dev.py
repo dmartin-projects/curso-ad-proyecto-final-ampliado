@@ -1,7 +1,8 @@
 from .base import *  # noqa: F403
 
 DEBUG = True
-ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
+# "dev": el maquetador como contenedor (compose.servicios.yaml) pide el JWKS a dev:8000 por la red interna (módulo 119)
+ALLOWED_HOSTS = ["localhost", "127.0.0.1", "dev"]
 REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"] += ["rest_framework.renderers.BrowsableAPIRenderer"]
 MAILERS = {
     "default": {

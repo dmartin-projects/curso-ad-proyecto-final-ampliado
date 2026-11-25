@@ -340,7 +340,13 @@ OAUTH2_PROVIDER = {
         clave.replace("\\n", "\n") for clave in env.list("OIDC_RSA_PRIVATE_KEYS_INACTIVE", default=[])
     ],
     "OIDC_RESPONSE_TYPES_SUPPORTED": ["code"],  # solo authorization code: ni implicit ni hybrid
-    "OIDC_TOKEN_ENDPOINT_AUTH_METHODS_SUPPORTED": ["client_secret_basic", "client_secret_post", "none"],
+    # Módulo 119: private_key_jwt (RFC 7523), el de los servicios con claves (ValidadorGastos.authenticate_client)
+    "OIDC_TOKEN_ENDPOINT_AUTH_METHODS_SUPPORTED": [
+        "client_secret_basic",
+        "client_secret_post",
+        "private_key_jwt",
+        "none",
+    ],
     "OAUTH2_GRANT_TYPES_SUPPORTED": [
         "authorization_code",
         "refresh_token",
@@ -356,11 +362,16 @@ OAUTH2_PROVIDER = {
         "gastos:leer": _("Ver los movimientos, las cuentas y el resumen de tus hogares"),
         "gastos:escribir": _("Apuntar movimientos en tus hogares"),
         "operaciones:leer": _("Ver el estado de las colas y los procesos (solo servicios internos)"),
+        # Módulo 119: Django (gastos-backend) llamando a los otros servicios de Gastos
+        "maquetador:maquetar": _("Pedir el PDF de un informe al maquetador (solo servicios internos)"),
+        "estadisticas:informes": _("Leer el resumen del informe de un hogar en estadísticas (solo servicios internos)"),
     },
     "SCOPES_BACKEND_CLASS": "oauth.infrastructure.server.scopes_por_cliente.ScopesPorCliente",
     "OAUTH2_VALIDATOR_CLASS": "oauth.infrastructure.server.validador_gastos.ValidadorGastos",
     "ACCESS_TOKEN_GENERATOR": "oauth.infrastructure.server.generadores_de_tokens.generar_access_token",
     "REFRESH_TOKEN_GENERATOR": "oauth.infrastructure.server.generadores_de_tokens.generar_refresh_token",
+    # Módulo 119: el servidor de oauthlib (el de OIDC) con la vida de los tokens de servicio (OAUTH_TOKEN_DE_SERVICIO_…)
+    "OAUTH2_SERVER_CLASS": "oauth.infrastructure.server.servidor_gastos.ServidorGastos",
     "AUTHORIZATION_CODE_EXPIRE_SECONDS": 60,  # el code vive segundos: se canjea al momento
     "ACCESS_TOKEN_EXPIRE_SECONDS": 600,  # 10 min, como el de la SPA
     "ID_TOKEN_EXPIRE_SECONDS": 600,
@@ -385,6 +396,27 @@ OAUTH2_PROVIDER = {
     "COMPLIANT_BCP_RFC9700_REDIRECT_URI_MATCHING": True,
     "COMPLIANT_BCP_RFC9700_PKCE_REQUIRED": True,
 }
+
+
+def cliente_de_servicio(emisor: str) -> dict:
+    """Módulo 119: Django como CLIENTE de servicio (gastos-backend) para llamar al maquetador y a estadísticas. Lo que
+    depende del emisor (e2e.py y prod.py lo cambian: lo vuelven a aplicar)."""
+    return {
+        "client_id": env("GASTOS_BACKEND_CLIENT_ID", default="gastos-backend"),
+        # La clave PRIVADA con la que firma sus aserciones (private_key_jwt). En el servidor solo está la pública. En
+        # AWS, de SSM como las demás (/gastos/<entorno>/GASTOS_BACKEND_CLAVE_OAUTH): manage.py generar_clave_de_servicio
+        "clave": env.str("GASTOS_BACKEND_CLAVE_OAUTH", multiline=True, default=""),
+        "emisor": emisor,  # el `aud` de sus aserciones: el issuer, no la URL del token endpoint (7523bis)
+        # Adónde pide el token: el token endpoint por la red interna (en producción, http://web:8000/api/oauth/token/)
+        "token_url": env("OAUTH_TOKEN_URL_INTERNA", default=f"{emisor}/token/"),
+    }
+
+
+CLIENTE_DE_SERVICIO = cliente_de_servicio(OAUTH_ISSUER)
+
+# Módulo 119: lo que vive un token de servicio (un JWT: el resource server no pregunta, así que no se puede revocar; con
+# 5 minutos, uno robado sirve poco). Los demás, ACCESS_TOKEN_EXPIRE_SECONDS
+OAUTH_TOKEN_DE_SERVICIO_SEGUNDOS = 300
 
 # ── Social login: Gastos como cliente (Relying Party) de Google, GitHub y Apple (módulo 91) ──
 # Un proveedor aparece en el login solo si tiene client_id. Su redirect URI, la que se registra en su consola, es
@@ -607,9 +639,16 @@ IMPORTACION_DIAS_CONCILIACION = 3  # un gasto manual o de ticket y la fila del b
 # sombra (ejercicio 1): los dos, y se comparan.
 INFORMES_MAQUETADOR = env("INFORMES_MAQUETADOR", default="local")
 MAQUETADOR_GRPC_DESTINO = env("MAQUETADOR_GRPC_DESTINO", default="localhost:50051")
-# El secreto que pide el maquetador (Bearer, en la metadata). Sin valor por defecto: el de desarrollo está en
-# .env.example; con grpc y sin secreto, el container no monta el adapter
-MAQUETADOR_SECRETO = env("MAQUETADOR_SECRETO", default="")
+# Módulo 119: la audiencia del maquetador, el `resource` para el que se pide su token (el `aud` que él comprueba)
+MAQUETADOR_AUDIENCIA = env("MAQUETADOR_AUDIENCIA", default="https://maquetador.gastos.internal")
+
+# ── Informes: la sección de estadísticas (módulo 119) ──
+# El servicio de estadísticas, por REST y con el token de gastos-backend (el endpoint interno, no el de la SPA). Sin URL,
+# el informe no lleva la sección; con ella y el servicio caído, la lleva como una nota («no estaban disponibles»).
+# En desarrollo, http://localhost:8100 (uvicorn en dev); en producción, por la red interna (http://estadisticas-api:8000)
+INFORMES_ESTADISTICAS_URL = env("INFORMES_ESTADISTICAS_URL", default="")
+ESTADISTICAS_AUDIENCIA = env("ESTADISTICAS_AUDIENCIA", default="https://estadisticas.gastos.internal")
+INFORMES_ESTADISTICAS_TIMEOUT = env.float("INFORMES_ESTADISTICAS_TIMEOUT", default=2.0)  # una sección, no el informe
 # Deadlines: la vista previa tiene una persona esperando (8 s en total; unos 2 para reunir los datos); el worker, no
 MAQUETADOR_GRPC_TIMEOUT_VISTA_PREVIA = env.float("MAQUETADOR_GRPC_TIMEOUT_VISTA_PREVIA", default=6.0)
 MAQUETADOR_GRPC_TIMEOUT = env.float("MAQUETADOR_GRPC_TIMEOUT", default=60.0)

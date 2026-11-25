@@ -33,14 +33,39 @@ def test_la_tarea_reintenta_un_maquetador_que_ahora_no_puede():
     assert MaquetadorNoDisponibleException in generar_informe.autoretry_for
 
 
-def test_grpc_sin_secreto_no_se_monta(settings):
+def test_grpc_sin_la_clave_de_gastos_backend_no_se_monta(settings):
+    """Módulo 119: sin identidad no hay llamada (y no hay un «sin autenticación» al que caer)."""
     from django.core.exceptions import ImproperlyConfigured
 
-    settings.INFORMES_MAQUETADOR, settings.MAQUETADOR_SECRETO = "grpc", ""
-    with pytest.raises(ImproperlyConfigured, match="MAQUETADOR_SECRETO"):
+    settings.INFORMES_MAQUETADOR = "grpc"
+    settings.CLIENTE_DE_SERVICIO = settings.CLIENTE_DE_SERVICIO | {"clave": ""}
+    with pytest.raises(ImproperlyConfigured, match="GASTOS_BACKEND_CLAVE_OAUTH"):
         container.maquetador()
+
+
+def test_grpc_pide_el_token_para_la_audiencia_del_maquetador(settings):
+    settings.INFORMES_MAQUETADOR = "grpc"
+    assert container.maquetador().audiencia == "https://maquetador.gastos.internal"
 
 
 def test_ejercicio_2_el_maquetador_recibe_la_zona_horaria_del_proyecto(settings):
     settings.INFORMES_MAQUETADOR = "grpc"
     assert container.maquetador().zona_horaria == "Europe/Madrid"  # TIME_ZONE: la del «Generado el …» local
+
+
+def test_sin_url_de_estadisticas_el_informe_no_las_pide(settings):
+    settings.INFORMES_ESTADISTICAS_URL = ""
+    assert container.generar_informe().estadisticas is None
+
+
+def test_con_url_las_pide_por_http_con_su_audiencia_su_timeout_y_su_circuito(settings):
+    from informes.infrastructure.estadisticas.estadisticas_por_http import EstadisticasPorHttp
+
+    settings.INFORMES_ESTADISTICAS_URL = "http://estadisticas-api:8000"
+    e = container.generar_informe().estadisticas
+    assert isinstance(e, EstadisticasPorHttp) and e.timeout == 2.0
+    assert e.auth.audiencia == "https://estadisticas.gastos.internal"
+    assert e.circuito.clave_abierto == "cb:estadisticas:http://estadisticas-api:8000:abierto"
+    assert container.ver_vista_previa().maquetador is not None and not hasattr(
+        container.ver_vista_previa(), "estadisticas"
+    )

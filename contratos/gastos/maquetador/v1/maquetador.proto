@@ -1,4 +1,4 @@
-// contratos/gastos/maquetador/v1/maquetador.proto — el contrato del maquetador (módulo 118)
+// contratos/gastos/maquetador/v1/maquetador.proto — el contrato del maquetador (módulos 118 y 119)
 //
 // Django manda los DATOS del informe del mes (no el HTML) y el maquetador devuelve el PDF. La plantilla, sus
 // traducciones y el formato de números y fechas son del maquetador. Reglas para cambiarlo sin romper a nadie (las
@@ -37,6 +37,29 @@ message DatosDelInforme {
   string hogar = 1; // su nombre
   ResumenDelInforme resumen = 2; // los mismos números que el dashboard
   repeated MovimientoDelInforme movimientos = 3; // ordenados por la categoría: se agrupan los consecutivos
+  // Módulo 119: la sección del servicio de estadísticas. Dos campos nuevos con números nuevos: un maquetador que aún
+  // no los conoce los ignora (el PDF sale como antes), y uno nuevo con un cliente viejo no recibe ninguno (sin la
+  // sección ni la nota). buf breaking: verde.
+  EstadisticasDelInforme estadisticas = 4; // sin él, el informe no lleva la sección
+  // true: se pidieron y no llegaron (estadísticas no contestó). El PDF sale sin la sección y con una nota que lo dice
+  bool estadisticas_no_disponibles = 5;
+}
+
+message EstadisticasDelInforme {
+  repeated MesDeTendencia tendencia = 1; // los 6 meses que terminan en el del informe
+  DiaDeMasGasto dia_de_mas_gasto = 2; // sin él, el mes no tuvo gastos
+}
+
+message MesDeTendencia {
+  Fecha mes = 1; // el día 1 del mes
+  Decimal gastos = 2;
+  Decimal ingresos = 3;
+  Decimal ahorro = 4;
+}
+
+message DiaDeMasGasto {
+  int32 dia = 1; // 1 = lunes … 7 = domingo (ISO 8601): el nombre, en el idioma del PDF, lo pone el maquetador
+  Decimal gasto_medio = 2;
 }
 
 message ResumenDelInforme {

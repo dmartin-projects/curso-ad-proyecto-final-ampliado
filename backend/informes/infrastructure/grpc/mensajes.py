@@ -1,10 +1,10 @@
-# informes/infrastructure/grpc/mensajes.py — de DatosDelInforme al mensaje del contrato (módulo 118)
+# informes/infrastructure/grpc/mensajes.py — de DatosDelInforme al mensaje del contrato (módulos 118 y 119)
 #
 # El mapper del adapter de salida: el resto de Django no ve nunca un mensaje de Protobuf.
 from datetime import date
 from decimal import Decimal
 
-from informes.domain.read_models.datos_del_informe import DatosDelInforme
+from informes.domain.read_models.datos_del_informe import DatosDelInforme, EstadisticasDelInforme
 from informes.infrastructure.grpc.generado.gastos.maquetador.v1 import maquetador_pb2 as pb
 
 
@@ -40,9 +40,30 @@ def a_peticion(datos: DatosDelInforme, idioma: str | None, zona_horaria: str = "
         for m in datos.movimientos
     ]
     return pb.MaquetarInformeRequest(
-        datos=pb.DatosDelInforme(hogar=datos.hogar, resumen=resumen, movimientos=movimientos),
+        datos=pb.DatosDelInforme(
+            hogar=datos.hogar,
+            resumen=resumen,
+            movimientos=movimientos,
+            estadisticas=_estadisticas(datos.estadisticas),  # módulo 119: con None, el campo no va
+            estadisticas_no_disponibles=datos.estadisticas_no_disponibles,
+        ),
         idioma=idioma or "",
         zona_horaria=zona_horaria,  # ejercicio 2: un maquetador que aún no conoce el campo lo ignora
+    )
+
+
+def _estadisticas(e: EstadisticasDelInforme | None) -> pb.EstadisticasDelInforme | None:
+    if e is None:
+        return None
+    dia = e.dia_de_mas_gasto
+    return pb.EstadisticasDelInforme(
+        tendencia=[
+            pb.MesDeTendencia(
+                mes=_fecha(m.mes), gastos=_decimal(m.gastos), ingresos=_decimal(m.ingresos), ahorro=_decimal(m.ahorro)
+            )
+            for m in e.tendencia
+        ],
+        dia_de_mas_gasto=None if dia is None else pb.DiaDeMasGasto(dia=dia.dia, gasto_medio=_decimal(dia.gasto_medio)),
     )
 
 

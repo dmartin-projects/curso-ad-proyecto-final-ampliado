@@ -23,14 +23,46 @@ class MaquetarInformeResponse(_message.Message):
     def __init__(self, trozo: _Optional[bytes] = ...) -> None: ...
 
 class DatosDelInforme(_message.Message):
-    __slots__ = ("hogar", "resumen", "movimientos")
+    __slots__ = ("hogar", "resumen", "movimientos", "estadisticas", "estadisticas_no_disponibles")
     HOGAR_FIELD_NUMBER: _ClassVar[int]
     RESUMEN_FIELD_NUMBER: _ClassVar[int]
     MOVIMIENTOS_FIELD_NUMBER: _ClassVar[int]
+    ESTADISTICAS_FIELD_NUMBER: _ClassVar[int]
+    ESTADISTICAS_NO_DISPONIBLES_FIELD_NUMBER: _ClassVar[int]
     hogar: str
     resumen: ResumenDelInforme
     movimientos: _containers.RepeatedCompositeFieldContainer[MovimientoDelInforme]
-    def __init__(self, hogar: _Optional[str] = ..., resumen: _Optional[_Union[ResumenDelInforme, _Mapping]] = ..., movimientos: _Optional[_Iterable[_Union[MovimientoDelInforme, _Mapping]]] = ...) -> None: ...
+    estadisticas: EstadisticasDelInforme
+    estadisticas_no_disponibles: bool
+    def __init__(self, hogar: _Optional[str] = ..., resumen: _Optional[_Union[ResumenDelInforme, _Mapping]] = ..., movimientos: _Optional[_Iterable[_Union[MovimientoDelInforme, _Mapping]]] = ..., estadisticas: _Optional[_Union[EstadisticasDelInforme, _Mapping]] = ..., estadisticas_no_disponibles: _Optional[bool] = ...) -> None: ...
+
+class EstadisticasDelInforme(_message.Message):
+    __slots__ = ("tendencia", "dia_de_mas_gasto")
+    TENDENCIA_FIELD_NUMBER: _ClassVar[int]
+    DIA_DE_MAS_GASTO_FIELD_NUMBER: _ClassVar[int]
+    tendencia: _containers.RepeatedCompositeFieldContainer[MesDeTendencia]
+    dia_de_mas_gasto: DiaDeMasGasto
+    def __init__(self, tendencia: _Optional[_Iterable[_Union[MesDeTendencia, _Mapping]]] = ..., dia_de_mas_gasto: _Optional[_Union[DiaDeMasGasto, _Mapping]] = ...) -> None: ...
+
+class MesDeTendencia(_message.Message):
+    __slots__ = ("mes", "gastos", "ingresos", "ahorro")
+    MES_FIELD_NUMBER: _ClassVar[int]
+    GASTOS_FIELD_NUMBER: _ClassVar[int]
+    INGRESOS_FIELD_NUMBER: _ClassVar[int]
+    AHORRO_FIELD_NUMBER: _ClassVar[int]
+    mes: Fecha
+    gastos: Decimal
+    ingresos: Decimal
+    ahorro: Decimal
+    def __init__(self, mes: _Optional[_Union[Fecha, _Mapping]] = ..., gastos: _Optional[_Union[Decimal, _Mapping]] = ..., ingresos: _Optional[_Union[Decimal, _Mapping]] = ..., ahorro: _Optional[_Union[Decimal, _Mapping]] = ...) -> None: ...
+
+class DiaDeMasGasto(_message.Message):
+    __slots__ = ("dia", "gasto_medio")
+    DIA_FIELD_NUMBER: _ClassVar[int]
+    GASTO_MEDIO_FIELD_NUMBER: _ClassVar[int]
+    dia: int
+    gasto_medio: Decimal
+    def __init__(self, dia: _Optional[int] = ..., gasto_medio: _Optional[_Union[Decimal, _Mapping]] = ...) -> None: ...
 
 class ResumenDelInforme(_message.Message):
     __slots__ = ("mes", "gastos", "ingresos", "balance", "variacion", "por_categoria", "presupuestos")

@@ -6,6 +6,7 @@ from fastapi import APIRouter
 
 from estadisticas.infrastructure.api.v1.routers import (
     dias_semana_router,
+    interno_router,
     salud_router,
     sin_revisar_router,
     tendencia_router,
@@ -16,3 +17,4 @@ router.include_router(salud_router.router)
 router.include_router(tendencia_router.router)
 router.include_router(dias_semana_router.router)
 router.include_router(sin_revisar_router.router)
+router.include_router(interno_router.router)  # módulo 119: para otros servicios (el informe de Django)

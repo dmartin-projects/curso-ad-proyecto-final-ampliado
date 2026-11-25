@@ -8,16 +8,20 @@
 #   maquetador caído en vez de esperar su deadline en cada petición;
 # - y los fallos traducidos a MaquetadorNoDisponibleException, que el resto de Django entiende.
 #
-# Quién llama: `authorization: Bearer <MAQUETADOR_SECRETO>` en cada llamada (autorizacion.py). Un secreto compartido y,
-# sin TLS, en claro por la red interna: en este módulo el maquetador solo existe en desarrollo (prod.py no deja usarlo).
-# En el 119 la cabecera lleva un JWT de servicio, y en el 120 el canal va con mTLS.
+# Quién llama (módulo 119): `authorization: Bearer <JWT de servicio>` en cada llamada (autorizacion.py). El token es de
+# gastos-backend para la audiencia del maquetador, con el scope maquetador:maquetar (ITokenDeServicio, de core: caché y
+# renovación). Si el maquetador lo rechaza (UNAUTHENTICATED: caducado, de una clave que ya no se publica…), se tira y
+# se repite UNA vez con uno nuevo. Sin TLS, el token va en claro por la red interna hasta el mTLS del 120.
 import json
 import logging
 import os
 import threading
+import time
 
 import grpc
 
+from core.application.ports.i_token_de_servicio import ITokenDeServicio
+from core.domain.exceptions.token_de_servicio_no_disponible_exception import TokenDeServicioNoDisponibleException
 from core.infrastructure.cache.circuit_breaker import CircuitBreaker
 from core.infrastructure.cache.circuito_abierto_exception import CircuitoAbiertoException
 from informes.application.ports.i_maquetador import IMaquetador
@@ -51,6 +55,7 @@ CONFIGURACION = {
     ]
 }
 TRANSITORIOS = {grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.DEADLINE_EXCEEDED, grpc.StatusCode.RESOURCE_EXHAUSTED}
+SCOPES = frozenset({"maquetador:maquetar"})
 
 
 class Canales:
@@ -83,13 +88,19 @@ canales = Canales()  # el objeto sí al importar: vacío, no abre nada
 
 
 class MaquetadorGrpc(IMaquetador):
-    def __init__(self, destino: str, *, timeout: float, circuito: CircuitBreaker, secreto: str, zona_horaria: str = ""):
+    def __init__(
+        self,
+        destino: str,
+        *,
+        timeout: float,
+        circuito: CircuitBreaker,
+        tokens: ITokenDeServicio,
+        audiencia: str,
+        zona_horaria: str = "",
+    ):
         self.destino, self.timeout, self.circuito = destino, timeout, circuito
-        self._secreto = secreto  # nunca en un log ni en una excepción
+        self.tokens, self.audiencia = tokens, audiencia  # el token, nunca en un log ni en una excepción
         self.zona_horaria = zona_horaria  # ejercicio 2: la del «Generado el …» (TIME_ZONE, como el local)
-
-    def _cabecera(self) -> str:
-        return f"Bearer {self._secreto}"
 
     def pdf(self, datos: DatosDelInforme, idioma: str | None = None) -> bytes:
         peticion = a_peticion(datos, idioma, self.zona_horaria)
@@ -99,14 +110,29 @@ class MaquetadorGrpc(IMaquetador):
             raise MaquetadorNoDisponibleException(f"{self.destino}: circuito abierto") from e
 
     def _maquetar(self, peticion: pb.MaquetarInformeRequest) -> bytes:
+        limite = time.monotonic() + self.timeout  # el deadline de todo: también el intento con el token nuevo
+        for intento in (1, 2):
+            token = self._token()
+            try:
+                # timeout: el deadline de la llamada entera, reintentos incluidos. Los trozos se juntan según llegan
+                stub = canales.stub(self.destino, lambda token=token: f"Bearer {token}")
+                trozos = stub.MaquetarInforme(peticion, timeout=max(0.0, limite - time.monotonic()))
+                return b"".join(t.trozo for t in trozos)
+            except grpc.RpcError as e:
+                if e.code() is grpc.StatusCode.UNAUTHENTICATED and intento == 1:
+                    self.tokens.descartar(self.audiencia, SCOPES, token)  # ya no vale: otro, una vez
+                    continue
+                if e.code() not in TRANSITORIOS:
+                    # INVALID_ARGUMENT, UNAUTHENTICATED dos veces (otro emisor u otra audiencia en los dos lados),
+                    # PERMISSION_DENIED (falta el scope), INTERNAL…: un error de configuración o de código, no de
+                    # disponibilidad. Ni se reintenta ni abre el circuito: un 500
+                    raise
+                logger.warning("Maquetador %s: %s (%s)", self.destino, e.code().name, e.details())
+                raise MaquetadorNoDisponibleException(f"{self.destino}: {e.code().name}") from e
+        raise AssertionError("inalcanzable")  # pragma: no cover
+
+    def _token(self) -> str:
         try:
-            # timeout: el deadline de la llamada entera, reintentos incluidos. Los trozos se juntan según llegan
-            trozos = canales.stub(self.destino, self._cabecera).MaquetarInforme(peticion, timeout=self.timeout)
-            return b"".join(t.trozo for t in trozos)
-        except grpc.RpcError as e:
-            if e.code() not in TRANSITORIOS:
-                # INVALID_ARGUMENT, UNAUTHENTICATED (el secreto de los dos lados no coincide), INTERNAL…: un error de
-                # configuración o de código, no de disponibilidad. Ni se reintenta ni abre el circuito: un 500
-                raise
-            logger.warning("Maquetador %s: %s (%s)", self.destino, e.code().name, e.details())
-            raise MaquetadorNoDisponibleException(f"{self.destino}: {e.code().name}") from e
+            return self.tokens.token(self.audiencia, SCOPES)
+        except TokenDeServicioNoDisponibleException as e:  # sin token no se puede llamar: como si no estuviera
+            raise MaquetadorNoDisponibleException(f"{self.destino}: sin token de servicio") from e

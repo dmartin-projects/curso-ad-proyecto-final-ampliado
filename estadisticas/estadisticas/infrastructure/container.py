@@ -26,6 +26,12 @@ from estadisticas.application.obtener_dias_semana_use_case.i_obtener_dias_semana
 from estadisticas.application.obtener_dias_semana_use_case.obtener_dias_semana_use_case import (
     ObtenerDiasSemanaUseCase,
 )
+from estadisticas.application.obtener_resumen_informe_use_case.i_obtener_resumen_informe_use_case import (
+    IObtenerResumenInformeUseCase,
+)
+from estadisticas.application.obtener_resumen_informe_use_case.obtener_resumen_informe_use_case import (
+    ObtenerResumenInformeUseCase,
+)
 from estadisticas.application.obtener_sin_revisar_use_case.i_obtener_sin_revisar_use_case import (
     IObtenerSinRevisarUseCase,
 )
@@ -71,6 +77,7 @@ from estadisticas.infrastructure.database.unidad_de_trabajo_sql import UnidadDeT
 from estadisticas.infrastructure.messaging.aparcados_kafka import AparcadosKafka
 from estadisticas.infrastructure.messaging.grupo_kafka import GrupoKafka
 from estadisticas.infrastructure.security.claves_de_django import ClavesDeDjango
+from estadisticas.infrastructure.security.token_de_servicio import ValidadorDeServicio
 from estadisticas.infrastructure.telemetry.trazas_otel import TrazasOTel
 
 
@@ -99,6 +106,18 @@ def claves_jwt() -> ClavesDeDjango:
 
 def emisor_jwt() -> str:
     return ajustes().jwt_issuer
+
+
+@lru_cache
+def claves_del_servidor_oauth() -> ClavesDeDjango:
+    """Módulo 119: las del authorization server (/api/oauth/.well-known/jwks.json), no las de la SPA. Una por
+    proceso."""
+    return ClavesDeDjango(ajustes().oauth_jwks_url)
+
+
+def validador_de_servicio() -> ValidadorDeServicio:
+    a = ajustes()
+    return ValidadorDeServicio(claves_del_servidor_oauth(), emisor=a.oauth_emisor, audiencia=a.oauth_audiencia)
 
 
 # ── Query services que usa la API fuera de un use case (permisos, salud y sesiones cerradas) ──
@@ -130,6 +149,13 @@ def obtener_dias_semana(s: Sesion, r: Reloj) -> IObtenerDiasSemanaUseCase:
 
 def obtener_sin_revisar(s: Sesion, r: Reloj) -> IObtenerSinRevisarUseCase:
     return ObtenerSinRevisarUseCase(
+        movimientos=MovimientoQueryServiceSQL(s), progreso=ProgresoQueryServiceSQL(s), reloj=r
+    )
+
+
+def obtener_resumen_informe(s: Sesion, r: Reloj) -> IObtenerResumenInformeUseCase:
+    """Módulo 119: para Django (el informe del día 1), por /v1/interno/."""
+    return ObtenerResumenInformeUseCase(
         movimientos=MovimientoQueryServiceSQL(s), progreso=ProgresoQueryServiceSQL(s), reloj=r
     )
 

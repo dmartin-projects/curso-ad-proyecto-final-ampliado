@@ -1,4 +1,5 @@
-# maquetador/infrastructure/pdf/generador_weasyprint.py — IGeneradorDePdf: Jinja2 + Babel + WeasyPrint (módulo 118)
+# maquetador/infrastructure/pdf/generador_weasyprint.py — IGeneradorDePdf: Jinja2 + Babel + WeasyPrint (módulos 118
+# y 119)
 from datetime import datetime
 from functools import cache
 from itertools import groupby
@@ -48,6 +49,8 @@ class GeneradorWeasyPrint(IGeneradorDePdf):
                 hogar=datos.hogar,
                 resumen=datos.resumen,
                 grupos=grupos,
+                estadisticas=datos.estadisticas,  # módulo 119
+                estadisticas_no_disponibles=datos.estadisticas_no_disponibles,
                 generado=generado,
                 f=Formateador(idioma),
             )

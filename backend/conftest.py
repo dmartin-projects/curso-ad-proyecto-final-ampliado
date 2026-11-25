@@ -63,6 +63,28 @@ def cache_limpia():
 
 
 @pytest.fixture
+def gastos_backend(db, monkeypatch):
+    """Módulo 119: Django como cliente de servicio, de verdad. gastos-backend registrado en el authorization server
+    con la pública de la clave de los tests, y el token endpoint servido por el propio Django sin red (el Client de
+    pruebas detrás de un transporte de httpx: en este hilo y con la base de datos del test). Devuelve el
+    ITokenDeServicio del proceso."""
+    import httpx
+    from django.test import Client
+
+    from core.infrastructure.identidad import fabrica
+    from oauth.tests.infrastructure.servicio import registrar_backend
+
+    def a_django(peticion: httpx.Request) -> httpx.Response:
+        tipo = peticion.headers.get("content-type", "")
+        r = Client().generic(peticion.method, peticion.url.raw_path.decode(), peticion.content, content_type=tipo)
+        return httpx.Response(r.status_code, headers=dict(r.items()), content=r.content)
+
+    registrar_backend()
+    monkeypatch.setattr(fabrica, "TRANSPORTE", httpx.MockTransport(a_django))
+    return fabrica.tokens_de_servicio()
+
+
+@pytest.fixture
 def api():
     return APIClient()
 

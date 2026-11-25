@@ -2,13 +2,19 @@
 
 Es la red de seguridad del strangler fig: mientras los dos adapters existen, cambiar INFORMES_MAQUETADOR no puede
 cambiar el informe. Se compara el TEXTO (pypdfium2, como en el 78), no los bytes: cada PDF lleva su fecha de creación.
-La hora, congelada en los dos procesos (el pie dice «Generado el …»)."""
+La hora del pie («Generado el …»), fija en los dos procesos. Desde el 119, con la identidad de verdad: el token
+de gastos-backend lo emite el authorization server de Django y el maquetador lo comprueba con su JWKS (que este test
+sirve por HTTP: el mismo documento que /api/oauth/.well-known/jwks.json)."""
 
+import json
 import os
 import shutil
 import socket
 import subprocess
+import threading
+from dataclasses import replace
 from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -17,30 +23,66 @@ import pytest
 import time_machine
 from django.conf import settings
 from django.core.cache import cache
+from oauth2_provider.utils import jwk_from_pem
 
 from core.domain.vo.mes import Mes
 from core.infrastructure.cache.circuit_breaker import CircuitBreaker
 from informes.domain.exceptions.maquetador_no_disponible_exception import MaquetadorNoDisponibleException
 from informes.infrastructure import container
 from informes.infrastructure.finanzas.datos_del_informe_en_finanzas import DatosDelInformeEnFinanzas
+from informes.infrastructure.grpc.generado.gastos.maquetador.v1 import maquetador_pb2_grpc as pb_grpc
 from informes.infrastructure.grpc.maquetador_grpc import MaquetadorGrpc
+from informes.infrastructure.grpc.mensajes import a_peticion
 from informes.infrastructure.pdf import maquetador_weasyprint
 from informes.infrastructure.pdf.maquetador_weasyprint import MaquetadorWeasyPrint
+from informes.tests.fakes.estadisticas_fake import estadisticas_de_octubre
 from informes.tests.infrastructure.pdf.test_maquetador_weasyprint import OCT, texto_pdf
 
 MAQUETADOR = Path(__file__).parents[5] / "maquetador"  # la raíz del repo: backend/../maquetador
 AHORA = "2026-11-01 07:00+01:00"
-# El servidor, con la hora del test: time-machine en el proceso del maquetador antes de arrancarlo
+# El servidor, con la hora del test en SU reloj (el port IReloj del use case: la del pie). No con time-machine: el
+# maquetador compara el `iat` y el `exp` del token de servicio con la hora del sistema, y con la del 1 de noviembre un
+# token emitido hoy sería del futuro (ImmatureSignatureError → UNAUTHENTICATED)
 ARRANCAR = f"""
-import time_machine
-time_machine.travel("{AHORA}", tick=True).start()
+from datetime import datetime
+from maquetador.infrastructure import container
+from maquetador.infrastructure.clock.reloj_sistema import RelojSistema
+
+class Congelado(RelojSistema):
+    def ahora(self):
+        return datetime.fromisoformat("{AHORA}").astimezone(self.zona)
+
+container.reloj = lambda: Congelado(container.ajustes().zona_horaria)
 from maquetador.infrastructure.grpc.servidor import main
 main()
 """
 
 
 @pytest.fixture(scope="module")
-def maquetador_real():
+def jwks_de_django():
+    """El JWKS del authorization server (la clave de los ID tokens, que firma también los tokens de servicio), por
+    HTTP en un puerto libre: el maquetador lo pide como lo pediría a http://web:8000/api/oauth/.well-known/jwks.json."""
+    clave = jwk_from_pem(settings.OAUTH2_PROVIDER["OIDC_RSA_PRIVATE_KEY"])
+    cuerpo = json.dumps({"keys": [json.loads(clave.export_public()) | {"kid": clave.thumbprint(), "alg": "RS256"}]})
+
+    class Manejador(BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(cuerpo.encode())
+
+        def log_message(self, *args):
+            pass
+
+    servidor = ThreadingHTTPServer(("127.0.0.1", 0), Manejador)
+    threading.Thread(target=servidor.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{servidor.server_port}/jwks.json"
+    servidor.shutdown()
+
+
+@pytest.fixture(scope="module")
+def maquetador_real(jwks_de_django):
     uv = shutil.which("uv")
     if uv is None or not (MAQUETADOR / "uv.lock").exists():
         pytest.skip("Hace falta uv y el proyecto maquetador/ (en el CI, su uv sync)")
@@ -50,7 +92,8 @@ def maquetador_real():
     entorno = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"} | {
         "MAQUETADOR_DIRECCION": destino,
         "MAQUETADOR_PROCESOS": "1",
-        "MAQUETADOR_SECRETO": settings.MAQUETADOR_SECRETO,  # el de los tests: el maquetador exige el mismo
+        "MAQUETADOR_EMISOR": settings.OAUTH2_PROVIDER["OIDC_ISS_ENDPOINT"],  # el `iss` de los tokens de servicio
+        "MAQUETADOR_JWKS_URL": jwks_de_django,
     }
     proceso = subprocess.Popen(
         [uv, "run", "--frozen", "python", "-c", ARRANCAR],
@@ -67,7 +110,7 @@ def maquetador_real():
 
 
 @pytest.mark.django_db
-def test_el_pdf_por_grpc_dice_lo_mismo_que_el_local(hogar_con_datos, maquetador_real):
+def test_el_pdf_por_grpc_dice_lo_mismo_que_el_local(hogar_con_datos, maquetador_real, gastos_backend):
     cache.clear()
     hogar, _ = hogar_con_datos
     datos = DatosDelInformeEnFinanzas().del_mes(hogar.pk, Mes.de(OCT))
@@ -75,8 +118,13 @@ def test_el_pdf_por_grpc_dice_lo_mismo_que_el_local(hogar_con_datos, maquetador_
 
     with time_machine.travel(AHORA, tick=False):
         local = MaquetadorWeasyPrint().pdf(datos, "es")
-    remoto = MaquetadorGrpc(maquetador_real, timeout=20, circuito=circuito, secreto=settings.MAQUETADOR_SECRETO)
-    remoto = remoto.pdf(datos, "es")
+    remoto = MaquetadorGrpc(
+        maquetador_real,
+        timeout=20,
+        circuito=circuito,
+        tokens=gastos_backend,  # el token, del authorization server de Django (private_key_jwt)
+        audiencia=settings.MAQUETADOR_AUDIENCIA,
+    ).pdf(datos, "es")
 
     assert texto_pdf(remoto) == texto_pdf(local)
     assert "Piso Ruzafa · Octubre 2026" in texto_pdf(remoto) and "1\xa0254,50 €" in texto_pdf(remoto)
@@ -84,8 +132,34 @@ def test_el_pdf_por_grpc_dice_lo_mismo_que_el_local(hogar_con_datos, maquetador_
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("como", ["con-estadisticas", "no-disponibles"])
+def test_la_seccion_de_estadisticas_dice_lo_mismo_por_los_dos_caminos(
+    hogar_con_datos, maquetador_real, gastos_backend, como
+):
+    """Módulo 119: los campos nuevos del contrato (4 y 5) llegan y el maquetador los pinta como la plantilla de Django."""
+    cache.clear()
+    hogar, _ = hogar_con_datos
+    datos = DatosDelInformeEnFinanzas().del_mes(hogar.pk, Mes.de(OCT))
+    datos = (
+        replace(datos, estadisticas=estadisticas_de_octubre())
+        if como == "con-estadisticas"
+        else replace(datos, estadisticas_no_disponibles=True)
+    )
+    circuito = CircuitBreaker("maquetador:paridad-119", cuentan=(MaquetadorNoDisponibleException,))
+
+    with time_machine.travel(AHORA, tick=False):
+        local = texto_pdf(MaquetadorWeasyPrint().pdf(datos, "es"))
+    remoto = MaquetadorGrpc(
+        maquetador_real, timeout=20, circuito=circuito, tokens=gastos_backend, audiencia=settings.MAQUETADOR_AUDIENCIA
+    ).pdf(datos, "es")
+
+    assert texto_pdf(remoto) == local
+    assert ("El día de la semana con más gasto: viernes, 72,30 € de media." in local) is (como == "con-estadisticas")
+
+
+@pytest.mark.django_db
 def test_ejercicio_1_en_sombra_contra_el_maquetador_de_verdad(
-    hogar_con_datos, maquetador_real, settings, caplog, monkeypatch
+    hogar_con_datos, maquetador_real, settings, caplog, monkeypatch, gastos_backend
 ):
     """INFORMES_MAQUETADOR=sombra: el informe del worker sale del local, y el del maquetador se compara sin diferencias.
 
@@ -103,3 +177,19 @@ def test_ejercicio_1_en_sombra_contra_el_maquetador_de_verdad(
 
     assert "Piso Ruzafa · Octubre 2026" in texto_pdf(pdf)
     assert "Modo sombra" not in caplog.text  # ni distinto ni error
+
+
+@pytest.mark.django_db
+def test_el_maquetador_de_verdad_no_acepta_un_token_de_otra_audiencia(hogar_con_datos, maquetador_real, gastos_backend):
+    """Un token de verdad de gastos-backend, pero para estadísticas: el maquetador lo rechaza (su `aud` no es el suyo)."""
+    hogar, _ = hogar_con_datos
+    datos = DatosDelInformeEnFinanzas().del_mes(hogar.pk, Mes.de(OCT))
+    de_estadisticas = gastos_backend.token("https://estadisticas.gastos.internal", frozenset({"estadisticas:informes"}))
+
+    with grpc.insecure_channel(maquetador_real) as canal, pytest.raises(grpc.RpcError) as e:
+        llamada = pb_grpc.MaquetadorServiceStub(canal).MaquetarInforme(
+            a_peticion(datos, "es"), metadata=[("authorization", f"Bearer {de_estadisticas}")], timeout=20
+        )
+        list(llamada)
+
+    assert e.value.code() is grpc.StatusCode.UNAUTHENTICATED

@@ -6,6 +6,7 @@ import threading
 import time
 
 import grpc
+import jwt
 import pytest
 from grpc_health.v1 import health_pb2, health_pb2_grpc
 from grpc_reflection.v1alpha import reflection_pb2, reflection_pb2_grpc
@@ -18,7 +19,17 @@ from maquetador.infrastructure.pdf.generador_weasyprint import GeneradorWeasyPri
 from tests.fakes.datos import datos_de_octubre
 from tests.fakes.generador_fake import GeneradorFake
 from tests.fakes.reloj_fake import RelojFake
-from tests.infrastructure.conftest import AUTORIZADO, GENERADO, SECRETO, texto_pdf
+from tests.infrastructure.conftest import (
+    AUTORIZADO,
+    EMISOR,
+    GENERADO,
+    autorizado,
+    jwks,
+    nueva_clave,
+    texto_pdf,
+    token,
+    validador,
+)
 from tests.infrastructure.grpc.peticion import peticion
 
 
@@ -27,10 +38,11 @@ async def arrancar():
     """await arrancar(generador, **ajustes) → un canal a un servidor nuevo, ya SERVING. Al acabar, todo se cierra."""
     abiertos = []
 
-    async def _arrancar(generador, **cambios):
-        a = Ajustes(**({"direccion": "127.0.0.1:0", "tiempo_minimo": 0.0, "secreto": SECRETO} | cambios))
+    async def _arrancar(generador, *, claves=None, **cambios):
+        base = {"direccion": "127.0.0.1:0", "tiempo_minimo": 0.0, "emisor": EMISOR, "jwks_url": "http://as.test/jwks"}
+        a = Ajustes(_env_file=None, **(base | cambios))
         caso_de_uso = MaquetarInformeUseCase(generador=generador, reloj=RelojFake(GENERADO))
-        servidor, salud, puerto = crear_servidor(a, lambda: caso_de_uso)
+        servidor, salud, puerto = crear_servidor(a, lambda: caso_de_uso, validador(claves))
         await servidor.start()
         await marcar(salud, health_pb2.HealthCheckResponse.SERVING)
         canal = grpc.aio.insecure_channel(f"127.0.0.1:{puerto}")
@@ -161,18 +173,49 @@ async def test_con_reflection_en_desarrollo(arrancar):
     ]
 
 
-# ── Quién llama: authorization: Bearer <secreto> en la metadata ──
+# ── Quién llama (módulo 119): un JWT de servicio, con cada comprobación de RFC 9068 §4 ──
+def sin_firma() -> str:
+    return token(alg="none")
+
+
+def hs256_con_la_publica() -> str:
+    """La confusión de algoritmos: un HS256 «firmado» con algo que tiene cualquiera (la clave pública del JWKS). No
+    llega ni a comprobarse la firma: HS256 no está en la lista blanca."""
+    return token(alg="HS256", clave=jwks()["keys"][0]["n"])  # el módulo de la pública: lo publica el JWKS
+
+
 @pytest.mark.parametrize(
     "metadata",
     [
         None,
-        (("authorization", "Bearer otro"),),
-        (("authorization", SECRETO),),
-        (("authorization", f"bearer {SECRETO}"),),
+        (("authorization", "Bearer no-es-un-jwt"),),
+        (("authorization", token()),),  # sin «Bearer»
+        (("authorization", f"Bearer {sin_firma()}"),),
+        (("authorization", f"Bearer {hs256_con_la_publica()}"),),
+        autorizado(typ="JWT"),  # un ID token: firmado con la misma clave, pero no es un access token
+        autorizado(aud="https://estadisticas.gastos.internal"),  # un token para otro servicio
+        autorizado(iss="https://otro.example.com/oauth"),
+        autorizado(vida=-60),  # caducado (más allá del margen)
+        autorizado(clave=nueva_clave()),  # firmado con otra clave, con el kid de la buena
+        autorizado(kid="otra"),  # un kid que el JWKS no tiene
+        autorizado(client_id=None),  # sin un claim obligatorio de RFC 9068
     ],
-    ids=["sin-metadata", "otro-secreto", "sin-bearer", "bearer-en-minusculas"],
+    ids=[
+        "sin-metadata",
+        "no-es-un-jwt",
+        "sin-bearer",
+        "alg-none",
+        "hs256-con-la-publica",
+        "id-token-typ",
+        "otra-audiencia",
+        "otro-emisor",
+        "caducado",
+        "otra-clave",
+        "kid-desconocido",
+        "sin-client-id",
+    ],
 )
-async def test_sin_el_secreto_unauthenticated_y_ni_se_maqueta(arrancar, metadata):
+async def test_sin_un_token_de_servicio_valido_unauthenticated_y_ni_se_maqueta(arrancar, metadata):
     generador = GeneradorFake()
     canal = await arrancar(generador)
 
@@ -180,26 +223,54 @@ async def test_sin_el_secreto_unauthenticated_y_ni_se_maqueta(arrancar, metadata
         await maquetar(canal, peticion(datos_de_octubre()), metadata=metadata, timeout=5)
 
     assert e.value.code() is grpc.StatusCode.UNAUTHENTICATED and generador.llamadas == []
-    assert SECRETO not in e.value.details()  # el mensaje no dice cuál es
+    assert e.value.details() in ("Falta el token de servicio", "El token de servicio no vale")  # sin el motivo
 
 
-async def test_con_el_secreto_maqueta(arrancar):
+async def test_un_token_sin_el_scope_permission_denied(arrancar):
+    generador = GeneradorFake()
+    canal = await arrancar(generador)
+    with pytest.raises(grpc.aio.AioRpcError) as e:
+        await maquetar(
+            canal, peticion(datos_de_octubre()), metadata=autorizado(scope="estadisticas:informes"), timeout=5
+        )
+    assert e.value.code() is grpc.StatusCode.PERMISSION_DENIED and generador.llamadas == []
+    assert e.value.details() == "Falta el scope maquetador:maquetar"
+
+
+async def test_con_el_token_maqueta(arrancar):
     canal = await arrancar(GeneradorFake(b"%PDF-1.7 autorizado"))
     assert await maquetar(canal, peticion(datos_de_octubre()), timeout=5) == (b"%PDF-1.7 autorizado", 1)
+    metadata = (("authorization", "bearer " + token()),)  # RFC 6750: el esquema, en mayúsculas o minúsculas
+    assert await maquetar(canal, peticion(datos_de_octubre()), metadata=metadata, timeout=5)
 
 
-async def test_la_salud_no_pide_secreto(arrancar):
-    """La consulta el healthcheck de Docker (maquetador/salud.py), que no tiene por qué conocerlo."""
+async def test_sin_el_jwks_y_sin_claves_conocidas_unavailable(arrancar):
+    """No poder comprobar no es «no vale»: UNAVAILABLE (quien llama reintenta o abre su circuito), no
+    UNAUTHENTICATED."""
+
+    class SinRed:
+        def clave(self, _token):
+            raise jwt.PyJWKClientConnectionError("sin red")
+
+    canal = await arrancar(GeneradorFake(), claves=SinRed())
+    with pytest.raises(grpc.aio.AioRpcError) as e:
+        await maquetar(canal, peticion(datos_de_octubre()), timeout=5)
+    assert e.value.code() is grpc.StatusCode.UNAVAILABLE
+
+
+async def test_la_salud_no_pide_token(arrancar):
+    """La consulta el healthcheck de Docker (maquetador/salud.py), que no tiene credenciales."""
     canal = await arrancar(GeneradorFake())
     r = await health_pb2_grpc.HealthStub(canal).Check(health_pb2.HealthCheckRequest(service=""), timeout=2)
     assert r.status == health_pb2.HealthCheckResponse.SERVING
 
 
-async def test_reflection_tambien_pide_el_secreto(arrancar):
+async def test_reflection_pide_un_token_pero_no_el_scope(arrancar):
     canal = await arrancar(GeneradorFake(), reflection=True)
     with pytest.raises(grpc.aio.AioRpcError) as e:
         await listar_servicios(canal, metadata=None)
     assert e.value.code() is grpc.StatusCode.UNAUTHENTICATED
+    assert len(await listar_servicios(canal, metadata=autorizado(scope="estadisticas:informes"))) == 3
 
 
 async def test_ejercicio_2_el_campo_nuevo_y_un_cliente_que_no_lo_conoce(arrancar):

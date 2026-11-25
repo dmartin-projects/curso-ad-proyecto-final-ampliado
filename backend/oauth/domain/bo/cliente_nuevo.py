@@ -1,12 +1,16 @@
-# oauth/domain/bo/cliente_nuevo.py — una aplicación cliente que se registra en el authorization server (módulo 90)
+# oauth/domain/bo/cliente_nuevo.py — una aplicación cliente que se registra en el authorization server (módulos 90 y 119)
 import re
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 from oauth.domain.enums.tipo_cliente import TipoCliente
+from oauth.domain.exceptions.audiencia_no_valida_exception import AudienciaNoValidaException
 from oauth.domain.exceptions.client_id_no_valido_exception import ClientIdNoValidoException
 from oauth.domain.exceptions.nombre_obligatorio_exception import NombreObligatorioException
 from oauth.domain.exceptions.redirect_uri_no_valida_exception import RedirectUriNoValidaException
 from oauth.domain.exceptions.scopes_no_validos_exception import ScopesNoValidosException
+from oauth.domain.services.audiencias import validar_audiencia
+from oauth.domain.services.jwks import validar_jwks
 from oauth.domain.services.redirect_uris import validar_redirect_uri
 
 CLIENT_ID = re.compile(r"[A-Za-z0-9._-]{3,100}")
@@ -21,6 +25,11 @@ class ClienteNuevo:
     scopes: frozenset[str]  # los de Scope (un StrEnum: "gastos:leer" == Scope.GASTOS_LEER)
     redirect_uris: tuple[str, ...] = ()
     client_id: str | None = None  # None: lo genera el servidor (uno aleatorio)
+    # Módulo 119, solo los de SERVICIO: para qué servicios pide tokens (el `resource` → el `aud` del JWT) y, de cada
+    # uno, qué scopes. Sin audiencias, sus tokens son para la API de Django (opacos), como el del monitor
+    audiencias: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    # Módulo 119, solo los de SERVICIO: sus claves PÚBLICAS (private_key_jwt, RFC 7523). Con ellas, ni secreto
+    jwks: dict | None = None
 
     def __post_init__(self):
         if not self.nombre.strip():
@@ -38,3 +47,20 @@ class ClienteNuevo:
             raise RedirectUriNoValidaException("Hace falta al menos una redirect URI.")
         for uri in self.redirect_uris:
             validar_redirect_uri(uri)
+        if (self.audiencias or self.jwks is not None) and self.tipo is not TipoCliente.SERVICIO:
+            raise ScopesNoValidosException("Solo un cliente de servicio tiene audiencias y claves propias.")
+        canonicas = {}
+        for audiencia, scopes in self.audiencias.items():
+            if not scopes or not scopes <= self.scopes:  # los de cada audiencia, de entre los del cliente
+                raise AudienciaNoValidaException(f"{audiencia}: sus scopes tienen que ser del cliente.")
+            canonicas[validar_audiencia(audiencia)] = frozenset(scopes)
+        if len(canonicas) != len(self.audiencias):
+            raise AudienciaNoValidaException("Dos audiencias que son la misma URL.")
+        object.__setattr__(self, "audiencias", canonicas)  # frozen: se guardan ya en su forma canónica
+        if self.jwks is not None:
+            object.__setattr__(self, "jwks", validar_jwks(self.jwks))
+
+    @property
+    def con_claves(self) -> bool:
+        """Se autentica con private_key_jwt: sin secreto."""
+        return self.jwks is not None

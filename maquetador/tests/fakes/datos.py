@@ -6,6 +6,9 @@ from decimal import Decimal
 from maquetador.domain.vo.datos_del_informe import (
     CategoriaDelInforme,
     DatosDelInforme,
+    DiaDeMasGasto,
+    EstadisticasDelInforme,
+    MesDeTendencia,
     MovimientoDelInforme,
     PresupuestoDelInforme,
     ResumenDelInforme,
@@ -32,3 +35,12 @@ def datos_de_octubre(hogar: str = "Casa") -> DatosDelInforme:
         MovimientoDelInforme(date(2026, 10, 5), "Cine", "Común", Decimal("-20"), None),
     )
     return DatosDelInforme(hogar=hogar, resumen=resumen, movimientos=movimientos)
+
+
+def estadisticas_de_octubre() -> EstadisticasDelInforme:
+    """Módulo 119: la sección del servicio de estadísticas (los mismos que el test del PDF de Django)."""
+    tendencia = tuple(
+        MesDeTendencia(date(2026, n, 1), Decimal(gastos), Decimal("2000"), Decimal("2000") - Decimal(gastos))
+        for n, gastos in ((5, "900"), (6, "1100.5"), (7, "0"), (8, "1500"), (9, "980"), (10, "1254.50"))
+    )
+    return EstadisticasDelInforme(tendencia=tendencia, dia_de_mas_gasto=DiaDeMasGasto(5, Decimal("72.30")))

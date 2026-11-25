@@ -8,7 +8,7 @@ from maquetador.domain.enums.idioma import Idioma
 from maquetador.infrastructure.pdf import generador_weasyprint
 from maquetador.infrastructure.pdf.generador_weasyprint import PLANTILLAS, GeneradorWeasyPrint
 from maquetador.infrastructure.pdf.traducciones import traducciones
-from tests.fakes.datos import datos_de_octubre
+from tests.fakes.datos import datos_de_octubre, estadisticas_de_octubre
 from tests.infrastructure.conftest import texto_pdf
 
 
@@ -49,7 +49,7 @@ def test_sin_movimientos_ni_gastos(generado):
 def test_todas_las_cadenas_de_la_plantilla_estan_traducidas():
     """Las que saca `pybabel extract` (babel.cfg) tienen su traducción en cada catálogo."""
     cadenas = {m[1] for m in extract_from_file("jinja2.ext:babel_extract", PLANTILLAS / "mensual.html", options={})}
-    assert len(cadenas) == 20
+    assert len(cadenas) == 25  # 20 del 118 y 5 de la sección de estadísticas (119)
     ingles = traducciones(Idioma.EN)
     assert [c for c in cadenas if ingles.gettext(c) == c and c != "Balance"] == []
 
@@ -76,3 +76,22 @@ def test_el_pdf_no_pide_nada_fuera_ni_al_disco(monkeypatch, generado):
 
     assert GeneradorWeasyPrint().pdf(datos_de_octubre(), Idioma.ES, generado).startswith(b"%PDF-")
     assert pedidas == []
+
+
+# ── Módulo 119: la sección de estadísticas ──
+def test_con_estadisticas_la_seccion_de_los_seis_meses(generado):
+    datos = replace(datos_de_octubre(), estadisticas=estadisticas_de_octubre())
+    texto = texto_pdf(GeneradorWeasyPrint().pdf(datos, Idioma.ES, generado))
+    assert "Los últimos seis meses" in texto and "Mayo 2026 900,00 € 2\xa0000,00 € 1\xa0100,00 €" in texto
+    assert "Octubre 2026 1\xa0254,50 €" in texto
+    assert "El día de la semana con más gasto: viernes, 72,30 € de media." in texto
+    en = texto_pdf(GeneradorWeasyPrint().pdf(datos, Idioma.EN, generado))
+    assert "The last six months" in en and "The day of the week with the most spending: Friday, 72.30 €" in en
+
+
+def test_sin_estadisticas_ni_seccion_ni_nota_y_si_no_llegaron_la_nota(generado):
+    sin = texto_pdf(GeneradorWeasyPrint().pdf(datos_de_octubre(), Idioma.ES, generado))
+    assert "seis meses" not in sin and "no estaban disponibles" not in sin  # la vista previa: no se pidieron
+    no_llegaron = replace(datos_de_octubre(), estadisticas_no_disponibles=True)
+    texto = texto_pdf(GeneradorWeasyPrint().pdf(no_llegaron, Idioma.ES, generado))
+    assert "Las estadísticas no estaban disponibles al generar este informe." in texto and "seis meses" not in texto

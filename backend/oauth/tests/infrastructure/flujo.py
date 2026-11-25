@@ -22,10 +22,16 @@ SCOPES_CLI = "openid email profile gastos:leer gastos:escribir"
 
 
 def registrar(
-    client_id="gastos-cli", tipo=TipoCliente.NATIVA, scopes=SCOPES_CLI, redirect_uris=(REDIRECT,), nombre=None
+    client_id="gastos-cli",
+    tipo=TipoCliente.NATIVA,
+    scopes=SCOPES_CLI,
+    redirect_uris=(REDIRECT,),
+    nombre=None,
+    audiencias=None,  # módulo 119: los de servicio (servicio.py)
+    jwks=None,
 ):
     cmd = RegistrarClienteInputDTO(
-        nombre or client_id, tipo, frozenset(scopes.split()), tuple(redirect_uris), client_id
+        nombre or client_id, tipo, frozenset(scopes.split()), tuple(redirect_uris), client_id, audiencias or {}, jwks
     )
     return container.registrar_cliente().ejecutar(cmd)
 

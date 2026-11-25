@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 
-from babel.dates import format_date, format_datetime
+from babel.dates import format_date, format_datetime, get_day_names
 
 from maquetador.domain.enums.idioma import Idioma
 
@@ -53,3 +53,7 @@ class Formateador:
 
     def fecha_y_hora(self, momento: datetime) -> str:
         return format_datetime(momento, self.formato.fecha_y_hora, tzinfo=momento.tzinfo, locale=self.idioma)
+
+    def dia_de_la_semana(self, dia: int) -> str:
+        """Módulo 119: «viernes» (1 = lunes, ISO). Babel cuenta desde 0 = lunes, como WEEKDAYS de Django."""
+        return get_day_names("wide", locale=self.idioma)[dia - 1]

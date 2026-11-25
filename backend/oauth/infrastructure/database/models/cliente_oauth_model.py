@@ -1,4 +1,4 @@
-# oauth/infrastructure/database/models/cliente_oauth_model.py — lo que Gastos añade a cada Application de django-oauth-toolkit (módulo 90)
+# oauth/infrastructure/database/models/cliente_oauth_model.py — lo que Gastos añade a cada Application de django-oauth-toolkit (módulos 90 y 119)
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
 from django.utils import timezone
@@ -19,6 +19,12 @@ class ClienteOAuth(models.Model):
     aplicacion = models.OneToOneField(APPLICATION_MODEL, on_delete=models.CASCADE, related_name="cliente_gastos")
     tipo = models.CharField(_("tipo"), max_length=12, choices=Tipo)
     scopes = ArrayField(models.CharField(max_length=40), verbose_name=_("scopes permitidos"))
+    # Módulo 119, los de servicio: {"https://maquetador.gastos.internal": ["maquetador:maquetar"], …}. El `resource` que
+    # pueden pedir (el `aud` del JWT de servicio) y, para cada uno, qué scopes. Vacío: sus tokens son para la API
+    audiencias = models.JSONField(_("audiencias"), default=dict, blank=True)
+    # Módulo 119: sus claves PÚBLICAS (un JWKS, RFC 7517) para private_key_jwt. Varias a la vez, cada una con su kid:
+    # así se rota sin cortes (se añade la nueva, el cliente pasa a firmar con ella y se retira la vieja)
+    jwks = models.JSONField(_("claves públicas (JWKS)"), null=True, blank=True)
     creado = models.DateTimeField(default=timezone.now)
 
     class Meta:

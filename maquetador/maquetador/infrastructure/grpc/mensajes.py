@@ -1,4 +1,4 @@
-# maquetador/infrastructure/grpc/mensajes.py — del mensaje de Protobuf al modelo del servicio (módulo 118)
+# maquetador/infrastructure/grpc/mensajes.py — del mensaje de Protobuf al modelo del servicio (módulos 118 y 119)
 #
 # El mapper del adapter de entrada: lo generado por protoc no sale de infrastructure/grpc. Lo que no se puede leer
 # (un decimal que no es un número, una fecha imposible) es DatosInvalidosException, como lo que el dominio rechaza.
@@ -10,6 +10,9 @@ from maquetador.domain.exceptions.datos_invalidos_exception import DatosInvalido
 from maquetador.domain.vo.datos_del_informe import (
     CategoriaDelInforme,
     DatosDelInforme,
+    DiaDeMasGasto,
+    EstadisticasDelInforme,
+    MesDeTendencia,
     MovimientoDelInforme,
     PresupuestoDelInforme,
     ResumenDelInforme,
@@ -44,10 +47,29 @@ def a_entrada(peticion: pb.MaquetarInformeRequest) -> MaquetarInformeInputDTO:
         for m in d.movimientos
     )
     return MaquetarInformeInputDTO(
-        datos=DatosDelInforme(hogar=d.hogar, resumen=resumen, movimientos=movimientos),
+        datos=DatosDelInforme(
+            hogar=d.hogar,
+            resumen=resumen,
+            movimientos=movimientos,
+            # Módulo 119: un cliente que aún no conoce los campos no los manda (sin la sección, como antes)
+            estadisticas=_estadisticas(d.estadisticas) if d.HasField("estadisticas") else None,
+            estadisticas_no_disponibles=d.estadisticas_no_disponibles,
+        ),
         idioma=peticion.idioma,
         zona_horaria=peticion.zona_horaria,  # ejercicio 2: un cliente que no conoce el campo manda "" (la del servicio)
     )
+
+
+def _estadisticas(e: pb.EstadisticasDelInforme) -> EstadisticasDelInforme:
+    tendencia = tuple(
+        MesDeTendencia(_fecha(m.mes), _decimal(m.gastos), _decimal(m.ingresos), _decimal(m.ahorro)) for m in e.tendencia
+    )
+    dia = (
+        DiaDeMasGasto(e.dia_de_mas_gasto.dia, _decimal(e.dia_de_mas_gasto.gasto_medio))
+        if e.HasField("dia_de_mas_gasto")
+        else None
+    )
+    return EstadisticasDelInforme(tendencia=tendencia, dia_de_mas_gasto=dia)
 
 
 def _decimal(d: pb.Decimal) -> Decimal:

@@ -46,6 +46,22 @@ msgstr "Budget"
 msgid "Gastado"
 msgstr "Spent"
 
+msgid "Los últimos seis meses"
+msgstr "The last six months"
+
+msgid "Mes"
+msgstr "Month"
+
+msgid "Ahorro"
+msgstr "Savings"
+
+#, python-format
+msgid "El día de la semana con más gasto: %(dia)s, %(media)s € de media."
+msgstr "The day of the week with the most spending: %(dia)s, %(media)s € on average."
+
+msgid "Las estadísticas no estaban disponibles al generar este informe."
+msgstr "The statistics were not available when this report was generated."
+
 msgid "Movimientos"
 msgstr "Transactions"
 

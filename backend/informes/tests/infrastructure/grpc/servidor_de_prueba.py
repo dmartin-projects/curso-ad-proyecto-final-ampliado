@@ -22,7 +22,7 @@ class MaquetadorDePrueba(pb_grpc.MaquetadorServiceServicer):
         self.peticiones: list[pb.MaquetarInformeRequest] = []
         self.deadlines: list[float | None] = []  # lo que le quedaba a cada una al llegar
         self.autorizaciones: list[str | None] = []  # la cabecera authorization de cada una
-        self.exige: str | None = None  # si se pone, lo que tiene que traer authorization (si no, UNAUTHENTICATED)
+        self.rechaza: set[str] = set()  # las cabeceras authorization que responde con UNAUTHENTICATED
         self._lock = threading.Lock()
 
     def MaquetarInforme(self, request, context):  # noqa: N802 — el nombre del RPC
@@ -32,8 +32,8 @@ class MaquetadorDePrueba(pb_grpc.MaquetadorServiceServicer):
             autorizacion = dict(context.invocation_metadata()).get("authorization")
             self.autorizaciones.append(autorizacion)
             fallo = self.fallos.pop(0) if self.fallos else None
-        if self.exige is not None and autorizacion != self.exige:
-            context.abort(grpc.StatusCode.UNAUTHENTICATED, "de prueba: no es el secreto")
+        if autorizacion in self.rechaza:
+            context.abort(grpc.StatusCode.UNAUTHENTICATED, "de prueba: el token de servicio no vale")
         if fallo is not None:
             context.abort(fallo, f"de prueba: {fallo.name}")
         time.sleep(self.tarda)

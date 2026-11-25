@@ -1,4 +1,4 @@
-# oauth/domain/enums/scope.py — lo que una aplicación puede pedir (módulo 90)
+# oauth/domain/enums/scope.py — lo que una aplicación puede pedir (módulos 90 y 119)
 #
 # Un scope limita lo que una aplicación puede hacer EN NOMBRE de un usuario. No da permisos: el rol del usuario en
 # el hogar sigue mandando. Lo que la aplicación puede hacer es la intersección de los dos (Actor.limitado_a).
@@ -15,3 +15,6 @@ class Scope(StrEnum):
     GASTOS_ESCRIBIR = "gastos:escribir"
     # Un servicio, en su propio nombre (client credentials): no hay usuario detrás
     OPERACIONES_LEER = "operaciones:leer"
+    # Módulo 119: Django (gastos-backend) llamando a los otros servicios de Gastos. Cada uno, para UNA audiencia
+    MAQUETADOR_MAQUETAR = "maquetador:maquetar"  # pedir un PDF al maquetador (gRPC)
+    ESTADISTICAS_INFORMES = "estadisticas:informes"  # leer el resumen del informe de un hogar en estadísticas

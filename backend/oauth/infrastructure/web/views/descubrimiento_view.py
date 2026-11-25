@@ -1,8 +1,9 @@
-# oauth/infrastructure/web/views/descubrimiento_view.py — /.well-known/openid-configuration (módulos 90 y 92)
+# oauth/infrastructure/web/views/descubrimiento_view.py — /.well-known/openid-configuration (módulos 90, 92 y 119)
 import json
 
 from oauth2_provider.views import ConnectDiscoveryInfoView
 
+from oauth.infrastructure.server.asercion_de_cliente import ALGORITMOS
 from usuarios.domain.services.factores import ACR_MULTIFACTOR, ACR_UN_FACTOR
 
 
@@ -25,5 +26,7 @@ class DescubrimientoView(ConnectDiscoveryInfoView):
         datos["revocation_endpoint"] = self._get_endpoint_url(request, "revoke-token", required=True)
         # Ejercicio 3: dónde pide su código un dispositivo (RFC 8628 §4)
         datos["device_authorization_endpoint"] = self._get_endpoint_url(request, "device-authorization", required=True)
+        # Módulo 119: con qué algoritmos puede firmar un cliente su aserción (private_key_jwt, RFC 8414 §2)
+        datos["token_endpoint_auth_signing_alg_values_supported"] = list(ALGORITMOS)
         respuesta.content = json.dumps(datos)
         return respuesta

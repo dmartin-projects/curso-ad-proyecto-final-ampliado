@@ -2,6 +2,7 @@
 
 import socket
 
+import jwt
 import pytest
 from django.core.cache import cache
 
@@ -38,7 +39,7 @@ def test_ni_de_otro_hogar_ni_de_un_mes_futuro(hogar_con_datos, cliente):
     assert cliente(roles["lector"]).get(url(hogar, "2026-13")).status_code == 404
 
 
-def test_por_grpc(hogar_con_datos, cliente, settings):
+def test_por_grpc(hogar_con_datos, cliente, settings, gastos_backend):
     servidor, servicer, destino = arrancar()
     settings.INFORMES_MAQUETADOR, settings.MAQUETADOR_GRPC_DESTINO = "grpc", destino
     hogar, roles = hogar_con_datos
@@ -49,11 +50,17 @@ def test_por_grpc(hogar_con_datos, cliente, settings):
 
     assert r.status_code == 200 and b"".join(r.streaming_content) == b"%PDF-1.7 de prueba"
     assert servicer.peticiones[0].datos.hogar == "Piso Ruzafa"
-    assert servicer.autorizaciones == ["Bearer secreto-de-los-tests-de-32-caracteres"]  # MAQUETADOR_SECRETO
+    (autorizacion,) = servicer.autorizaciones  # módulo 119: el JWT de gastos-backend para el maquetador
+    claims = jwt.decode(autorizacion.removeprefix("Bearer "), options={"verify_signature": False})
+    assert (claims["client_id"], claims["aud"], claims["scope"]) == (
+        "gastos-backend",
+        "https://maquetador.gastos.internal",
+        "maquetador:maquetar",
+    )
     assert 4.0 < servicer.deadlines[0] <= 6.0  # MAQUETADOR_GRPC_TIMEOUT_VISTA_PREVIA: hay alguien esperando
 
 
-def test_sin_maquetador_503_con_retry_after(hogar_con_datos, cliente, settings):
+def test_sin_maquetador_503_con_retry_after(hogar_con_datos, cliente, settings, gastos_backend):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         settings.MAQUETADOR_GRPC_DESTINO = f"127.0.0.1:{s.getsockname()[1]}"  # nadie escucha

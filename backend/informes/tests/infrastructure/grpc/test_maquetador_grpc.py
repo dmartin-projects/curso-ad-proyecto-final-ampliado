@@ -13,6 +13,7 @@ import pytest
 from django.core.cache import cache
 
 from core.infrastructure.cache.circuit_breaker import CircuitBreaker
+from core.tests.fakes.tokens_de_servicio_fake import TokensDeServicioFake
 from informes.domain.exceptions.maquetador_no_disponible_exception import MaquetadorNoDisponibleException
 from informes.domain.read_models.datos_del_informe import (
     CategoriaDelInforme,
@@ -25,7 +26,7 @@ from informes.infrastructure.grpc import maquetador_grpc
 from informes.infrastructure.grpc.maquetador_grpc import MaquetadorGrpc
 from informes.tests.infrastructure.grpc.servidor_de_prueba import arrancar
 
-SECRETO = "secreto-de-los-tests-de-32-caracteres"
+MAQUETADOR = "https://maquetador.gastos.internal"
 U, D, X = grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.DEADLINE_EXCEEDED, grpc.StatusCode.RESOURCE_EXHAUSTED
 
 
@@ -41,11 +42,12 @@ def servidor():
     s.stop(None)
 
 
-def adapter(destino, *, timeout=5.0, umbral=5, secreto=SECRETO) -> MaquetadorGrpc:
+def adapter(destino, *, timeout=5.0, umbral=5, tokens=None) -> MaquetadorGrpc:
     circuito = CircuitBreaker(
         f"maquetador:{destino}", umbral=umbral, enfriamiento=30, cuentan=(MaquetadorNoDisponibleException,)
     )
-    return MaquetadorGrpc(destino, timeout=timeout, circuito=circuito, secreto=secreto)
+    tokens = tokens or TokensDeServicioFake()
+    return MaquetadorGrpc(destino, timeout=timeout, circuito=circuito, tokens=tokens, audiencia=MAQUETADOR)
 
 
 def datos() -> DatosDelInforme:
@@ -79,6 +81,23 @@ def test_manda_los_datos_tipados_y_junta_los_trozos(servidor):
     assert r.presupuestos[0].porcentaje == 123 and r.por_categoria[0].color == "#1e88e5"
     assert p.datos.movimientos[0].categoria == "Comida"
     assert not p.datos.movimientos[1].HasField("categoria")  # optional: None no es ""
+
+
+def test_modulo_119_las_estadisticas_viajan_en_los_campos_nuevos(servidor):
+    from dataclasses import replace
+
+    from informes.tests.fakes.estadisticas_fake import estadisticas_de_octubre
+
+    servicer, destino = servidor
+    adapter(destino).pdf(replace(datos(), estadisticas=estadisticas_de_octubre()))
+    adapter(destino).pdf(replace(datos(), estadisticas_no_disponibles=True))
+    adapter(destino).pdf(datos())
+
+    con, no_disponibles, sin = (p.datos for p in servicer.peticiones)
+    assert [(m.mes.mes, m.gastos.valor) for m in con.estadisticas.tendencia][-1] == (10, "1254.50")
+    assert (con.estadisticas.dia_de_mas_gasto.dia, con.estadisticas.dia_de_mas_gasto.gasto_medio.valor) == (5, "72.30")
+    assert not no_disponibles.HasField("estadisticas") and no_disponibles.estadisticas_no_disponibles
+    assert not sin.HasField("estadisticas") and not sin.estadisticas_no_disponibles  # como el Django del 118
 
 
 def test_el_deadline_viaja_con_la_llamada(servidor):
@@ -211,23 +230,43 @@ def test_un_proceso_nuevo_no_usa_los_canales_del_padre(servidor, monkeypatch):
     assert canales._canales[destino] is not canal
 
 
-# ── Quién llama ──
-def test_cada_llamada_lleva_el_secreto_tambien_los_reintentos(servidor):
+# ── Quién llama (módulo 119): el token de servicio ──
+def test_cada_llamada_lleva_el_token_de_servicio_tambien_los_reintentos(servidor):
     servicer, destino = servidor
     servicer.fallos = [U, U]
-    adapter(destino).pdf(datos())
-    assert servicer.autorizaciones == [f"Bearer {SECRETO}"] * 3
+    tokens = TokensDeServicioFake()
+    adapter(destino, tokens=tokens).pdf(datos())
+    assert servicer.autorizaciones == ["Bearer token-1"] * 3
+    assert tokens.pedidos == [(MAQUETADOR, frozenset({"maquetador:maquetar"}))]  # su audiencia y su scope
 
 
-def test_un_secreto_que_no_es_el_suyo_es_un_error_de_configuracion(servidor):
-    """UNAUTHENTICATED no es «no disponible»: ni se reintenta ni abre el circuito (un 500 que hay que mirar)."""
+def test_un_token_rechazado_se_tira_y_se_repite_una_vez_con_otro(servidor):
     servicer, destino = servidor
-    servicer.exige = f"Bearer {SECRETO}"
-    a = adapter(destino, umbral=1, secreto="otro")
+    servicer.rechaza = {"Bearer token-1"}
+    tokens = TokensDeServicioFake()
+    assert adapter(destino, tokens=tokens).pdf(datos()) == b"%PDF-1.7 de prueba"
+    assert servicer.autorizaciones == ["Bearer token-1", "Bearer token-2"] and tokens.descartados == ["token-1"]
+
+
+def test_rechazado_dos_veces_es_un_error_de_configuracion(servidor):
+    """Otro emisor, otra audiencia, otra clave en los dos lados: con un token nuevo tampoco. Ni se reintenta más ni
+    abre el circuito (un 500 que hay que mirar)."""
+    servicer, destino = servidor
+    servicer.rechaza = {"Bearer token-1", "Bearer token-2"}
+    a = adapter(destino, umbral=1)
 
     with pytest.raises(grpc.RpcError) as e:
         a.pdf(datos())
 
-    assert e.value.code() is grpc.StatusCode.UNAUTHENTICATED and len(servicer.peticiones) == 1
+    assert e.value.code() is grpc.StatusCode.UNAUTHENTICATED and len(servicer.peticiones) == 2
     assert not a.circuito.abierto
-    assert adapter(destino).pdf(datos()) == b"%PDF-1.7 de prueba"  # con el bueno, sí
+
+
+def test_sin_token_de_servicio_el_maquetador_no_esta_disponible(servidor):
+    servicer, destino = servidor
+    tokens = TokensDeServicioFake()
+    tokens.caido = True
+    with pytest.raises(MaquetadorNoDisponibleException) as e:
+        adapter(destino, tokens=tokens).pdf(datos())
+    assert e.value.motivo.endswith("sin token de servicio")
+    assert servicer.peticiones == []  # ni se llama

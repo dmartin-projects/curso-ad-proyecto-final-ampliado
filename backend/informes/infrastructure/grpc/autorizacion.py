@@ -1,12 +1,13 @@
-# informes/infrastructure/grpc/autorizacion.py — quién llama al maquetador: Django (módulo 118)
+# informes/infrastructure/grpc/autorizacion.py — quién llama al maquetador: Django (módulos 118 y 119)
 #
-# Un client interceptor que añade `authorization: <cabecera()>` a la metadata de cada llamada. `cabecera` es una función
-# y no un valor: hoy devuelve "Bearer <MAQUETADOR_SECRETO>"; en el módulo 119, un JWT de servicio que se renueva solo.
+# Un client interceptor que añade `authorization: <cabecera()>` a la metadata de cada llamada (también a los reintentos
+# de la retryPolicy). `cabecera` es una función: "Bearer <JWT de servicio>", con el token que se renueva solo.
 #
 # 🔎 No es grpc.metadata_call_credentials, que sería lo idiomático: gRPC solo manda call credentials por un canal
 # seguro, y por uno sin TLS la llamada falla con UNAUTHENTICATED «Established channel does not have a sufficient
 # security level to transfer call credential» (comprobado con grpcio 1.85.4; con local_channel_credentials funciona,
-# pero solo hacia 127.0.0.1, no de un contenedor a otro). Con el TLS del módulo 120, call credentials.
+# pero solo hacia 127.0.0.1, no de un contenedor a otro). Con el TLS del módulo 120, call credentials
+# (grpc.metadata_call_credentials sobre las del canal, con grpc.composite_channel_credentials).
 from collections import namedtuple
 from collections.abc import Callable
 

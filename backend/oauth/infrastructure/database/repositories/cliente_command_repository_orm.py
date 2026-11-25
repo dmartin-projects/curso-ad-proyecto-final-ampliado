@@ -1,4 +1,4 @@
-# oauth/infrastructure/database/repositories/cliente_command_repository_orm.py — IClienteCommandRepository con las Application de django-oauth-toolkit (módulo 90)
+# oauth/infrastructure/database/repositories/cliente_command_repository_orm.py — IClienteCommandRepository con las Application de django-oauth-toolkit (módulos 90 y 119)
 from django.db import IntegrityError, transaction
 from oauth2_provider.generators import generate_client_secret
 from oauth2_provider.models import get_application_model
@@ -26,6 +26,9 @@ class ClienteCommandRepositoryORM(IClienteCommandRepository):
 
     def crear(self, cliente: ClienteNuevo) -> Credenciales:
         secreto = generate_client_secret() if cliente.tipo.confidencial else ""
+        # Módulo 119: con claves (private_key_jwt), un secreto que no se enseña y que el servidor no acepta
+        # (ValidadorGastos.authenticate_client): DOT pide uno a un confidencial, pero este cliente no lo tiene
+        visible = "" if cliente.con_claves else secreto
         aplicacion = Application(
             name=cliente.nombre,
             client_type=Application.CLIENT_CONFIDENTIAL if cliente.tipo.confidencial else Application.CLIENT_PUBLIC,
@@ -49,6 +52,10 @@ class ClienteCommandRepositoryORM(IClienteCommandRepository):
         except IntegrityError as e:
             raise ClienteYaExisteException() from e
         ClienteOAuthModel.objects.create(
-            aplicacion=aplicacion, tipo=TipoCliente(cliente.tipo).value, scopes=sorted(cliente.scopes)
+            aplicacion=aplicacion,
+            tipo=TipoCliente(cliente.tipo).value,
+            scopes=sorted(cliente.scopes),
+            audiencias={a: sorted(s) for a, s in cliente.audiencias.items()},
+            jwks=cliente.jwks,
         )
-        return Credenciales(client_id=aplicacion.client_id, client_secret=secreto or None)
+        return Credenciales(client_id=aplicacion.client_id, client_secret=visible or None)

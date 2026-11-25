@@ -1,4 +1,4 @@
-"""GenerarInformeUseCase con fakes (módulo 88)."""
+"""GenerarInformeUseCase con fakes (módulos 88 y 119)."""
 
 from datetime import date
 
@@ -7,6 +7,7 @@ import pytest
 from core.domain.vo.mes import Mes
 from informes.application.generar_informe_use_case.dtos.generar_informe_input_dto import GenerarInformeInputDTO
 from informes.domain.events.informe_generado_event import InformeGeneradoEvent
+from informes.tests.fakes.estadisticas_fake import EstadisticasFake, estadisticas_de_octubre
 
 OCT = Mes(2026, 10)
 
@@ -52,3 +53,35 @@ def test_el_pdf_se_maqueta_con_los_datos_que_da_el_query_port(mundo):
     (datos,) = generar.maquetador.maquetados
     assert datos.hogar == "Hogar 3" and datos.resumen.mes == date(2026, 10, 1)
     assert informe.tamano == len(b"%PDF-1.7 Hogar 3 2026-10")
+
+
+# ── Módulo 119: la sección de estadísticas (otro servicio) y su degradación ──
+def con_estadisticas(mundo, estadisticas):
+    _, generar, _, _ = mundo
+    generar.estadisticas = estadisticas
+    return generar
+
+
+def test_el_informe_lleva_las_estadisticas_del_mes(mundo):
+    estadisticas = EstadisticasFake()
+    generar = con_estadisticas(mundo, estadisticas)
+    generar.ejecutar(GenerarInformeInputDTO(3, OCT, enviar=False))
+    (datos,) = generar.maquetador.maquetados
+    assert estadisticas.pedidas == [(3, OCT)]
+    assert datos.estadisticas == estadisticas_de_octubre() and not datos.estadisticas_no_disponibles
+
+
+def test_si_estadisticas_no_contesta_el_informe_sale_igual_con_la_nota(mundo, caplog):
+    generar = con_estadisticas(mundo, EstadisticasFake(caido=True))
+    informe = generar.ejecutar(GenerarInformeInputDTO(3, OCT, enviar=False))
+    (datos,) = generar.maquetador.maquetados
+    assert informe.id is not None  # el informe, igual
+    assert datos.estadisticas is None and datos.estadisticas_no_disponibles
+    assert "sin estadísticas: de prueba" in caplog.text
+
+
+def test_sin_el_port_ni_seccion_ni_nota(mundo):
+    _, generar, _, _ = mundo
+    generar.ejecutar(GenerarInformeInputDTO(3, OCT, enviar=False))
+    (datos,) = generar.maquetador.maquetados
+    assert datos.estadisticas is None and not datos.estadisticas_no_disponibles

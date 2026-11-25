@@ -1,4 +1,4 @@
-# oauth/domain/services/scopes.py — qué scopes pide cada clase de cliente, y qué significan en un hogar (módulos 90 y 104)
+# oauth/domain/services/scopes.py — qué scopes pide cada clase de cliente, y qué significan en un hogar (módulos 90, 104 y 119)
 from collections.abc import Iterable
 
 from core.domain.enums.rol import Rol
@@ -7,7 +7,7 @@ from oauth.domain.enums.scope import Scope
 IDENTIDAD = frozenset({Scope.OPENID, Scope.PROFILE, Scope.EMAIL})
 DE_LA_API = frozenset({Scope.GASTOS_LEER, Scope.GASTOS_ESCRIBIR})
 DEL_USUARIO = IDENTIDAD | DE_LA_API
-DE_SERVICIO = frozenset({Scope.OPERACIONES_LEER})
+DE_SERVICIO = frozenset({Scope.OPERACIONES_LEER, Scope.MAQUETADOR_MAQUETAR, Scope.ESTADISTICAS_INFORMES})
 
 # Lo máximo que cada scope permite en un hogar. Ninguno llega a ADMIN: invitar, expulsar, cambiar roles o borrar el
 # hogar no se delega a una aplicación, por muchos scopes que pida.

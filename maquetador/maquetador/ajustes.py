@@ -1,24 +1,22 @@
 # maquetador/ajustes.py — configuración por variables de entorno MAQUETADOR_… (o un .env junto a pyproject.toml), con
-# pydantic-settings (módulo 118). Solo la leen el composition root y la infraestructura.
+# pydantic-settings (módulos 118 y 119). Solo la leen el composition root y la infraestructura.
 from functools import lru_cache
 
-from pydantic import SecretStr, model_validator
+from pydantic import AnyHttpUrl
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
-# El secreto de .env.example y compose.servicios.yaml: está en el repositorio, así que solo vale en desarrollo
-SECRETO_DE_DESARROLLO = "desarrollo-no-es-un-secreto"
 
 
 class Ajustes(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_prefix="MAQUETADOR_", extra="ignore")
 
-    # "desarrollo" solo donde lo dice .env.example o compose.servicios.yaml; sin decir nada, el entorno es de verdad y
-    # se exige un secreto de verdad
-    entorno: str = "produccion"
-    # Quién puede pedir PDF: quien manda `authorization: Bearer <secreto>` (infrastructure/security). Sin valor por
-    # defecto: sin él, el servicio no arranca. Un secreto compartido, estático y (sin TLS) en claro: la identidad de
-    # servicio de verdad, un JWT por llamada, llega en el 119, y mTLS en el 120
-    secreto: SecretStr
+    # Quién puede pedir PDF (módulo 119): quien manda un JWT de servicio (RFC 9068) del authorization server de Gastos,
+    # con `aud` = `audiencia` y el scope maquetador:maquetar (infrastructure/security). El emisor y su JWKS no tienen
+    # valor por defecto: sin ellos, el servicio no arranca (no hay un «sin autenticación»)
+    emisor: (
+        str  # el `iss` exacto: el OAUTH_ISSUER de Django (el público, aunque las claves se pidan por la red interna)
+    )
+    jwks_url: AnyHttpUrl  # sus claves públicas, por la red interna: http://web:8000/api/oauth/.well-known/jwks.json
+    audiencia: str = "https://maquetador.gastos.internal"  # el `resource` que pide Django: el `aud` de sus tokens
     # Dónde escucha el servidor gRPC. Por defecto, solo en este equipo; en un contenedor, 0.0.0.0:50051, y Compose lo
     # deja en una red interna sin publicar el puerto (compose.servicios.yaml)
     direccion: str = "127.0.0.1:50051"
@@ -30,21 +28,9 @@ class Ajustes(BaseSettings):
     # empezar uno que nadie va a recibir quita CPU a los que sí
     tiempo_minimo: float = 2.0
     trozo: int = 64 * 1024  # bytes por mensaje del stream
-    # Reflection (grpcurl sin el .proto): enseña el contrato entero. Solo en desarrollo (.env.example), y con el secreto
+    # Reflection (grpcurl sin el .proto): enseña el contrato entero. Solo en desarrollo (.env.example), y con un token
     reflection: bool = False
     zona_horaria: str = "Europe/Madrid"  # la del «Generado el …», como TIME_ZONE de Django
-
-    @model_validator(mode="after")
-    def _secreto_de_verdad(self) -> "Ajustes":
-        """Fuera de desarrollo, ni el secreto del repositorio ni uno corto: el servicio no llega a arrancar."""
-        if self.entorno != "desarrollo":
-            secreto = self.secreto.get_secret_value()
-            if secreto == SECRETO_DE_DESARROLLO:
-                raise ValueError("MAQUETADOR_SECRETO: el de desarrollo (está en el repositorio) fuera de desarrollo")
-            if len(secreto) < 32:
-                # uno bueno: python -c "import secrets; print(secrets.token_urlsafe(32))"
-                raise ValueError("MAQUETADOR_SECRETO: al menos 32 caracteres")
-        return self
 
 
 @lru_cache

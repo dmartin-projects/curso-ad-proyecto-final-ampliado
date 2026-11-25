@@ -37,6 +37,7 @@ JWT_REFRESH_COOKIE["secure"] = True  # módulo 35
 # ── Authorization server (módulo 90): sin valores por defecto, que no se despliegue con los de desarrollo ──
 OAUTH_ISSUER = env("OAUTH_ISSUER")  # https://gastos.tudominio.com/api/oauth
 OAUTH2_PROVIDER.update(urls_del_emisor(OAUTH_ISSUER))
+CLIENTE_DE_SERVICIO = cliente_de_servicio(OAUTH_ISSUER)  # módulo 119 (OAUTH_TOKEN_URL_INTERNA: http://web:8000/…)
 ASISTENTE_MCP_URL = f"{FRONTEND_URL}/api/mcp"  # módulo 104: el mismo origen que el authorization server
 OAUTH2_PROVIDER["OIDC_RSA_PRIVATE_KEY"] = env.str("OIDC_RSA_PRIVATE_KEY", multiline=True)
 # (OIDC_RSA_PRIVATE_KEYS_INACTIVE, el de base.py: vacío salvo mientras se rota la clave, ejercicio 2 y runbook)
@@ -118,12 +119,14 @@ MAILERS = {
 IA_API_KEY = env("IA_API_KEY")
 
 # ── Informes (módulo 118): en producción, el PDF lo hace Django ──
-# El maquetador por gRPC solo se autentica con un secreto compartido que, sin TLS, viaja en claro: en este módulo existe
-# solo en desarrollo. Entra en producción con el JWT de servicio (119) y mTLS (120)
+# Las llamadas al maquetador ya llevan un JWT de servicio (119), pero sin TLS ese token viaja en claro por la red
+# interna: el maquetador y la sección de estadísticas entran en producción con mTLS (120)
 if INFORMES_MAQUETADOR != "local":
-    raise ImproperlyConfigured("INFORMES_MAQUETADOR: en producción, local (el maquetador aún no tiene mTLS ni JWT)")
-if MAQUETADOR_SECRETO == "desarrollo-no-es-un-secreto":  # el de .env.example: está en el repositorio
-    raise ImproperlyConfigured("MAQUETADOR_SECRETO: el de desarrollo, en producción")
+    raise ImproperlyConfigured("INFORMES_MAQUETADOR: en producción, local (el maquetador aún no tiene mTLS)")
+if INFORMES_ESTADISTICAS_URL:
+    raise ImproperlyConfigured(
+        "INFORMES_ESTADISTICAS_URL: en producción, vacía (el token de servicio no viaja sin TLS hasta el 120)"
+    )
 
 # ── Logs en JSON (módulo 30) ──
 LOGGING["handlers"]["consola"]["formatter"] = "json"

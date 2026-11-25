@@ -7700,6 +7700,10 @@ components:
             gastos:escribir: Apuntar movimientos en tus hogares
             operaciones:leer: Ver el estado de las colas y los procesos (solo servicios
               internos)
+            maquetador:maquetar: Pedir el PDF de un informe al maquetador (solo servicios
+              internos)
+            estadisticas:informes: Leer el resumen del informe de un hogar en estadísticas
+              (solo servicios internos)
         clientCredentials:
           tokenUrl: /api/oauth/token/
           scopes:
@@ -7710,3 +7714,7 @@ components:
             gastos:escribir: Apuntar movimientos en tus hogares
             operaciones:leer: Ver el estado de las colas y los procesos (solo servicios
               internos)
+            maquetador:maquetar: Pedir el PDF de un informe al maquetador (solo servicios
+              internos)
+            estadisticas:informes: Leer el resumen del informe de un hogar en estadísticas
+              (solo servicios internos)

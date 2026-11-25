@@ -76,6 +76,21 @@
     </table>
   {% endif %}
 
+  {% if estadisticas %}
+    <h2>{{ _("Los últimos seis meses") }}</h2>
+    <table class="datos">
+      <thead><tr><th>{{ _("Mes") }}</th><th class="num">{{ _("Gastos") }}</th><th class="num">{{ _("Ingresos") }}</th><th class="num">{{ _("Ahorro") }}</th></tr></thead>
+      {% for m in estadisticas.tendencia %}
+        <tr><td>{{ f.mes(m.mes) }}</td><td class="num">{{ f.importe(m.gastos) }} €</td><td class="num">{{ f.importe(m.ingresos) }} €</td><td class="num">{{ f.importe(m.ahorro) }} €</td></tr>
+      {% endfor %}
+    </table>
+    {% if estadisticas.dia_de_mas_gasto %}
+      <p>{{ _("El día de la semana con más gasto: %(dia)s, %(media)s € de media.", dia=f.dia_de_la_semana(estadisticas.dia_de_mas_gasto.dia), media=f.importe(estadisticas.dia_de_mas_gasto.gasto_medio)) }}</p>
+    {% endif %}
+  {% elif estadisticas_no_disponibles %}
+    <p class="sub">{{ _("Las estadísticas no estaban disponibles al generar este informe.") }}</p>
+  {% endif %}
+
   <h2>{{ _("Movimientos") }}</h2>
   {#- grupos: los movimientos consecutivos de la misma categoría (como {% regroup %}; el groupby de Jinja ordena) #}
   {% for categoria, movimientos in grupos %}

@@ -72,6 +72,21 @@
     </table>
   {% endif %}
 
+  {% if estadisticas %}
+    <h2>{% translate "Los últimos seis meses" %}</h2>
+    <table class="datos">
+      <thead><tr><th>{% translate "Mes" %}</th><th class="num">{% translate "Gastos" %}</th><th class="num">{% translate "Ingresos" %}</th><th class="num">{% translate "Ahorro" %}</th></tr></thead>
+      {% for m in estadisticas.tendencia %}
+        <tr><td>{{ m.mes|date:"F Y"|capfirst }}</td><td class="num">{{ m.gastos|floatformat:"2g" }} €</td><td class="num">{{ m.ingresos|floatformat:"2g" }} €</td><td class="num">{{ m.ahorro|floatformat:"2g" }} €</td></tr>
+      {% endfor %}
+    </table>
+    {% if estadisticas.dia_de_mas_gasto %}
+      <p>{% blocktranslate with dia=dia_de_mas_gasto media=estadisticas.dia_de_mas_gasto.gasto_medio|floatformat:"2g" %}El día de la semana con más gasto: {{ dia }}, {{ media }} € de media.{% endblocktranslate %}</p>
+    {% endif %}
+  {% elif estadisticas_no_disponibles %}
+    <p class="sub">{% translate "Las estadísticas no estaban disponibles al generar este informe." %}</p>
+  {% endif %}
+
   <h2>{% translate "Movimientos" %}</h2>
   {% regroup movimientos by categoria as grupos %}
   {% for grupo in grupos %}

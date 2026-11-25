@@ -47,6 +47,11 @@
 	handle @vercel {
 		# Para Django, UNA sola IP: la del navegador (NUM_PROXIES = 1). Sin esto, Caddy pondría la de quien le
 		# conecta (Vercel) y el throttling contaría a todos los usuarios como uno.
+		# Módulo 119: los endpoints internos de estadísticas son para otros servicios, por la red interna (Django
+		# llama a estadisticas-api:8000). Desde fuera ni existen, además de pedir un JWT de servicio
+		handle /estadisticas/v1/interno/* {
+			respond 404
+		}
 		handle /estadisticas/* {
 			reverse_proxy {args[1]} {
 				header_up X-Forwarded-For {http.request.header.X-Real-IP}

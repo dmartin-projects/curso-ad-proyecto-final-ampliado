@@ -3,9 +3,9 @@
 # Tres servicios en el mismo puerto: el del maquetador, el de salud (grpc.health.v1: SERVING / NOT_SERVING, lo que
 # consultan el healthcheck de Docker, grpcurl o un balanceador) y, solo en desarrollo, reflection.
 #
-# Quién llama: un secreto compartido en la metadata (infrastructure/security/secreto_compartido.py). Sin TLS todavía: en
-# este módulo el servicio solo existe en desarrollo, en una red interna de Docker y sin puerto publicado. El JWT de
-# servicio (119) sustituye al secreto, y mTLS (120) cifra el canal y autentica la conexión.
+# Quién llama (módulo 119): un JWT de servicio en la metadata, comprobado con el JWKS del authorization server de Gastos
+# (infrastructure/security/token_de_servicio.py). Sin TLS todavía: el servicio va en una red interna de Docker y sin
+# puerto publicado, y mTLS (120) cifra el canal y autentica también la conexión.
 import asyncio
 import logging
 import signal
@@ -21,7 +21,8 @@ from maquetador.infrastructure import container
 from maquetador.infrastructure.grpc.generado.gastos.maquetador.v1 import maquetador_pb2 as pb
 from maquetador.infrastructure.grpc.generado.gastos.maquetador.v1 import maquetador_pb2_grpc as pb_grpc
 from maquetador.infrastructure.grpc.maquetador_servicer import MaquetadorServicer
-from maquetador.infrastructure.security.secreto_compartido import SecretoCompartido
+from maquetador.infrastructure.security.token_de_servicio import TokenDeServicio
+from maquetador.infrastructure.security.validador_de_tokens import ValidadorDeTokens
 from maquetador.infrastructure.telemetry import telemetria
 
 logger = logging.getLogger(__name__)
@@ -30,14 +31,16 @@ PARADA = 10.0  # s: lo que se deja terminar a las llamadas en curso al parar (Do
 
 
 def crear_servidor(
-    a: Ajustes, maquetar: Callable[[], IMaquetarInformeUseCase]
+    a: Ajustes, maquetar: Callable[[], IMaquetarInformeUseCase], validador: ValidadorDeTokens | None = None
 ) -> tuple[grpc.aio.Server, health.aio.HealthServicer, int]:
-    """El servidor montado y sin arrancar, con el puerto en el que escucha (con "…:0", uno libre: los tests)."""
+    """El servidor montado y sin arrancar, con el puerto en el que escucha (con "…:0", uno libre: los tests).
+    `validador`: el de los tokens (por defecto, contra el JWKS de `a.jwks_url`; los tests pasan uno con sus claves)."""
+    validador = validador or container.validador_de_tokens()
     servidor = grpc.aio.server(
         # Load shedding: con `concurrentes` llamadas en curso, la siguiente recibe RESOURCE_EXHAUSTED sin esperar
         maximum_concurrent_rpcs=a.concurrentes,
         # Primero la traza (también la de una llamada rechazada) y después quién llama
-        interceptors=[*telemetria.interceptores(), SecretoCompartido(a.secreto.get_secret_value())],
+        interceptors=[*telemetria.interceptores(), TokenDeServicio(validador)],
     )
     servicer = MaquetadorServicer(maquetar, tiempo_minimo=a.tiempo_minimo, trozo=a.trozo)
     pb_grpc.add_MaquetadorServiceServicer_to_server(servicer, servidor)

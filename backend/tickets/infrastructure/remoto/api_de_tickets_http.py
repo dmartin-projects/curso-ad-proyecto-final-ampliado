@@ -1,4 +1,5 @@
-# tickets/infrastructure/remoto/api_de_tickets_http.py — IApiDeTickets por HTTP, firmado (módulo 86b)
+# tickets/infrastructure/remoto/api_de_tickets_http.py — IApiDeTickets por HTTP, firmado (módulo 86b); o, en el
+# ejercicio 3 del 119, con un token de client credentials (la Lambda, cliente tickets-lambda, con private_key_jwt)
 import json
 
 import httpx
@@ -15,14 +16,20 @@ class ApiDeTicketsHttp(IApiDeTickets):
     """La Lambda habla con la API como un webhook: cada petición, firmada (HMAC) con un secreto que comparten. Los
     4xx y 5xx se propagan (raise_for_status): el mensaje se marca como fallido y SQS lo vuelve a entregar."""
 
-    def __init__(self, *, origen: str, secreto: str, cliente: httpx.Client | None = None):
-        self.origen, self.secreto = origen.rstrip("/"), secreto
+    def __init__(
+        self, *, origen: str, secreto: str = "", auth: httpx.Auth | None = None, cliente: httpx.Client | None = None
+    ):
+        self.origen, self.secreto, self.auth = origen.rstrip("/"), secreto, auth
         self.http = cliente or httpx.Client(timeout=TIEMPO)
 
     def _post(self, ruta: str, cuerpo: dict) -> httpx.Response:
         datos = json.dumps(cuerpo, separators=(",", ":")).encode()
-        firma = cabeceras(self.secreto, "POST", ruta, datos)
-        r = self.http.post(self.origen + ruta, content=datos, headers={"Content-Type": "application/json", **firma})
+        # Ejercicio 3 del 119: con `auth` (AuthDeServicio), el token en vez de la firma
+        firma = {} if self.auth is not None else cabeceras(self.secreto, "POST", ruta, datos)
+        cabeceras_ = {"Content-Type": "application/json", **firma}
+        r = self.http.post(
+            self.origen + ruta, content=datos, headers=cabeceras_, auth=self.auth or httpx.USE_CLIENT_DEFAULT
+        )
         r.raise_for_status()
         return r
 

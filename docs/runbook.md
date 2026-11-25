@@ -107,6 +107,16 @@ Los ID tokens del *authorization server* van firmados con `OIDC_RSA_PRIVATE_KEY`
 
 Los access y refresh tokens no cambian: son opacos (no van firmados). **Si la clave se filtró**, ve directo al paso 3 con una clave nueva. Eso no anula la vieja al instante en todas partes: un cliente que guarda el JWKS en caché deja de aceptarla cuando vuelve a pedirlo (al ver un token con el `kid` nuevo o al caducar su caché). Hasta entonces, como mucho una hora (`max-age=3600`), aceptaría un ID token firmado con la clave filtrada; si no puedes asumirlo, reinicia tus propios clientes y avisa a los de terceros. `gastos-cli` no guarda el JWKS: lo pide en cada `login`.
 
+## Rotar la clave de gastos-backend (módulo 119, ejercicio 2)
+
+Django llama al maquetador y a estadísticas como el cliente `gastos-backend`, con `private_key_jwt`: firma sus aserciones con `GASTOS_BACKEND_CLAVE_OAUTH` (la privada, en SSM) y el *authorization server* guarda solo las públicas, varias a la vez (cada una con su `kid`). Para cambiarla sin que ninguna petición de token falle, en tres pasos:
+
+1. **Publicar la nueva.** `uv run python manage.py generar_clave_de_servicio --jwks nueva.jwks.json` (en tu máquina: la línea `GASTOS_BACKEND_CLAVE_OAUTH=…` que escribe, aparte) y, en el entorno, `docker compose exec web python manage.py claves_de_cliente gastos-backend --anadir nueva.jwks.json`. El servidor acepta las dos; Django sigue firmando con la vieja.
+2. **Firmar con la nueva.** `sops edit infra/secretos/produccion.env` (la nueva en `GASTOS_BACKEND_CLAVE_OAUTH`), `infra/aws/subir-secretos.sh produccion` y desplegar. Mientras los procesos se reinician, unos firman con la vieja y otros con la nueva: las dos valen.
+3. **Retirar la vieja**, cuando ya no quede ningún proceso con ella: `manage.py claves_de_cliente gastos-backend --retirar <kid viejo>` (sin argumentos, lista los `kid`; el de cada clave, en la cabecera de sus aserciones). No deja retirar la última.
+
+Los tokens ya emitidos no cambian: los firma el servidor (con la clave de OIDC), no el cliente. **Si la privada se filtró**, añade la nueva y retira la vieja en el acto (paso 3 justo después del 1, y despliega): mientras, quien la tenga podría pedir tokens de servicio (de 5 minutos).
+
 ## Rotar la clave de los secretos TOTP (módulo 92)
 
 Los secretos de la verificación en dos pasos están cifrados en la base de datos con `MFA_CLAVES` (Fernet: cifra la primera, descifran todas). Una copia de la base de datos sin la clave no sirve para generar códigos. Para cambiarla, sin que nadie se quede fuera:

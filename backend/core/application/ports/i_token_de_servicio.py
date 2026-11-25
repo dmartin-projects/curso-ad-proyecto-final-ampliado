@@ -10,9 +10,10 @@ class ITokenDeServicio(ABC):
     TokenDeServicioRechazadoException si el servidor de autorización dice que no (un error de configuración)."""
 
     @abstractmethod
-    def token(self, audiencia: str, scopes: frozenset[str]) -> str:
-        """Un token vigente para `audiencia` con `scopes`: el que se tiene si aún vale, o uno nuevo."""
+    def token(self, audiencia: str | None, scopes: frozenset[str]) -> str:
+        """Un token vigente para `audiencia` con `scopes`: el que se tiene si aún vale, o uno nuevo. Sin audiencia
+        (ejercicio 3 del 119), uno para la API de Django: opaco, como el de cualquier cliente sin audiencias."""
 
     @abstractmethod
-    def descartar(self, audiencia: str, scopes: frozenset[str], token: str) -> None:
+    def descartar(self, audiencia: str | None, scopes: frozenset[str], token: str) -> None:
         """El servicio ha dicho que `token` ya no vale (401 invalid_token): el siguiente token() pide otro."""

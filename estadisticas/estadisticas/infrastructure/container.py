@@ -20,6 +20,12 @@ from fastapi import Depends
 from sqlalchemy.orm import Session
 
 from estadisticas.ajustes import ajustes
+from estadisticas.application.borrar_proyeccion_del_hogar_use_case.borrar_proyeccion_del_hogar_use_case import (
+    BorrarProyeccionDelHogarUseCase,
+)
+from estadisticas.application.borrar_proyeccion_del_hogar_use_case.i_borrar_proyeccion_del_hogar_use_case import (
+    IBorrarProyeccionDelHogarUseCase,
+)
 from estadisticas.application.obtener_dias_semana_use_case.i_obtener_dias_semana_use_case import (
     IObtenerDiasSemanaUseCase,
 )
@@ -67,6 +73,9 @@ from estadisticas.infrastructure.database.repositories.progreso_command_reposito
     ProgresoCommandRepositorySQL,
 )
 from estadisticas.infrastructure.database.repositories.progreso_query_service_sql import ProgresoQueryServiceSQL
+from estadisticas.infrastructure.database.repositories.proyeccion_del_hogar_command_repository_sql import (
+    ProyeccionDelHogarCommandRepositorySQL,
+)
 from estadisticas.infrastructure.database.repositories.sesion_cerrada_command_repository_sql import (
     SesionCerradaCommandRepositorySQL,
 )
@@ -77,6 +86,7 @@ from estadisticas.infrastructure.database.unidad_de_trabajo_sql import UnidadDeT
 from estadisticas.infrastructure.messaging.aparcados_kafka import AparcadosKafka
 from estadisticas.infrastructure.messaging.grupo_kafka import GrupoKafka
 from estadisticas.infrastructure.security.claves_de_django import ClavesDeDjango
+from estadisticas.infrastructure.security.introspeccion import Introspeccion
 from estadisticas.infrastructure.security.token_de_servicio import ValidadorDeServicio
 from estadisticas.infrastructure.telemetry.trazas_otel import TrazasOTel
 
@@ -157,6 +167,20 @@ def obtener_resumen_informe(s: Sesion, r: Reloj) -> IObtenerResumenInformeUseCas
     """Módulo 119: para Django (el informe del día 1), por /v1/interno/."""
     return ObtenerResumenInformeUseCase(
         movimientos=MovimientoQueryServiceSQL(s), progreso=ProgresoQueryServiceSQL(s), reloj=r
+    )
+
+
+def introspeccion() -> Introspeccion:
+    """Ejercicio 1 del 119: preguntar al authorization server por un token (operaciones de alto riesgo)."""
+    a = ajustes()
+    return Introspeccion(a.oauth_introspeccion_url, a.oauth_client_id, a.oauth_client_secret.get_secret_value())
+
+
+def borrar_proyeccion_del_hogar() -> IBorrarProyeccionDelHogarUseCase:
+    """Ejercicio 1 del 119: un use case de comando que pide la API (su propia sesión: la de la unidad de trabajo)."""
+    s = sesiones.sesion()
+    return BorrarProyeccionDelHogarUseCase(
+        uow=UnidadDeTrabajoSQL(s), proyeccion=ProyeccionDelHogarCommandRepositorySQL(s)
     )
 
 

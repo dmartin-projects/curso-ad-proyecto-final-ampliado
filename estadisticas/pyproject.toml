@@ -96,4 +96,5 @@ modules = [
     "estadisticas.application.obtener_dias_semana_use_case",
     "estadisticas.application.obtener_sin_revisar_use_case",
     "estadisticas.application.obtener_resumen_informe_use_case",
+    "estadisticas.application.borrar_proyeccion_del_hogar_use_case", # ejercicio 1 del 119
 ]

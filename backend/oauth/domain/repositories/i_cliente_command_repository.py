@@ -1,4 +1,4 @@
-# oauth/domain/repositories/i_cliente_command_repository.py — las aplicaciones registradas (módulo 90)
+# oauth/domain/repositories/i_cliente_command_repository.py — las aplicaciones registradas (módulos 90 y 119)
 from abc import ABC, abstractmethod
 
 from oauth.domain.bo.cliente_nuevo import ClienteNuevo
@@ -14,3 +14,11 @@ class IClienteCommandRepository(ABC):
     @abstractmethod
     def crear(self, cliente: ClienteNuevo) -> Credenciales:
         """El client_id (el pedido o uno aleatorio) y, si es confidencial, un secreto nuevo que no se vuelve a ver."""
+
+    # Ejercicio 2 del 119: las claves públicas de un cliente (private_key_jwt), para rotarlas
+    @abstractmethod
+    def jwks(self, client_id: str) -> dict | None:
+        """Su JWKS registrado; None si no tiene claves. ClienteNoEncontradoException si no existe."""
+
+    @abstractmethod
+    def guardar_jwks(self, client_id: str, jwks: dict) -> None: ...

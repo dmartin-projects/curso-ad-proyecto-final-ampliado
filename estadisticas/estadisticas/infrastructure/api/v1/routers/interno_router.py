@@ -10,6 +10,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
+from estadisticas.application.borrar_proyeccion_del_hogar_use_case.dtos.borrar_proyeccion_del_hogar_input_dto import (
+    BorrarProyeccionDelHogarInputDTO,
+)
+from estadisticas.application.borrar_proyeccion_del_hogar_use_case.i_borrar_proyeccion_del_hogar_use_case import (
+    IBorrarProyeccionDelHogarUseCase,
+)
 from estadisticas.application.obtener_resumen_informe_use_case.dtos.obtener_resumen_informe_input_dto import (
     ObtenerResumenInformeInputDTO,
 )
@@ -17,7 +23,8 @@ from estadisticas.application.obtener_resumen_informe_use_case.i_obtener_resumen
     IObtenerResumenInformeUseCase,
 )
 from estadisticas.infrastructure import container
-from estadisticas.infrastructure.api.dependencies.servicio_actual import servicio_con
+from estadisticas.infrastructure.api.dependencies.servicio_actual import servicio_con, servicio_con_introspeccion
+from estadisticas.infrastructure.api.v1.schemas.proyeccion_borrada_schema import ProyeccionBorrada
 from estadisticas.infrastructure.api.v1.schemas.resumen_informe_schema import ResumenInforme
 from estadisticas.infrastructure.security.token_de_servicio import Servicio
 
@@ -45,3 +52,14 @@ def resumen_informe(
     )
     dto = caso.ejecutar(ObtenerResumenInformeInputDTO(hogar_id=hogar_id, mes=mes))
     return ResumenInforme.model_validate(dto, from_attributes=True)
+
+
+@router.delete("/hogares/{hogar_id}/proyeccion", response_model=ProyeccionBorrada)
+def borrar_proyeccion(
+    hogar_id: int,
+    servicio: Annotated[Servicio, Depends(servicio_con_introspeccion("estadisticas:purgar"))],
+    caso: Annotated[IBorrarProyeccionDelHogarUseCase, Depends(container.borrar_proyeccion_del_hogar)],
+) -> ProyeccionBorrada:
+    """Ejercicio 1 del 119: borra todo lo de un hogar. De alto riesgo: el token, además, por introspección."""
+    dto = caso.ejecutar(BorrarProyeccionDelHogarInputDTO(hogar_id=hogar_id, pedido_por=servicio.client_id))
+    return ProyeccionBorrada.model_validate(dto, from_attributes=True)

@@ -28,5 +28,7 @@ class DescubrimientoView(ConnectDiscoveryInfoView):
         datos["device_authorization_endpoint"] = self._get_endpoint_url(request, "device-authorization", required=True)
         # Módulo 119: con qué algoritmos puede firmar un cliente su aserción (private_key_jwt, RFC 8414 §2)
         datos["token_endpoint_auth_signing_alg_values_supported"] = list(ALGORITMOS)
+        # Ejercicio 1 del 119: dónde pregunta un resource server si un token sigue vivo (RFC 7662, RFC 8414 §2)
+        datos["introspection_endpoint"] = self._get_endpoint_url(request, "introspect", required=True)
         respuesta.content = json.dumps(datos)
         return respuesta

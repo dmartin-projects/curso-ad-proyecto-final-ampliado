@@ -7704,6 +7704,12 @@ components:
               internos)
             estadisticas:informes: Leer el resumen del informe de un hogar en estadísticas
               (solo servicios internos)
+            estadisticas:purgar: Borrar las estadísticas de un hogar (solo servicios
+              internos)
+            introspection: Preguntar si un token sigue vivo (RFC 7662; solo resource
+              servers internos)
+            tickets:leer: Reclamar y entregar la lectura de un ticket (solo la Lambda
+              de los tickets)
         clientCredentials:
           tokenUrl: /api/oauth/token/
           scopes:
@@ -7718,3 +7724,9 @@ components:
               internos)
             estadisticas:informes: Leer el resumen del informe de un hogar en estadísticas
               (solo servicios internos)
+            estadisticas:purgar: Borrar las estadísticas de un hogar (solo servicios
+              internos)
+            introspection: Preguntar si un token sigue vivo (RFC 7662; solo resource
+              servers internos)
+            tickets:leer: Reclamar y entregar la lectura de un ticket (solo la Lambda
+              de los tickets)

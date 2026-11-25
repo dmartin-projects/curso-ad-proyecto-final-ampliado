@@ -23,3 +23,21 @@ def validar_jwks(jwks: dict) -> dict:
             raise JwksNoValidoException()
         kids.add(kid)
     return {"keys": claves}
+
+
+# ── Ejercicio 2 del 119: rotar sin cortes (añadir la nueva, que el cliente firme con ella, retirar la vieja) ──
+def con_clave(jwks: dict | None, nuevas: dict) -> dict:
+    """Las claves de ahora más las de `nuevas`. Un kid que ya está es un error, no un reemplazo silencioso."""
+    claves = [*(jwks or {}).get("keys", []), *validar_jwks(nuevas)["keys"]]
+    return validar_jwks({"keys": claves})
+
+
+def sin_clave(jwks: dict | None, kid: str) -> dict:
+    """Las claves de ahora sin la del `kid`. Ni una que no está, ni la última (el cliente se quedaría sin entrar)."""
+    claves = (jwks or {}).get("keys", [])
+    quedan = [c for c in claves if c.get("kid") != kid]
+    if len(quedan) == len(claves):
+        raise JwksNoValidoException(f"El cliente no tiene la clave {kid}.")
+    if not quedan:
+        raise JwksNoValidoException("Es su última clave: añade antes la nueva (con ninguna, el cliente no entra).")
+    return {"keys": quedan}

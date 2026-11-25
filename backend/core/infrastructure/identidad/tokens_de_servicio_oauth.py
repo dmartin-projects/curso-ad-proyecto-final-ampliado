@@ -56,7 +56,7 @@ class TokensDeServicioOAuth(ITokenDeServicio):
         self._transporte, self._reloj, self._azar = transporte, reloj, azar
         self._pid, self._guardados, self._cerrojos, self._cerrojo = None, {}, {}, threading.Lock()
 
-    def token(self, audiencia: str, scopes: frozenset[str]) -> str:
+    def token(self, audiencia: str | None, scopes: frozenset[str]) -> str:
         clave = (audiencia, frozenset(scopes))
         guardado = self._vigente(clave)
         if guardado is not None:
@@ -74,7 +74,7 @@ class TokensDeServicioOAuth(ITokenDeServicio):
             self._guardados[clave] = nuevo
             return nuevo.token
 
-    def descartar(self, audiencia: str, scopes: frozenset[str], token: str) -> None:
+    def descartar(self, audiencia: str | None, scopes: frozenset[str], token: str) -> None:
         clave = (audiencia, frozenset(scopes))
         with self._cerrojo_de(clave):
             guardado = self._guardados.get(clave)
@@ -111,14 +111,15 @@ class TokensDeServicioOAuth(ITokenDeServicio):
         cabecera = {"typ": "client-authentication+jwt", "kid": self._kid}
         return jwt.encode(claims, self._clave, algorithm=self._alg, headers=cabecera)
 
-    def _pedir(self, audiencia: str, scopes: frozenset[str]) -> _Guardado:
+    def _pedir(self, audiencia: str | None, scopes: frozenset[str]) -> _Guardado:
         datos = {
             "grant_type": "client_credentials",
             "scope": " ".join(sorted(scopes)),
-            "resource": audiencia,  # RFC 8707: el servicio al que se va a llamar (el `aud` del token)
             "client_assertion_type": TIPO_ASERCION,
             "client_assertion": self._asercion(),
         }
+        if audiencia:  # RFC 8707: el servicio al que se va a llamar (el `aud` del token)
+            datos["resource"] = audiencia
         try:
             with httpx.Client(transport=self._transporte, timeout=self.timeout) as http:
                 respuesta = http.post(self.token_url, data=datos)

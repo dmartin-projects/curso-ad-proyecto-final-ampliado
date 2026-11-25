@@ -10,7 +10,7 @@ from core.application.ports.i_token_de_servicio import ITokenDeServicio
 
 
 class AuthDeServicio(httpx.Auth):
-    def __init__(self, tokens: ITokenDeServicio, audiencia: str, scopes: frozenset[str]):
+    def __init__(self, tokens: ITokenDeServicio, audiencia: str | None, scopes: frozenset[str]):
         self.tokens, self.audiencia, self.scopes = tokens, audiencia, frozenset(scopes)
 
     def auth_flow(self, request: httpx.Request):

@@ -5,6 +5,7 @@ from oauth2_provider.models import get_application_model
 
 from oauth.domain.bo.cliente_nuevo import ClienteNuevo
 from oauth.domain.enums.tipo_cliente import TipoCliente
+from oauth.domain.exceptions.cliente_no_encontrado_exception import ClienteNoEncontradoException
 from oauth.domain.exceptions.cliente_ya_existe_exception import ClienteYaExisteException
 from oauth.domain.repositories.i_cliente_command_repository import IClienteCommandRepository
 from oauth.domain.vo.credenciales import Credenciales
@@ -59,3 +60,13 @@ class ClienteCommandRepositoryORM(IClienteCommandRepository):
             jwks=cliente.jwks,
         )
         return Credenciales(client_id=aplicacion.client_id, client_secret=visible or None)
+
+    # ── Ejercicio 2 del 119 ──
+    def jwks(self, client_id):
+        cliente = ClienteOAuthModel.objects.select_for_update().filter(aplicacion__client_id=client_id).first()
+        if cliente is None:  # (select_for_update: dos rotaciones a la vez, una detrás de otra)
+            raise ClienteNoEncontradoException()
+        return cliente.jwks
+
+    def guardar_jwks(self, client_id, jwks):
+        ClienteOAuthModel.objects.filter(aplicacion__client_id=client_id).update(jwks=jwks)

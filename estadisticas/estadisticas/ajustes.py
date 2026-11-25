@@ -2,6 +2,7 @@
 # pydantic-settings (módulo 85). Solo la leen el composition root y la infraestructura (módulo 89).
 from functools import lru_cache
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -28,6 +29,11 @@ class Ajustes(BaseSettings):
     oauth_emisor: str = "http://localhost:8000/api/oauth"  # el `iss` exacto: OAUTH_ISSUER de Django
     oauth_jwks_url: str = "http://localhost:8000/api/oauth/.well-known/jwks.json"
     oauth_audiencia: str = "https://estadisticas.gastos.internal"  # el `resource` que pide Django: el `aud`
+    # Ejercicio 1 del 119: la introspección (RFC 7662) de las operaciones de alto riesgo. Sin URL, esas operaciones
+    # no se hacen (503). Estadísticas pregunta como cliente `estadisticas` (scope introspection) con su secreto
+    oauth_introspeccion_url: str = ""  # http://web:8000/api/oauth/introspect/
+    oauth_client_id: str = "estadisticas"
+    oauth_client_secret: SecretStr = SecretStr("")
     # "Hoy" (el mes en curso, hasta qué día cuenta): en la zona del proyecto, como TIME_ZONE de Django. El contenedor
     # va en UTC: con date.today(), entre las 00:00 y las 02:00 de Madrid "hoy" sería ayer, y el día 1, el mes anterior
     zona_horaria: str = "Europe/Madrid"

@@ -23,5 +23,18 @@ CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"
 
 TICKETS_API_URL = env("TICKETS_API_URL", default="")  # el origen de la API: https://api.gastos.example.com
 SSM_PREFIJO = env("SSM_PREFIJO", default="")  # /gastos/produccion
+SECRETOS = ["IA_API_KEY", "TICKETS_LAMBDA_SECRETO"]
+if TICKETS_LAMBDA_AUTENTICACION == "oauth":  # noqa: F405 — ejercicio 3 del 119: su clave, no el secreto compartido
+    SECRETOS = ["IA_API_KEY", "TICKETS_LAMBDA_CLAVE_OAUTH"]
 if SSM_PREFIJO:  # en AWS. En los tests, los ponen ellos
-    globals().update(parametros_de_ssm(SSM_PREFIJO, ["IA_API_KEY", "TICKETS_LAMBDA_SECRETO"], region=AWS_REGION))  # noqa: F405
+    globals().update(parametros_de_ssm(SSM_PREFIJO, SECRETOS, region=AWS_REGION))  # noqa: F405
+# Ejercicio 3 del 119: la Lambda como cliente de servicio (tickets-lambda). El token, del authorization server por su
+# URL pública (OAUTH_ISSUER: pasa por Vercel, como cualquier cliente de fuera); la API, directa (Caddy: /api/v1/interno)
+CLIENTE_DE_SERVICIO = {
+    "client_id": env("TICKETS_LAMBDA_CLIENT_ID", default="tickets-lambda"),
+    "clave": globals().get(
+        "TICKETS_LAMBDA_CLAVE_OAUTH", env.str("TICKETS_LAMBDA_CLAVE_OAUTH", multiline=True, default="")
+    ),
+    "emisor": OAUTH_ISSUER,  # noqa: F405
+    "token_url": f"{OAUTH_ISSUER}/token/",  # noqa: F405
+}

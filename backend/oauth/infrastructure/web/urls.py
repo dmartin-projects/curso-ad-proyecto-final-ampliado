@@ -14,6 +14,7 @@ from oauth.infrastructure.web.views.descubrimiento_view import DescubrimientoVie
 from oauth.infrastructure.web.views.estado_dispositivo_view import EstadoDispositivoView
 from oauth.infrastructure.web.views.iniciar_sesion_view import IniciarSesionView
 from oauth.infrastructure.web.views.introducir_codigo_view import IntroducirCodigoView
+from oauth.infrastructure.web.views.introspeccion_view import IntrospeccionView
 from oauth.infrastructure.web.views.pedir_codigo_view import PedirCodigoView
 from oauth.infrastructure.web.views.segundo_factor_view import SegundoFactorView
 from oauth.infrastructure.web.views.token_view import TokenView
@@ -28,6 +29,7 @@ urlpatterns = [
     path("token/", TokenView.as_view(), name="token"),
     path("revoke_token/", dot.RevokeTokenView.as_view(), name="revoke-token"),
     path("userinfo/", dot.UserInfoView.as_view(), name="user-info"),
+    path("introspect/", IntrospeccionView.as_view(), name="introspect"),  # ejercicio 1 del 119 (RFC 7662)
     re_path(
         r"^\.well-known/openid-configuration$",
         DescubrimientoView.as_view(),

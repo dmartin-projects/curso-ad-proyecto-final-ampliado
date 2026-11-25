@@ -1,6 +1,8 @@
-# oauth/tests/fakes/cliente_command_repository_fake.py — IClienteCommandRepository en memoria (módulo 90)
+# oauth/tests/fakes/cliente_command_repository_fake.py — IClienteCommandRepository en memoria (módulos 90 y 119)
 import secrets
+from dataclasses import replace
 
+from oauth.domain.exceptions.cliente_no_encontrado_exception import ClienteNoEncontradoException
 from oauth.domain.exceptions.cliente_ya_existe_exception import ClienteYaExisteException
 from oauth.domain.repositories.i_cliente_command_repository import IClienteCommandRepository
 from oauth.domain.vo.credenciales import Credenciales
@@ -19,3 +21,11 @@ class ClienteCommandRepositoryFake(IClienteCommandRepository):
             raise ClienteYaExisteException()
         self.clientes[client_id] = cliente
         return Credenciales(client_id, secrets.token_urlsafe(48) if cliente.tipo.confidencial else None)
+
+    def jwks(self, client_id):
+        if client_id not in self.clientes:
+            raise ClienteNoEncontradoException()
+        return self.clientes[client_id].jwks
+
+    def guardar_jwks(self, client_id, jwks):
+        self.clientes[client_id] = replace(self.clientes[client_id], jwks=jwks)

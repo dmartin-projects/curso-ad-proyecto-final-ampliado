@@ -1,5 +1,11 @@
 # oauth/infrastructure/container.py — composition root del authorization server (módulo 90)
 from core.infrastructure.database.unidad_de_trabajo_django import UnidadDeTrabajoDjango
+from oauth.application.cambiar_claves_de_cliente_use_case.cambiar_claves_de_cliente_use_case import (
+    CambiarClavesDeClienteUseCase,
+)
+from oauth.application.cambiar_claves_de_cliente_use_case.i_cambiar_claves_de_cliente_use_case import (
+    ICambiarClavesDeClienteUseCase,
+)
 from oauth.application.listar_aplicaciones_conectadas_use_case.i_listar_aplicaciones_conectadas_use_case import (
     IListarAplicacionesConectadasUseCase,
 )
@@ -27,3 +33,7 @@ def retirar_acceso() -> IRetirarAccesoUseCase:  # ejercicio 1
 
 def listar_aplicaciones_conectadas() -> IListarAplicacionesConectadasUseCase:  # ejercicio 1
     return ListarAplicacionesConectadasUseCase(aplicaciones=AplicacionConectadaQueryServiceORM())
+
+
+def cambiar_claves_de_cliente() -> ICambiarClavesDeClienteUseCase:  # ejercicio 2 del 119
+    return CambiarClavesDeClienteUseCase(clientes=ClienteCommandRepositoryORM(), uow=UnidadDeTrabajoDjango())

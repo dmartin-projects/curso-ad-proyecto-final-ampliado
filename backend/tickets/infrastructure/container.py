@@ -162,6 +162,12 @@ def entregar_lectura() -> IEntregarLecturaUseCase:
 
 # …y lo que corre en la Lambda: sin base de datos, habla con la app por la API
 def api_de_tickets() -> IApiDeTickets:
+    if settings.TICKETS_LAMBDA_AUTENTICACION == "oauth":  # ejercicio 3 del 119: client credentials + private_key_jwt
+        from core.infrastructure.identidad.auth_de_servicio import AuthDeServicio
+        from core.infrastructure.identidad.fabrica import tokens_de_servicio
+
+        auth = AuthDeServicio(tokens_de_servicio(), None, frozenset({"tickets:leer"}))  # sin audiencia: la API
+        return ApiDeTicketsHttp(origen=settings.TICKETS_API_URL, auth=auth)
     return ApiDeTicketsHttp(origen=settings.TICKETS_API_URL, secreto=settings.TICKETS_LAMBDA_SECRETO)
 
 

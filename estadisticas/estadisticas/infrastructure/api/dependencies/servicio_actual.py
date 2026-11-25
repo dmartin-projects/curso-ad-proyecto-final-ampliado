@@ -13,6 +13,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from estadisticas.infrastructure import container
+from estadisticas.infrastructure.security.introspeccion import Introspeccion, IntrospeccionNoDisponible
 from estadisticas.infrastructure.security.token_de_servicio import Servicio, TokenNoValido, ValidadorDeServicio
 
 bearer = HTTPBearer(auto_error=False)
@@ -47,3 +48,28 @@ def servicio_con(scope: str) -> Callable[..., Servicio]:
         return servicio
 
     return servicio_actual
+
+
+def servicio_con_introspeccion(scope: str) -> Callable[..., Servicio]:
+    """Ejercicio 1 del 119: para una operación de alto riesgo, además de comprobar el JWT en local, se pregunta al
+    authorization server si sigue vivo (RFC 7662). Un token revocado hace un minuto vale en local; aquí, no. Si el
+    servidor no contesta, 503: la operación no se hace sin saberlo (fail closed)."""
+    en_local = servicio_con(scope)
+
+    def servicio_vivo(
+        servicio: Annotated[Servicio, Depends(en_local)],
+        credenciales: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+        introspeccion: Annotated[Introspeccion, Depends(container.introspeccion)],
+    ) -> Servicio:
+        try:
+            vivo = introspeccion.activo(credenciales.credentials)
+        except IntrospeccionNoDisponible as e:
+            logger.warning("Sin introspección (%s): no se hace la operación", e)
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "No se puede comprobar el token ahora") from e
+        if vivo is None:
+            logger.info("Token de %s revocado (introspección)", servicio.client_id)
+            cabecera = {"WWW-Authenticate": 'Bearer error="invalid_token"'}
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "El token de servicio no vale", cabecera)
+        return servicio
+
+    return servicio_vivo

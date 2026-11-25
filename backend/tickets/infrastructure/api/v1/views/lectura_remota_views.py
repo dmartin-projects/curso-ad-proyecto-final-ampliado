@@ -3,10 +3,13 @@
 permisos sobre la base de datos ni sobre S3: todo lo que necesita se lo da esta API, y lo que lee se lo devuelve."""
 
 from rest_framework import status
+from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.infrastructure.api.permissions.peticion_firmada import PeticionFirmada
+from oauth.infrastructure.api.authentication.autenticacion_oauth import AutenticacionOAuth
+from oauth.infrastructure.api.permissions.es_servicio import EsServicio
 from tickets.application.entregar_lectura_use_case.dtos.entregar_lectura_input_dto import EntregarLecturaInputDTO
 from tickets.application.reclamar_para_leer_use_case.dtos.reclamar_para_leer_input_dto import ReclamarParaLeerInputDTO
 from tickets.domain.exceptions.ticket_no_encontrado_exception import TicketNoEncontradoException
@@ -15,9 +18,24 @@ from tickets.infrastructure.api.v1.serializers.entregar_lectura_serializer impor
 from tickets.infrastructure.ia.extractor_ia import a_datos
 
 
+class TokenDeLaLambda(BasePermission):
+    """Ejercicio 3 del 119: en vez de la firma, un token de client credentials (opaco, de la API) con `tickets:leer`.
+    Lo pide la Lambda con private_key_jwt: el servidor guarda su clave pública, no un secreto compartido."""
+
+    def has_permission(self, request, view):
+        return EsServicio().has_permission(request, view) and request.auth.permite("tickets:leer")
+
+
 class _DeLaLambda(APIView):
-    authentication_classes: list = []  # ni sesión ni JWT (ni CSRF, que va con la sesión): la firma
-    permission_classes = [PeticionFirmada]
+    # Ni sesión ni el JWT de la SPA (ni CSRF, que va con la sesión): la firma o (ejercicio 3 del 119) un token de
+    # servicio de la API (AutenticacionOAuth: sin Authorization, no hace nada y decide la firma)
+    authentication_classes = [AutenticacionOAuth]
+    permission_classes = [PeticionFirmada | TokenDeLaLambda]
+
+    def get_authenticate_header(self, request):
+        # Sin Authorization (la Lambda con firma), un 403 como siempre; con un Bearer que no vale, el 401 del RFC 6750
+        return super().get_authenticate_header(request) if request.headers.get("Authorization") else None
+
     secreto_ajuste = "TICKETS_LAMBDA_SECRETO"
     throttle_classes: list = []  # la limita maximum_concurrency del event source mapping (tickets.tf), no un usuario
     schema = None  # fuera del OpenAPI público

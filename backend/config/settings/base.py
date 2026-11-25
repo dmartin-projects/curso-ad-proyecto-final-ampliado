@@ -365,6 +365,10 @@ OAUTH2_PROVIDER = {
         # Módulo 119: Django (gastos-backend) llamando a los otros servicios de Gastos
         "maquetador:maquetar": _("Pedir el PDF de un informe al maquetador (solo servicios internos)"),
         "estadisticas:informes": _("Leer el resumen del informe de un hogar en estadísticas (solo servicios internos)"),
+        # Ejercicios del 119
+        "estadisticas:purgar": _("Borrar las estadísticas de un hogar (solo servicios internos)"),
+        "introspection": _("Preguntar si un token sigue vivo (RFC 7662; solo resource servers internos)"),
+        "tickets:leer": _("Reclamar y entregar la lectura de un ticket (solo la Lambda de los tickets)"),
     },
     "SCOPES_BACKEND_CLASS": "oauth.infrastructure.server.scopes_por_cliente.ScopesPorCliente",
     "OAUTH2_VALIDATOR_CLASS": "oauth.infrastructure.server.validador_gastos.ValidadorGastos",
@@ -536,6 +540,9 @@ TICKETS_TAMANO_MAXIMO = 10 * 1024 * 1024  # 10 MB
 TICKETS_COLA = env("TICKETS_COLA", default="celery")
 TICKETS_SQS_URL = env("TICKETS_SQS_URL", default="")
 TICKETS_LAMBDA_SECRETO = env("TICKETS_LAMBDA_SECRETO", default="")  # sin él, la API de la Lambda no deja entrar a nadie
+# Ejercicio 3 del 119: cómo se identifica la Lambda ante la API. hmac (la firma de arriba) u oauth (client credentials
+# con private_key_jwt: el cliente tickets-lambda, scope tickets:leer, con su clave en TICKETS_LAMBDA_CLAVE_OAUTH)
+TICKETS_LAMBDA_AUTENTICACION = env("TICKETS_LAMBDA_AUTENTICACION", default="hmac")
 
 # ── Asistente: el agente de IA (Parte 7) ──
 # Cualquier API compatible con Chat Completions. Por defecto, Groq (capa gratuita; la clave: console.groq.com/keys).

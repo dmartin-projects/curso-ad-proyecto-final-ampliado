@@ -7,7 +7,16 @@ from oauth.domain.enums.scope import Scope
 IDENTIDAD = frozenset({Scope.OPENID, Scope.PROFILE, Scope.EMAIL})
 DE_LA_API = frozenset({Scope.GASTOS_LEER, Scope.GASTOS_ESCRIBIR})
 DEL_USUARIO = IDENTIDAD | DE_LA_API
-DE_SERVICIO = frozenset({Scope.OPERACIONES_LEER, Scope.MAQUETADOR_MAQUETAR, Scope.ESTADISTICAS_INFORMES})
+DE_SERVICIO = frozenset(
+    {
+        Scope.OPERACIONES_LEER,
+        Scope.MAQUETADOR_MAQUETAR,
+        Scope.ESTADISTICAS_INFORMES,
+        Scope.ESTADISTICAS_PURGAR,  # ejercicio 1 del 119
+        Scope.INTROSPECTION,  # ejercicio 1 del 119
+        Scope.TICKETS_LEER,  # ejercicio 3 del 119
+    }
+)
 
 # Lo máximo que cada scope permite en un hogar. Ninguno llega a ADMIN: invitar, expulsar, cambiar roles o borrar el
 # hogar no se delega a una aplicación, por muchos scopes que pida.

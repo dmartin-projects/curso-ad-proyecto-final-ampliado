@@ -59,7 +59,8 @@ def scopes_concedidos(
     politica: Politica, audiencia: str, pedidos: frozenset[str], del_sujeto: frozenset[str]
 ) -> frozenset[str]:
     """Los scopes del token emitido: los pedidos, si caben en la política Y en lo que tenía la persona. Iguales o
-    menos, nunca más (RFC 8693 no deja ampliar: el token emitido no puede más que el de partida)."""
+    menos, nunca más: RFC 8693 deja a la política del servidor qué scopes concede (§2.1, §5), y la nuestra no deja
+    ampliar (el token emitido no puede más que el de partida)."""
     exigir_audiencia(politica, audiencia)
     if not pedidos:
         raise IntercambioDenegadoException("invalid_scope", "Pide los scopes: sin scope no hay token.")

@@ -4627,6 +4627,7 @@ paths:
           - importacion_completada
           - importacion_error
           - importacion_lista
+          - informe_fallido
           - informe_listo
           - presupuesto_superado
           - ticket_error
@@ -4641,6 +4642,7 @@ paths:
           * `importacion_error` - Error en una importación
           * `presupuesto_superado` - Presupuesto superado
           * `informe_listo` - Informe mensual disponible
+          * `informe_fallido` - No se ha podido generar un informe
       tags:
       - notificaciones
       security:
@@ -6398,6 +6400,7 @@ components:
       - importacion_error
       - presupuesto_superado
       - informe_listo
+      - informe_fallido
       type: string
       description: |-
         * `ticket_procesado` - Ticket procesado
@@ -6408,6 +6411,7 @@ components:
         * `importacion_error` - Error en una importación
         * `presupuesto_superado` - Presupuesto superado
         * `informe_listo` - Informe mensual disponible
+        * `informe_fallido` - No se ha podido generar un informe
     NuevaPasswordRequest:
       type: object
       properties:

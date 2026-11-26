@@ -1,0 +1,165 @@
+# contratos/asyncapi/maquetador.yaml — el canal de comandos del maquetador por RabbitMQ (módulo 122)
+#
+# Lo que el .proto no dice: por dónde viaja cada mensaje, con qué propiedades AMQP, quién lo publica y quién lo lee. Los
+# cuerpos son el JSON canónico de los mensajes de contratos/gastos/maquetador/v1/maquetador.proto (el schemaFormat lo
+# dice; buf breaking comprueba su evolución). Los permisos, las colas y las políticas, en infra/rabbitmq/definitions.json.
+asyncapi: 3.0.0
+info:
+  title: Maquetador de Gastos · encargos por cola
+  version: 1.0.0
+  description: |
+    Comando punto a punto con respuesta (asynchronous request-reply por mensajes). Django encarga el PDF del informe
+    del mes y el maquetador contesta a una cola DURADERA de Django (`reply_to`), con el mismo `correlation_id` (el
+    `trabajo_id`). El PDF no viaja por la cola (claim check): el encargo lleva una URL de subida prefirmada del
+    almacenamiento de Django y la respuesta, la clave, el tamaño y el SHA-256.
+
+    Entrega AL MENOS UNA VEZ en las dos direcciones: el maquetador es idempotente por `trabajo_id` (misma clave en el
+    almacenamiento) y Django descarta las respuestas repetidas (el estado del informe es su inbox).
+
+    Seguridad: TLS 1.3 (5671) con el certificado de la CA interna y SASL PLAIN con un usuario por servicio. El
+    `user_id` de cada mensaje lo comprueba RabbitMQ (tiene que ser el usuario de la conexión) y el consumidor exige el
+    emisor esperado: gastos-comandos en los encargos y maquetador en las respuestas.
+  tags:
+    - name: comando
+    - name: request-reply
+defaultContentType: application/json
+
+servers:
+  produccion:
+    host: rabbitmq:5671
+    protocol: amqps
+    pathname: /servicios
+    description: El broker del entorno, en la red interna de Docker (vhost /servicios).
+    security:
+      - $ref: '#/components/securitySchemes/usuarioPorServicio'
+
+channels:
+  encargos:
+    address: maquetador.encargos
+    description: |
+      Exchange direct y quorum queue del mismo nombre (delivery-limit 5, dead-letter a maquetador.encargos.dlq). Solo
+      escribe gastos-comandos (el relay del outbox de Django); solo lee maquetador.
+    messages:
+      encargo:
+        $ref: '#/components/messages/encargo'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange: { name: maquetador.encargos, type: direct, durable: true, autoDelete: false, vhost: /servicios }
+        bindingVersion: 0.3.0
+  respuestas:
+    address: gastos.informes.respuestas
+    description: |
+      El `reply_to` de los encargos: exchange direct y quorum queue del mismo nombre, de Django (delivery-limit 5,
+      dead-letter a gastos.informes.respuestas.dlq). Solo escribe maquetador; solo lee gastos-respuestas.
+    messages:
+      informeMaquetado:
+        $ref: '#/components/messages/informeMaquetado'
+      maquetacionFallida:
+        $ref: '#/components/messages/maquetacionFallida'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange: { name: gastos.informes.respuestas, type: direct, durable: true, autoDelete: false, vhost: /servicios }
+        bindingVersion: 0.3.0
+
+operations:
+  encargarInforme:
+    action: send
+    channel: { $ref: '#/channels/encargos' }
+    summary: Django encarga el PDF de un informe (lo publica el relay del outbox, con publisher confirms).
+    messages:
+      - $ref: '#/channels/encargos/messages/encargo'
+    reply:
+      channel: { $ref: '#/channels/respuestas' }
+      address:
+        location: $message.header#/reply_to
+      messages:
+        - $ref: '#/channels/respuestas/messages/informeMaquetado'
+        - $ref: '#/channels/respuestas/messages/maquetacionFallida'
+  atenderEncargo:
+    action: receive
+    channel: { $ref: '#/channels/encargos' }
+    summary: El maquetador maqueta, sube el PDF a la URL del encargo y contesta; el ack, después de contestar.
+    messages:
+      - $ref: '#/channels/encargos/messages/encargo'
+  recibirRespuesta:
+    action: receive
+    channel: { $ref: '#/channels/respuestas' }
+    summary: Django (manage.py escuchar_respuestas_maquetador) deja el informe LISTO o FALLIDO.
+    messages:
+      - $ref: '#/channels/respuestas/messages/informeMaquetado'
+      - $ref: '#/channels/respuestas/messages/maquetacionFallida'
+
+components:
+  securitySchemes:
+    usuarioPorServicio:
+      type: userPassword
+      description: SASL PLAIN dentro de TLS 1.3. Un usuario por servicio con permisos configure/write/read mínimos.
+
+  messageTraits:
+    propiedadesAmqp:
+      correlationId:
+        location: $message.header#/correlation_id
+        description: El trabajo_id. El mismo en el encargo, en sus reenvíos y en su respuesta.
+      bindings:
+        amqp:
+          deliveryMode: 2
+          bindingVersion: 0.3.0
+
+  messages:
+    encargo:
+      name: gastos.maquetador.v1.MaquetarInformeEncargo
+      title: Encargo de un informe
+      contentType: application/json
+      traits: [{ $ref: '#/components/messageTraits/propiedadesAmqp' }]
+      headers:
+        type: object
+        required: [x-version-esquema, x-caduca]
+        properties:
+          x-version-esquema: { type: string, enum: ['1'], description: 'Versión del cuerpo. Una que el maquetador no entiende va a la DLQ.' }
+          x-caduca: { type: string, format: date-time, description: 'Pasado este momento no se atiende (Django ya lo habrá reenviado o dado por fallido).' }
+          x-intento: { type: integer, description: 'El envío del trabajo (1, 2…). Cada uno, su message_id: <trabajo_id>.<intento>.' }
+          traceparent: { type: string, description: 'W3C Trace Context: el span del relay que lo publicó.' }
+      bindings:
+        amqp:
+          messageType: gastos.maquetador.v1.MaquetarInformeEncargo
+          bindingVersion: 0.3.0
+      payload:
+        schemaFormat: application/vnd.google.protobuf;version=3
+        schema:
+          $ref: '../gastos/maquetador/v1/maquetador.proto#MaquetarInformeEncargo'
+      description: |
+        Propiedades AMQP: type = gastos.maquetador.v1.MaquetarInformeEncargo, user_id = gastos-comandos (comprobado por
+        RabbitMQ), message_id = <trabajo_id>.<intento>, correlation_id = trabajo_id,
+        reply_to = gastos.informes.respuestas, expiration = el timeout del encargo (ms), persistente.
+
+    informeMaquetado:
+      name: gastos.maquetador.v1.InformeMaquetado
+      title: El PDF está en el almacenamiento
+      contentType: application/json
+      traits: [{ $ref: '#/components/messageTraits/propiedadesAmqp' }]
+      bindings:
+        amqp:
+          messageType: gastos.maquetador.v1.InformeMaquetado
+          bindingVersion: 0.3.0
+      payload:
+        schemaFormat: application/vnd.google.protobuf;version=3
+        schema:
+          $ref: '../gastos/maquetador/v1/maquetador.proto#InformeMaquetado'
+      description: user_id = maquetador. Django comprueba que en `clave` (la que él decidió) hay un PDF con ese tamaño y ese SHA-256.
+
+    maquetacionFallida:
+      name: gastos.maquetador.v1.MaquetacionFallida
+      title: El maquetador no lo va a hacer
+      contentType: application/json
+      traits: [{ $ref: '#/components/messageTraits/propiedadesAmqp' }]
+      bindings:
+        amqp:
+          messageType: gastos.maquetador.v1.MaquetacionFallida
+          bindingVersion: 0.3.0
+      payload:
+        schemaFormat: application/vnd.google.protobuf;version=3
+        schema:
+          $ref: '../gastos/maquetador/v1/maquetador.proto#MaquetacionFallida'
+      description: user_id = maquetador. reintentable = false (datos que no valen) da el informe por FALLIDO; true, Django lo reenvía si le quedan intentos.

@@ -1,14 +1,16 @@
 [project]
 name = "maquetador"
 version = "0.1.0"
-description = "Maquetador de Gastos: los datos del informe mensual entran por gRPC y sale el PDF (módulo 118)"
+description = "Maquetador de Gastos: los datos del informe mensual entran por gRPC o por una cola de RabbitMQ y sale el PDF (módulos 118 y 122)"
 requires-python = ">=3.13"
 dependencies = [
+    "aio-pika>=10.2",
     "babel>=2.18.0", # números, fechas y el catálogo de traducciones (.po)
     "cryptography>=46", # módulo 120: la caducidad de los certificados (la métrica)
     "grpcio>=1.85.4",
     "grpcio-health-checking>=1.85.4", # grpc.health.v1: lo que consultan Docker y los balanceadores
     "grpcio-reflection>=1.85.4", # grpcurl sin el .proto, solo en desarrollo
+    "httpx>=0.28",
     "jinja2>=3.1.6",
     "opentelemetry-exporter-otlp-proto-http>=1.45.1",
     "opentelemetry-instrumentation-grpc>=0.66b1",
@@ -23,6 +25,7 @@ dependencies = [
 dev = [
     "grpcio-tools>=1.85.4", # protoc para Python: genera el código de infrastructure/grpc/generado
     "import-linter>=2.15",
+    "pact-python>=4.2",
     "pypdfium2>=5.14.0", # el texto de los PDF, en los tests
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.0",
@@ -65,6 +68,9 @@ forbidden_modules = [
     "opentelemetry",
     "pydantic_settings",
     "jwt",
+    "aio_pika",
+    "aiormq",
+    "httpx",
     "maquetador.ajustes",
 ]
 
@@ -81,10 +87,11 @@ name = "maquetador: cada capa solo importa las de debajo"
 type = "layers"
 containers = ["maquetador"]
 layers = [
-    "grpc | salud", # puntos de entrada del proceso (python -m)
+    "grpc | salud | cola", # puntos de entrada del proceso (python -m)
+    "infrastructure.cola", # adapter de entrada de RabbitMQ (módulo 122): usa el contrato (el código generado) del de gRPC
     "infrastructure.grpc", # adapter de entrada (con el código generado por protoc, que no sale de aquí)
     "infrastructure.container", # composition root: monta el use case con los adapters de salida
-    "infrastructure.pdf | infrastructure.clock | infrastructure.telemetry | infrastructure.security", # adapters de salida, trazas y quién llama
+    "infrastructure.pdf | infrastructure.clock | infrastructure.telemetry | infrastructure.security | infrastructure.entrega", # adapters de salida, trazas, quién llama y la subida del PDF (122)
     "application", # use cases (con sus DTOs) y ports
     "domain", # value objects, enums y excepciones
 ]
@@ -93,7 +100,7 @@ layers = [
 id = "protobuf-en-su-adapter"
 name = "Lo generado por protoc solo lo usa el adapter de gRPC"
 type = "forbidden"
-source_modules = ["maquetador.infrastructure.pdf", "maquetador.infrastructure.clock", "maquetador.infrastructure.container"]
+source_modules = ["maquetador.infrastructure.pdf", "maquetador.infrastructure.clock", "maquetador.infrastructure.container", "maquetador.infrastructure.entrega"]
 forbidden_modules = ["maquetador.infrastructure.grpc", "grpc", "google"]
 
 [[tool.importlinter.contracts]]

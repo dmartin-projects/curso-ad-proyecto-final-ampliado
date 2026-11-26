@@ -81,8 +81,9 @@ SERVICIOS: dict[str, Perfil] = {
         # Los que reciben llamadas internas: solo serverAuth (con su certificado no pueden hacerse pasar por un cliente)
         Perfil("maquetador", "maquetador", ("maquetador",), frozenset({SERVIDOR})),
         Perfil("estadisticas-interno", "estadisticas", ("estadisticas-interno",), frozenset({SERVIDOR})),
-        # Preparado para RabbitMQ, con TLS de servidor (su configuración, cuando se ponga): no sale por defecto
-        Perfil("rabbitmq", "rabbitmq", ("rabbitmq",), frozenset({SERVIDOR}), por_defecto=False),
+        # Módulo 122: el broker de RabbitMQ. Solo servidor: los clientes se identifican con usuario y contraseña (SASL
+        # PLAIN dentro del TLS, infra/rabbitmq/rabbitmq.conf), no con certificado
+        Perfil("rabbitmq", "rabbitmq", ("rabbitmq",), frozenset({SERVIDOR})),
         # Módulo 121: el broker de Kafka. Servidor para los clientes (SASL_SSL) y también cliente: en KRaft, el broker se
         # conecta a su propio controller y a su listener entre brokers con mTLS (infra/kafka/broker.env)
         Perfil("kafka", "kafka", ("kafka",), frozenset({SERVIDOR, CLIENTE})),

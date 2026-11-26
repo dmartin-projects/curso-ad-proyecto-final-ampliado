@@ -1,0 +1,24 @@
+# informes/infrastructure/cola/encargos_por_outbox.py — IEncargosDeMaquetacion con el outbox de eventos (módulo 122)
+#
+# No habla con RabbitMQ: escribe el encargo en el outbox, en la transacción del use case. El relay (manage.py
+# publicar_eventos) lo publica después, con su usuario (gastos-comandos) y con publisher confirms. Así el encargo sale
+# si y solo si se guarda PENDIENTE, aunque RabbitMQ esté caído en ese momento (el dual write sin outbox: guardar el
+# estado y publicar, y que una de las dos falle).
+from eventos.application.ports.i_outbox import IOutbox
+from eventos.domain.enums.destino import Destino
+from eventos.domain.vo.mensaje import Mensaje
+from informes.application.ports.i_encargos_de_maquetacion import IEncargosDeMaquetacion
+from informes.domain.vo.encargo_de_maquetacion import EncargoDeMaquetacion
+from informes.infrastructure.cola import mensajes
+from informes.infrastructure.cola.nombres import CLAVE_ENCARGOS, EXCHANGE_ENCARGOS
+
+
+class EncargosPorOutbox(IEncargosDeMaquetacion):
+    def __init__(self, outbox: IOutbox):
+        self.outbox = outbox
+
+    def encargar(self, encargo: EncargoDeMaquetacion) -> None:
+        cuerpo, propiedades = mensajes.encargo(encargo)
+        self.outbox.comando(
+            Mensaje(EXCHANGE_ENCARGOS, CLAVE_ENCARGOS, mensajes.ENCARGO, cuerpo, Destino.RABBITMQ, propiedades)
+        )

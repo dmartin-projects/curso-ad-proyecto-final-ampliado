@@ -1,15 +1,19 @@
 # maquetador/ajustes.py — configuración por variables de entorno MAQUETADOR_… (o un .env junto a pyproject.toml), con
-# pydantic-settings (módulos 118, 119 y 120). Solo la leen el composition root y la infraestructura.
+# pydantic-settings (módulos 118, 119, 120 y 122). Solo la leen el composition root y la infraestructura.
 import ipaddress
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import AnyHttpUrl, field_validator
+from pydantic import AnyHttpUrl, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Ajustes(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_prefix="MAQUETADOR_", extra="ignore")
+    # Módulo 122: en desarrollo, también la contraseña de RabbitMQ (infra/local/rabbitmq/maquetador.env, fuera del
+    # repositorio); lo que haya en .env o en el entorno manda
+    model_config = SettingsConfigDict(
+        env_file=("../infra/local/rabbitmq/maquetador.env", ".env"), env_prefix="MAQUETADOR_", extra="ignore"
+    )
 
     # Quién puede pedir PDF (módulo 119): quien manda un JWT de servicio (RFC 9068) del authorization server de Gastos,
     # con `aud` = `audiencia` y el scope maquetador:maquetar (infrastructure/security). El emisor y su JWKS no tienen
@@ -45,6 +49,30 @@ class Ajustes(BaseSettings):
     # Reflection (grpcurl sin el .proto): enseña el contrato entero. Solo en desarrollo (.env.example), y con un token
     reflection: bool = False
     zona_horaria: str = "Europe/Madrid"  # la del «Generado el …», como TIME_ZONE de Django
+
+    # ── La cola de encargos (módulo 122): python -m maquetador.cola ──
+    # RabbitMQ con TLS (la CA de tls_dir: solo la nuestra, y el nombre comprobado) y SU usuario: solo puede leer
+    # maquetador.encargos (y medir su DLQ) y escribir en las respuestas y en sus colas de reintentos
+    # (infra/rabbitmq/definitions.json). Sin contraseña, el consumidor no arranca (el servidor gRPC no la necesita)
+    rabbitmq_host: str = "localhost"
+    rabbitmq_puerto: int = 5671
+    rabbitmq_usuario: str = "maquetador"
+    rabbitmq_contrasena: SecretStr | None = None
+    rabbitmq_vhost: str = "/servicios"
+    # Quién puede encargar: el user_id de los encargos, que RabbitMQ comprueba al publicar (el usuario del relay de
+    # Django). Uno de otro usuario no se atiende aunque llegue a la cola
+    emisores: frozenset[str] = frozenset({"gastos-comandos"})
+    # A qué colas se contesta: el reply_to tiene que ser una de estas. Un encargo no decide adónde escribe
+    responder_a: frozenset[str] = frozenset({"gastos.informes.respuestas"})
+    # A qué URL se sube el PDF: la del encargo tiene que empezar por una de estas (el bucket de Django y su prefijo de
+    # informes). Vacío: a ninguna. Sin la lista, una URL de un mensaje haría al maquetador pedir lo que fuera (SSRF)
+    entregas: tuple[str, ...] = ()
+    # Las esperas entre reintentos de lo que falla fuera (la subida), con las colas de espera de las definiciones:
+    # después del último, MaquetacionFallida (reintentable) y el encargo a la DLQ
+    reintentos: tuple[str, ...] = ("5s", "30s", "5m")
+    # Cuántos encargos sin ack a la vez (prefetch): los que puede maquetar a la vez, uno por proceso del pool. Más
+    # sería quitárselos a otra réplica para tenerlos esperando aquí
+    prefetch: int | None = None  # None: `procesos`
 
     @field_validator("direccion_salud")
     @classmethod

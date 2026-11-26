@@ -25,7 +25,7 @@ def test_grpc_con_su_destino_su_deadline_y_su_circuito(settings):
 
 def test_otro_valor_no_arranca(settings):
     settings.INFORMES_MAQUETADOR = "rest"
-    with pytest.raises(ValueError, match="local, grpc o sombra"):
+    with pytest.raises(ValueError, match="local, grpc, sombra o cola"):
         container.maquetador()
 
 

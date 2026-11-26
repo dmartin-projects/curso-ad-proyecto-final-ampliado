@@ -1,0 +1,337 @@
+{
+  "rabbit_version": "4.2.9",
+  "vhosts": [
+    {
+      "name": "/",
+      "description": "Celery: las tareas internas de Django",
+      "metadata": {
+        "description": "Celery: las tareas internas de Django",
+        "tags": []
+      }
+    },
+    {
+      "name": "/servicios",
+      "description": "Mensajes entre servicios",
+      "metadata": {
+        "description": "Mensajes entre servicios",
+        "tags": []
+      }
+    }
+  ],
+  "users": [
+    {
+      "name": "gastos-celery",
+      "password_hash": "",
+      "hashing_algorithm": "rabbit_password_hashing_sha256",
+      "tags": [],
+      "limits": {}
+    },
+    {
+      "name": "gastos-comandos",
+      "password_hash": "",
+      "hashing_algorithm": "rabbit_password_hashing_sha256",
+      "tags": [],
+      "limits": {}
+    },
+    {
+      "name": "gastos-respuestas",
+      "password_hash": "",
+      "hashing_algorithm": "rabbit_password_hashing_sha256",
+      "tags": [],
+      "limits": {}
+    },
+    {
+      "name": "maquetador",
+      "password_hash": "",
+      "hashing_algorithm": "rabbit_password_hashing_sha256",
+      "tags": [],
+      "limits": {}
+    },
+    {
+      "name": "monitor",
+      "password_hash": "",
+      "hashing_algorithm": "rabbit_password_hashing_sha256",
+      "tags": [
+        "monitoring"
+      ],
+      "limits": {}
+    }
+  ],
+  "permissions": [
+    {
+      "user": "gastos-celery",
+      "vhost": "/",
+      "configure": "^(default|ocr|asistente|celeryev|celery\\.pidbox|reply\\.celery\\.pidbox)$|^celeryev\\..+$|^.+\\.celery\\.pidbox$",
+      "write": "^(default|ocr|asistente|celeryev|celery\\.pidbox|reply\\.celery\\.pidbox)$|^celeryev\\..+$|^.+\\.celery\\.pidbox$|^amq\\.default$",
+      "read": "^(default|ocr|asistente|celeryev|celery\\.pidbox|reply\\.celery\\.pidbox)$|^celeryev\\..+$|^.+\\.celery\\.pidbox$"
+    },
+    {
+      "user": "gastos-comandos",
+      "vhost": "/servicios",
+      "configure": "^$",
+      "write": "^maquetador\\.encargos$",
+      "read": "^$"
+    },
+    {
+      "user": "gastos-respuestas",
+      "vhost": "/servicios",
+      "configure": "^$",
+      "write": "^$",
+      "read": "^gastos\\.informes\\.respuestas(\\.dlq)?$"
+    },
+    {
+      "user": "maquetador",
+      "vhost": "/servicios",
+      "configure": "^$",
+      "write": "^(gastos\\.informes\\.respuestas|maquetador\\.reintentos)$",
+      "read": "^maquetador\\.encargos(\\.dlq)?$"
+    },
+    {
+      "user": "monitor",
+      "vhost": "/",
+      "configure": "^$",
+      "write": "^$",
+      "read": "^$"
+    },
+    {
+      "user": "monitor",
+      "vhost": "/servicios",
+      "configure": "^$",
+      "write": "^$",
+      "read": "^$"
+    }
+  ],
+  "topic_permissions": [],
+  "parameters": [],
+  "global_parameters": [],
+  "policies": [
+    {
+      "vhost": "/servicios",
+      "name": "encargos",
+      "pattern": "^maquetador\\.encargos$",
+      "apply-to": "queues",
+      "priority": 10,
+      "definition": {
+        "dead-letter-exchange": "maquetador.encargos.dlx",
+        "delivery-limit": 5
+      }
+    },
+    {
+      "vhost": "/servicios",
+      "name": "encargos-espera-5s",
+      "pattern": "^maquetador\\.encargos\\.espera\\.5s$",
+      "apply-to": "queues",
+      "priority": 10,
+      "definition": {
+        "message-ttl": 5000,
+        "dead-letter-exchange": "maquetador.encargos",
+        "dead-letter-routing-key": "maquetador.encargos"
+      }
+    },
+    {
+      "vhost": "/servicios",
+      "name": "encargos-espera-30s",
+      "pattern": "^maquetador\\.encargos\\.espera\\.30s$",
+      "apply-to": "queues",
+      "priority": 10,
+      "definition": {
+        "message-ttl": 30000,
+        "dead-letter-exchange": "maquetador.encargos",
+        "dead-letter-routing-key": "maquetador.encargos"
+      }
+    },
+    {
+      "vhost": "/servicios",
+      "name": "encargos-espera-5m",
+      "pattern": "^maquetador\\.encargos\\.espera\\.5m$",
+      "apply-to": "queues",
+      "priority": 10,
+      "definition": {
+        "message-ttl": 300000,
+        "dead-letter-exchange": "maquetador.encargos",
+        "dead-letter-routing-key": "maquetador.encargos"
+      }
+    },
+    {
+      "vhost": "/servicios",
+      "name": "respuestas",
+      "pattern": "^gastos\\.informes\\.respuestas$",
+      "apply-to": "queues",
+      "priority": 10,
+      "definition": {
+        "dead-letter-exchange": "gastos.informes.respuestas.dlx",
+        "delivery-limit": 5
+      }
+    }
+  ],
+  "queues": [
+    {
+      "name": "maquetador.encargos",
+      "vhost": "/servicios",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "maquetador.encargos.espera.5s",
+      "vhost": "/servicios",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "maquetador.encargos.espera.30s",
+      "vhost": "/servicios",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "maquetador.encargos.espera.5m",
+      "vhost": "/servicios",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "maquetador.encargos.dlq",
+      "vhost": "/servicios",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "gastos.informes.respuestas",
+      "vhost": "/servicios",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "gastos.informes.respuestas.dlq",
+      "vhost": "/servicios",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    }
+  ],
+  "exchanges": [
+    {
+      "name": "maquetador.encargos",
+      "vhost": "/servicios",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "maquetador.reintentos",
+      "vhost": "/servicios",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "maquetador.encargos.dlx",
+      "vhost": "/servicios",
+      "type": "fanout",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "gastos.informes.respuestas",
+      "vhost": "/servicios",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "gastos.informes.respuestas.dlx",
+      "vhost": "/servicios",
+      "type": "fanout",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "bindings": [
+    {
+      "source": "maquetador.encargos",
+      "vhost": "/servicios",
+      "destination": "maquetador.encargos",
+      "destination_type": "queue",
+      "routing_key": "maquetador.encargos",
+      "arguments": {}
+    },
+    {
+      "source": "maquetador.reintentos",
+      "vhost": "/servicios",
+      "destination": "maquetador.encargos.espera.5s",
+      "destination_type": "queue",
+      "routing_key": "5s",
+      "arguments": {}
+    },
+    {
+      "source": "maquetador.reintentos",
+      "vhost": "/servicios",
+      "destination": "maquetador.encargos.espera.30s",
+      "destination_type": "queue",
+      "routing_key": "30s",
+      "arguments": {}
+    },
+    {
+      "source": "maquetador.reintentos",
+      "vhost": "/servicios",
+      "destination": "maquetador.encargos.espera.5m",
+      "destination_type": "queue",
+      "routing_key": "5m",
+      "arguments": {}
+    },
+    {
+      "source": "maquetador.encargos.dlx",
+      "vhost": "/servicios",
+      "destination": "maquetador.encargos.dlq",
+      "destination_type": "queue",
+      "routing_key": "",
+      "arguments": {}
+    },
+    {
+      "source": "gastos.informes.respuestas",
+      "vhost": "/servicios",
+      "destination": "gastos.informes.respuestas",
+      "destination_type": "queue",
+      "routing_key": "gastos.informes.respuestas",
+      "arguments": {}
+    },
+    {
+      "source": "gastos.informes.respuestas.dlx",
+      "vhost": "/servicios",
+      "destination": "gastos.informes.respuestas.dlq",
+      "destination_type": "queue",
+      "routing_key": "",
+      "arguments": {}
+    }
+  ]
+}

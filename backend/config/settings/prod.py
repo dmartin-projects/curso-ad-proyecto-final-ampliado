@@ -4,6 +4,8 @@ from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
+from core.infrastructure.rabbitmq.conexion import opciones_tls as tls_de_rabbitmq
+
 from .base import *  # noqa: F403
 
 DEBUG = False
@@ -134,6 +136,13 @@ if INFORMES_MAQUETADOR != "local" or INFORMES_ESTADISTICAS_URL:
         )
 if INFORMES_ESTADISTICAS_URL and not INFORMES_ESTADISTICAS_URL.startswith("https://"):
     raise ImproperlyConfigured("INFORMES_ESTADISTICAS_URL: https:// (el listener interno de estadísticas, con mTLS)")
+# ── RabbitMQ (módulo 122): TLS con la misma CA. Celery lo usan todos los procesos (la web encola), así que su
+# contraseña se exige aquí; las de gastos-comandos y gastos-respuestas, no (solo las tienen el relay y
+# escuchar_respuestas_maquetador, y sus conexiones no se montan sin ellas)
+RABBITMQ_CA = env("RABBITMQ_CA", default=str(Path(GASTOS_BACKEND_TLS_DIR) / "ca.crt"))
+CELERY_BROKER_USE_SSL = tls_de_rabbitmq(RABBITMQ_CA, RABBITMQ_HOST)
+if not RABBITMQ["celery"][1]:
+    raise ImproperlyConfigured("CELERY_RABBITMQ_CONTRASENA: la contraseña de gastos-celery (infra/secretos/)")
 # ── Kafka (módulo 121): el certificado del broker se comprueba con la misma CA ──
 # Las credenciales no se exigen aquí: solo las tienen el relay y kafka-admin, y sus clientes no arrancan sin ellas
 KAFKA_CA = env("KAFKA_CA", default=str(Path(GASTOS_BACKEND_TLS_DIR) / "ca.crt"))

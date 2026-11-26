@@ -86,8 +86,8 @@ def test_cada_emision_lleva_una_clave_nueva():
     assert una.clave.private_numbers() != otra.clave.private_numbers()
 
 
-def test_rabbitmq_solo_si_se_pide():
-    por_defecto = ["gastos-backend", "maquetador", "estadisticas-interno", "kafka"]  # kafka desde el 121
+def test_los_de_por_defecto_y_los_que_se_piden():
+    por_defecto = ["gastos-backend", "maquetador", "estadisticas-interno", "rabbitmq", "kafka"]  # brokers: 121 y 122
     assert [p.identidad for p in ca.perfiles(None)] == por_defecto
     assert [p.identidad for p in ca.perfiles(["rabbitmq"])] == ["rabbitmq"]
     with pytest.raises(SystemExit, match="Servicio desconocido: otro"):
@@ -108,7 +108,7 @@ def test_los_archivos_y_sus_permisos(tmp_path):
     )
     salida = tmp_path / "tls"
     ca.guardar([ca.emitir(autoridad, p) for p in ca.perfiles(None)], ca.pem_certificado(autoridad.certificado), salida)
-    assert sorted(d.name for d in salida.iterdir()) == ["backend", "estadisticas", "kafka", "maquetador"]
+    assert sorted(d.name for d in salida.iterdir()) == ["backend", "estadisticas", "kafka", "maquetador", "rabbitmq"]
     assert _modo(salida) == 0o700  # en el equipo, nadie más llega a las claves…
     for d in salida.iterdir():  # …y dentro, legibles para el uid del contenedor que las monta
         assert _modo(d) == 0o755 and {_modo(d / n) for n in ("ca.crt", "tls.crt", "tls.key")} == {0o644}
@@ -143,6 +143,7 @@ def test_emitir_con_la_clave_por_la_entrada_estandar(tmp_path, monkeypatch, caps
         "estadisticas",
         "kafka",
         "maquetador",
+        "rabbitmq",
     ]
     c = x509.load_pem_x509_certificate((tmp_path / "out" / "maquetador" / "tls.crt").read_bytes())
     assert "localhost" not in str(_ext(c, x509.SubjectAlternativeName).value)  # producción: solo su nombre

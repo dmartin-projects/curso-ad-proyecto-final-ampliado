@@ -1,9 +1,11 @@
-# informes/infrastructure/tasks/generar_informe_task.py — adapter de entrada de Celery (módulos 26, 78, 88 y 118)
+# informes/infrastructure/tasks/generar_informe_task.py — adapter de entrada de Celery (módulos 26, 78, 88, 118 y 122)
 from datetime import date
 
 from celery import shared_task
+from django.conf import settings
 
 from core.domain.vo.mes import Mes
+from informes.application.encargar_informe_use_case.dtos.encargar_informe_input_dto import EncargarInformeInputDTO
 from informes.application.generar_informe_use_case.dtos.generar_informe_input_dto import GenerarInformeInputDTO
 from informes.domain.exceptions.maquetador_no_disponible_exception import MaquetadorNoDisponibleException
 from informes.infrastructure import container
@@ -20,6 +22,11 @@ from informes.infrastructure.messaging.publicador_eventos_django import GENERAR
     max_retries=3,
 )
 def generar_informe(hogar_id: int, mes: str, usuario_id: int | None = None, enviar: bool = True) -> int:
-    entrada = GenerarInformeInputDTO(hogar_id, Mes.de(date.fromisoformat(mes)), usuario_id=usuario_id, enviar=enviar)
+    mes_ = Mes.de(date.fromisoformat(mes))
+    if settings.INFORMES_MAQUETADOR == "cola":
+        # Módulo 122: el PDF lo hace el maquetador cuando le llegue el encargo; esta tarea solo lo encarga (y termina)
+        encargo = container.encargar_informe().ejecutar(EncargarInformeInputDTO(hogar_id, mes_, usuario_id, enviar))
+        return encargo.informe_id
+    entrada = GenerarInformeInputDTO(hogar_id, mes_, usuario_id=usuario_id, enviar=enviar)
     informe = container.generar_informe().ejecutar(entrada)
     return informe.id

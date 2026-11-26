@@ -21,7 +21,7 @@ export VERSION="${NUEVA#v}"                     # v1.4.0 → 1.4.0 (la etiqueta 
 COMPOSE="docker compose"                        # COMPOSE_FILE y COMPOSE_PROJECT_NAME, del .env
 # La puerta, con SU directorio y SU nombre: si no, se aplicarían el .env y el COMPOSE_PROJECT_NAME de este entorno
 EDGE="docker compose --project-directory ../edge -p gastos-edge -f ../edge/compose.edge.yaml"
-SERVICIOS="web worker worker-ocr worker-asistente beat tasks-worker relay estadisticas-api estadisticas-consumidor estadisticas-interno maquetador"  # 107: worker-asistente; 120: estadisticas-interno y maquetador
+SERVICIOS="web worker worker-ocr worker-asistente beat tasks-worker relay informes-respuestas estadisticas-api estadisticas-consumidor estadisticas-interno maquetador maquetador-cola"  # 107: worker-asistente; 120: estadisticas-interno y maquetador; 122: informes-respuestas y maquetador-cola
 
 echo "▶ $ENTORNO: desplegando $VERSION"
 ANTERIOR=$(cat .version-actual 2>/dev/null || true)  # vacío en el primer despliegue: no hay a qué volver
@@ -48,7 +48,10 @@ $EDGE exec -T caddy caddy reload --config /etc/caddy/Caddyfile   # el sitio nuev
 
 # ── 2. El entorno (módulos 83-85) ──
 $COMPOSE pull --quiet
-$COMPOSE up -d redis rabbitmq collector kafka  # collector: módulo 84; kafka: módulo 85. La BD es Aurora (fuera)
+$COMPOSE up -d --wait redis rabbitmq collector kafka  # collector: módulo 84; kafka: módulo 85. La BD es Aurora (fuera)
+# Módulo 122: las definiciones de RabbitMQ otra vez (desplegar-desde-ssm.sh acaba de escribirlas): una contraseña o un
+# permiso cambiado vale ya, sin reiniciar el broker ni cortar las conexiones abiertas
+$COMPOSE exec -T rabbitmq rabbitmqctl import_definitions /etc/rabbitmq/definitions.json
 $COMPOSE run --rm migrate                      # con el código NUEVO, mientras sirve el viejo
 $COMPOSE run --rm kafka-admin                  # módulos 85 y 121: usuarios SCRAM, ACLs y topics (idempotente)
 infra/kafka/cuotas.sh                          # ejercicio 3 del 121: las cuotas por usuario (idempotente)

@@ -9,6 +9,8 @@ from celery.schedules import crontab
 from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext_lazy as _
 
+from core.infrastructure.rabbitmq.conexion import opciones_tls
+from core.infrastructure.rabbitmq.conexion import url as url_amqp
 from core.infrastructure.security.claves_jwt import publica_de
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -175,7 +177,7 @@ WS_ORIGENES = env.list("WS_ORIGENES", default=[])  # orígenes exactos: https://
 # Las previews de UN proyecto de Vercel: https://<proyecto>-<9 letras o cifras>-<equipo>.vercel.app (staging)
 VERCEL_PREVIEW_PROYECTO = env("VERCEL_PREVIEW_PROYECTO", default="")
 VERCEL_PREVIEW_EQUIPO = env("VERCEL_PREVIEW_EQUIPO", default="")
-CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="amqp://guest:guest@localhost:5672//")
+# El broker (RabbitMQ, con TLS y el usuario de Celery): CELERY_BROKER_URL y CELERY_BROKER_USE_SSL, más abajo (módulo 122)
 CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="redis://localhost:6379/0")
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_TASK_SERIALIZER = CELERY_RESULT_SERIALIZER = "json"
@@ -205,6 +207,10 @@ CELERY_BEAT_SCHEDULE = {
     "informes-mensuales": {  # cada hora: la tarea decide en qué zonas horarias son ya las 7:00 del día 1
         "task": "informes.tasks.generar_informes_mensuales",
         "schedule": crontab(minute=0),
+    },
+    "informes-barrer-encargos": {  # módulo 122: los encargos al maquetador sin respuesta (el timeout de la saga)
+        "task": "informes.tasks.barrer_encargos",
+        "schedule": crontab(minute="*/5"),
     },
     "limpiar-resultados-de-tareas": {
         "task": "core.tasks.limpiar_resultados_de_tareas",
@@ -654,11 +660,20 @@ IMPORTACION_DIAS_CONCILIACION = 3  # un gasto manual o de ticket y la fila del b
 # ── Informes: quién hace el PDF (módulo 118) ──
 # local: WeasyPrint en este proceso (módulo 78). grpc: el servicio maquetador (contratos/gastos/maquetador/v1). Es el
 # strangler fig: el mismo port (IMaquetador) con dos adapters, y se cambia de uno a otro sin tocar los use cases.
-# sombra (ejercicio 1): los dos, y se comparan.
+# sombra (ejercicio 1): los dos, y se comparan. cola (módulo 122): el informe del día 1 y el que se pide se ENCARGAN al
+# maquetador por RabbitMQ (comando y respuesta, con el outbox) y la vista previa, con una persona delante, va por gRPC.
 INFORMES_MAQUETADOR = env("INFORMES_MAQUETADOR", default="local")
 MAQUETADOR_GRPC_DESTINO = env("MAQUETADOR_GRPC_DESTINO", default="localhost:50051")
 # Módulo 119: la audiencia del maquetador, el `resource` para el que se pide su token (el `aud` que él comprueba)
 MAQUETADOR_AUDIENCIA = env("MAQUETADOR_AUDIENCIA", default="https://maquetador.gastos.internal")
+
+# ── Informes: el encargo por la cola (módulo 122) ──
+# Cuánto se espera la respuesta del maquetador antes de reenviar el encargo (el barrido de Beat, cada 5 minutos), y
+# cuántos envíos tiene un trabajo antes de darlo por FALLIDO. Un PDF tarda 1-2 s: 10 minutos sin respuesta es que algo
+# se ha parado (el maquetador, el relay, el consumidor de respuestas), no que vaya lento. El encargo caduca a la vez
+# (su `expiration`): el maquetador no gasta CPU en uno que Django ya ha reenviado
+INFORMES_ENCARGO_TIMEOUT = env.float("INFORMES_ENCARGO_TIMEOUT", default=600.0)
+INFORMES_ENCARGO_INTENTOS = env.int("INFORMES_ENCARGO_INTENTOS", default=2)
 
 # ── Informes: la sección de estadísticas (módulo 119) ──
 # El servicio de estadísticas, por REST y con el token de gastos-backend (el endpoint interno, no el de la SPA). Sin URL,
@@ -710,6 +725,59 @@ KAFKA_CA = env("KAFKA_CA", default=str(Path(GASTOS_BACKEND_TLS_DIR) / "ca.crt"))
 # con el JWKS del authorization server. Sin contraseña de Kafka: la rotación es la de las claves del 119
 KAFKA_SASL_MECANISMO = env("KAFKA_SASL_MECANISMO", default="SCRAM-SHA-512")
 KAFKA_OAUTH_AUDIENCIA = env("KAFKA_OAUTH_AUDIENCIA", default="https://kafka.gastos.internal")
+# ── RabbitMQ (módulo 122): Celery y los comandos entre servicios ──
+# Solo TLS (5671) con el certificado de la CA interna, y un usuario por proceso. El broker no tiene usuario guest ni
+# escucha en claro (infra/rabbitmq/). En desarrollo, en localhost (compose.yaml); en producción, rabbitmq
+RABBITMQ_HOST = env("RABBITMQ_HOST", default="localhost")
+RABBITMQ_PUERTO = env.int("RABBITMQ_PUERTO", default=5671)
+# La CA con la que se comprueba el certificado del broker: la interna del 120 (el ca.crt de gastos-backend)
+RABBITMQ_CA = env("RABBITMQ_CA", default=str(Path(GASTOS_BACKEND_TLS_DIR) / "ca.crt"))
+
+
+def credenciales_rabbitmq() -> dict[str, tuple[str, str]]:
+    """Las de cada proceso, sin valores por defecto para las contraseñas: un proceso sin la suya no se conecta.
+    - Celery (todos los procesos de Django: la web y Beat encolan, los workers leen): gastos-celery, en el vhost "/".
+    - El relay del outbox (publica los encargos): gastos-comandos, en /servicios. En producción, solo en .env.relay.
+    - escuchar_respuestas_maquetador: gastos-respuestas, en /servicios. En producción, solo en .env.respuestas.
+    En desarrollo, las de infra/local/rabbitmq/ (dev.py)."""
+    return {
+        "celery": (
+            env("CELERY_RABBITMQ_USUARIO", default="gastos-celery"),
+            env("CELERY_RABBITMQ_CONTRASENA", default=""),
+        ),
+        "comandos": (
+            env("RABBITMQ_COMANDOS_USUARIO", default="gastos-comandos"),
+            env("RABBITMQ_COMANDOS_CONTRASENA", default=""),
+        ),
+        "respuestas": (
+            env("RABBITMQ_RESPUESTAS_USUARIO", default="gastos-respuestas"),
+            env("RABBITMQ_RESPUESTAS_CONTRASENA", default=""),
+        ),
+    }
+
+
+def leer_rabbitmq_de_desarrollo(*archivos: str) -> None:
+    """Las credenciales de desarrollo (uv run infra/rabbitmq/definiciones.py desarrollo), fuera del repositorio. Lo que
+    ya esté en el entorno (o en .env) manda."""
+    for archivo in archivos:
+        ruta = BASE_DIR.parent / "infra" / "local" / "rabbitmq" / archivo
+        if ruta.is_file():
+            environ.Env.read_env(ruta)
+
+
+def broker_de_celery(usuario: str, contrasena: str) -> str:
+    """La URL del broker de Celery: amqps:// a su vhost ("/", el de Celery: ahí no hay nada más). Sin contraseña, la
+    URL no lleva ninguna y el broker la rechaza (los tests no la usan: CELERY_TASK_ALWAYS_EAGER)."""
+    return url_amqp(usuario, contrasena, RABBITMQ_HOST, RABBITMQ_PUERTO, "/")
+
+
+RABBITMQ = credenciales_rabbitmq()
+CELERY_BROKER_URL = broker_de_celery(*RABBITMQ["celery"])
+CELERY_BROKER_USE_SSL = opciones_tls(RABBITMQ_CA, RABBITMQ_HOST)
+# Celery publica las tareas en el exchange por defecto ("", amq.default) con la cola como routing key: desde él se llega
+# a CUALQUIER cola del vhost. Por eso Celery tiene su vhost ("/") y su usuario solo tiene permisos ahí: en ese vhost
+# no hay nada más que sus colas. Sus permisos, en infra/rabbitmq/definitions.json
+
 # ¿Fallar si un evento se guarda fuera de transaction.atomic()? En dev y tests sí (dev.py, test.py);
 # en producción se registra el error y se sigue: perder el evento es malo, tirar la petición, peor.
 EVENTOS_EXIGIR_TRANSACCION = False

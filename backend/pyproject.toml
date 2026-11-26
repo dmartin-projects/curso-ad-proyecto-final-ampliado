@@ -143,12 +143,13 @@ containers = ["finanzas", "hogares", "eventos", "tickets", "importaciones", "inf
 layers = [
     "(infrastructure.api) | (infrastructure.signals.receivers) | (infrastructure.metrics) | (infrastructure.web)", # adapters de entrada (HTTP, signals, métricas, páginas)
     "(infrastructure.websocket)", # adapter de entrada (Channels); la API reparte sus tickets de conexión
-    "(infrastructure.tasks) | (infrastructure.lambda_)", # adapters de entrada (Celery, django.tasks; la Lambda de SQS, módulo 86b)
+    "(infrastructure.tasks) | (infrastructure.lambda_) | (infrastructure.consumidores)", # adapters de entrada (Celery, django.tasks; la Lambda de SQS, módulo 86b; los consumidores de RabbitMQ, módulo 122)
     "(infrastructure.relay)", # adapter de entrada del relay (eventos): el comando y la tarea lo llaman
     "(infrastructure.container)", # composition root: monta los use cases con los adapters de salida
+    "(infrastructure.cola)", # adapter de salida de una cola entre servicios (módulo 122: los encargos al maquetador), sobre el contrato de gRPC y el outbox
     "(infrastructure.messaging) | (infrastructure.grpc) | (infrastructure.estadisticas) | (infrastructure.remoto) | (infrastructure.finanzas) | (infrastructure.hogares) | (infrastructure.tickets) | (infrastructure.notificaciones) | (infrastructure.externos) | (infrastructure.mcp) | (infrastructure.server) | (infrastructure.providers)", # adapters de salida: el publicador de eventos, el cliente gRPC del maquetador (118), el ACL hacia finanzas, lo que se enchufa en django-oauth-toolkit…
     "(infrastructure.cache) | (infrastructure.realtime)", # …la caché del dashboard, el aviso por WebSocket…
-    "(infrastructure.database) | (infrastructure.storage) | (infrastructure.auth) | (infrastructure.crypto) | (infrastructure.mfa) | (infrastructure.ocr) | (infrastructure.ia) | (infrastructure.lectores) | (infrastructure.pdf) | (infrastructure.i18n) | (infrastructure.llm) | (infrastructure.telemetria) | (infrastructure.tarifas) | (infrastructure.estado) | (infrastructure.embeddings) | (infrastructure.ayuda) | (infrastructure.documentos) | (infrastructure.sql) | (infrastructure.signals.finanzas_signals) | (infrastructure.signals.hogares_signals) | (infrastructure.signals.tickets_signals) | (infrastructure.signals.importaciones_signals) | (infrastructure.signals.informes_signals)", # …la base de datos, los servicios externos y las signals que la app ofrece
+    "(infrastructure.database) | (infrastructure.storage) | (infrastructure.auth) | (infrastructure.crypto) | (infrastructure.mfa) | (infrastructure.ocr) | (infrastructure.ia) | (infrastructure.lectores) | (infrastructure.pdf) | (infrastructure.i18n) | (infrastructure.llm) | (infrastructure.telemetria) | (infrastructure.tarifas) | (infrastructure.estado) | (infrastructure.embeddings) | (infrastructure.ayuda) | (infrastructure.documentos) | (infrastructure.sql) | (infrastructure.signals.finanzas_signals) | (infrastructure.signals.hogares_signals) | (infrastructure.signals.tickets_signals) | (infrastructure.signals.importaciones_signals) | (infrastructure.signals.informes_signals) | (infrastructure.signals.eventos_signals)", # …la base de datos, los servicios externos y las signals que la app ofrece
     "(application)", # use cases, sus DTOs y los ports de la aplicación
     "(domain)", # BOs, value objects, eventos, excepciones, read models e interfaces de los repositorios
 ]
@@ -335,6 +336,7 @@ type = "protected"
 protected_modules = [
     "eventos.infrastructure.database",
     "eventos.infrastructure.messaging.broker_kafka",
+    "eventos.infrastructure.messaging.broker_rabbitmq",
     "eventos.infrastructure.messaging.instantanea",
     "eventos.infrastructure.messaging.kafka",
     "eventos.infrastructure.metrics",
@@ -384,6 +386,8 @@ name = "Los adapters de informes son suyos"
 type = "protected"
 protected_modules = [
     "informes.infrastructure.api.v1",
+    "informes.infrastructure.cola",
+    "informes.infrastructure.consumidores",
     "informes.infrastructure.database.mappers",
     "informes.infrastructure.database.models",
     "informes.infrastructure.database.repositories.informe_command_repository_orm",
@@ -392,6 +396,7 @@ protected_modules = [
     "informes.infrastructure.grpc",
     "informes.infrastructure.messaging",
     "informes.infrastructure.pdf",
+    "informes.infrastructure.storage",
     "informes.infrastructure.tasks",
 ]
 allowed_importers = ["informes", "config"]

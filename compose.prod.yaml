@@ -173,7 +173,9 @@ services:
     <<: *backend
     # Módulo 121: el único proceso de Django con credenciales de Kafka (KAFKA_CONTRASENA, en .env.relay): el usuario
     # gastos-relay solo puede escribir en los topics de eventos (KAFKA_USUARIO, también en .env.relay: el ejercicio 2
-    # turna gastos-relay y gastos-relay-b para rotar sin cortes). La web y los workers no pueden ni conectarse
+    # turna gastos-relay y gastos-relay-b para rotar sin cortes). La web y los workers no pueden ni conectarse.
+    # Módulo 122: y los comandos del outbox a RabbitMQ, con gastos-comandos (RABBITMQ_COMANDOS_CONTRASENA, también en
+    # .env.relay): solo puede publicar en maquetador.encargos
     env_file: [.env, .env.relay]
     environment: { OTEL_SERVICE_NAME: gastos-relay }
     command: ["python", "manage.py", "publicar_eventos"]
@@ -181,6 +183,19 @@ services:
       migrate: { condition: service_completed_successfully }
       kafka-admin: { condition: service_completed_successfully }
     stop_grace_period: 40s # termina el lote en curso (el flush espera hasta 30 s a Kafka)
+    deploy:
+      resources:
+        limits: { memory: 256m }
+
+  # Módulo 122: las respuestas del maquetador (gastos.informes.respuestas) con gastos-respuestas, que solo puede leer
+  # esa cola (.env.respuestas). Se pueden poner varias réplicas: el inbox (el estado del informe) evita duplicados
+  informes-respuestas:
+    <<: *backend
+    env_file: [.env, .env.respuestas]
+    environment: { OTEL_SERVICE_NAME: gastos-informes-respuestas }
+    command: ["python", "manage.py", "escuchar_respuestas_maquetador"]
+    depends_on: *tras-migrar
+    stop_grace_period: 30s
     deploy:
       resources:
         limits: { memory: 256m }
@@ -298,6 +313,42 @@ services:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
 
+  # Módulo 122: la segunda puerta del maquetador, los encargos por RabbitMQ (python -m maquetador.cola). Otro proceso
+  # del mismo servicio (bulkhead): la ráfaga del día 1 no quita CPU a la vista previa por gRPC. Su usuario de RabbitMQ
+  # (MAQUETADOR_RABBITMQ_CONTRASENA, en .env.maquetador) solo lee maquetador.encargos y contesta a las respuestas. Sube
+  # los PDF con la URL prefirmada del encargo, y solo al bucket de los informes (MAQUETADOR_ENTREGAS): sin credenciales
+  # de S3. Con salida a la red (el S3), pero sin el IMDS (bloquear-imds.sh)
+  maquetador-cola:
+    image: ghcr.io/${GHCR_OWNER}/gastos-maquetador:${VERSION:-latest}
+    restart: unless-stopped
+    env_file: .env.maquetador
+    command: ["python", "-m", "maquetador.cola"]
+    environment:
+      MAQUETADOR_EMISOR: ${OAUTH_ISSUER:?Falta OAUTH_ISSUER en .env}
+      MAQUETADOR_JWKS_URL: http://web:8000/api/oauth/.well-known/jwks.json
+      MAQUETADOR_RABBITMQ_HOST: rabbitmq
+      MAQUETADOR_ENTREGAS: '["https://${S3_BUCKET:?Falta S3_BUCKET en .env}.s3.amazonaws.com/informes/"]'
+      OTEL_ENABLED: ${OTEL_ENABLED:-false}
+      OTEL_SERVICE_NAME: maquetador-cola
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+      OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-}
+    volumes: ["./tls/maquetador/ca.crt:/run/tls/ca.crt:ro"] # solo la CA (la del broker); su clave de servidor, no
+    healthcheck:
+      disable: true # el de la imagen es el de gRPC
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits: { memory: 384m }
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
   estadisticas-consumidor: # hasta 3 réplicas (una por partición de gastos.movimientos)
     <<: *estadisticas
     environment:
@@ -338,17 +389,39 @@ services:
     command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
     volumes: [redisdata:/data]
 
-  rabbitmq: # el broker de Celery
+  # El broker de Celery y, desde el módulo 122, de los comandos entre servicios. La misma seguridad que en desarrollo
+  # (infra/rabbitmq/rabbitmq.conf): solo TLS en el 5671 (el 5672 no existe), un usuario por servicio con permisos
+  # mínimos, sin guest, sin panel y sin el endpoint de Prometheus (infra/rabbitmq/plugins). La topología, los usuarios
+  # y los hashes de sus contraseñas, de rabbitmq/definitions.json, que escribe desplegar-desde-ssm.sh (0700)
+  rabbitmq:
     image: rabbitmq:4.2-alpine
     restart: unless-stopped
+    env_file: .env.rabbitmq # solo la huella de su certificado: si cambia, el broker se recrea con el nuevo
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
-    volumes: [rabbitdata:/var/lib/rabbitmq]
+      # El nombre del nodo, fijo: sus datos (las colas duraderas) no dependen del hostname del contenedor, que cambia
+      # al recrearlo. La distribución de Erlang (la de rabbitmqctl), solo en 127.0.0.1 del contenedor
+      RABBITMQ_NODENAME: rabbit@localhost
+      ERL_EPMD_ADDRESS: 127.0.0.1
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: -kernel inet_dist_use_interface {127,0,0,1}
+    volumes:
+      - rabbitdata:/var/lib/rabbitmq
+      - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-gastos.conf:ro
+      - ./infra/rabbitmq/plugins:/etc/rabbitmq/enabled_plugins:ro
+      - ./rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+      - ./tls/rabbitmq:/run/tls:ro # su certificado (CN=rabbitmq, de SSM: subir-certificados.sh) y la CA
+    expose: ["5671"]
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      # Con el usuario del broker: rabbitmq-diagnostics como root, si llega antes que el broker, crea la cookie de
+      # Erlang como root y el broker ya no la puede leer (no arranca: «.erlang.cookie: eacces»)
+      test: ["CMD", "su-exec", "rabbitmq", "rabbitmq-diagnostics", "-q", "check_port_listener", "5671"]
       interval: 30s
       retries: 5
+    deploy:
+      resources:
+        limits: { memory: 512m }
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
 
 networks:
   edge: # módulo 86: la red compartida con Caddy (la crea desplegar.sh). Solo web y estadisticas-api están en ella

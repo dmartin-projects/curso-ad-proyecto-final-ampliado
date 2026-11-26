@@ -1,0 +1,118 @@
+{
+  "consumer": {
+    "name": "gastos-backend"
+  },
+  "interactions": [
+    {
+      "contents": {
+        "content": {
+          "clave": "informes/1/2026-10-6f1c2a7e2b9d4c3e9a510d6c1b2e3f40.pdf",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "tamano": "11962",
+          "trabajoId": "6f1c2a7e-2b9d-4c3e-9a51-0d6c1b2e3f40"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "un informe maquetado",
+      "matchingRules": {
+        "body": {
+          "$.clave": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^informes/.+\\.pdf$"
+              }
+            ]
+          },
+          "$.sha256": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{64}$"
+              }
+            ]
+          },
+          "$.tamano": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9]+$"
+              }
+            ]
+          },
+          "$.trabajoId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "correlation_id": "6f1c2a7e-2b9d-4c3e-9a51-0d6c1b2e3f40",
+        "type": "gastos.maquetador.v1.InformeMaquetado"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "contents": {
+        "content": {
+          "motivo": "Color 'red': tiene que ser #rrggbb",
+          "trabajoId": "6f1c2a7e-2b9d-4c3e-9a51-0d6c1b2e3f40"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "una maquetación fallida",
+      "matchingRules": {
+        "body": {
+          "$.motivo": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.trabajoId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/json",
+        "correlation_id": "6f1c2a7e-2b9d-4c3e-9a51-0d6c1b2e3f40",
+        "type": "gastos.maquetador.v1.MaquetacionFallida"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    }
+  ],
+  "metadata": {
+    "pactRust": {
+      "ffi": "0.5.13",
+      "models": "1.3.18"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "maquetador"
+  }
+}

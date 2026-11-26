@@ -270,3 +270,31 @@ groups:
           - refId: C
             datasourceUid: __expr__
             model: { type: threshold, expression: A, conditions: [{ evaluator: { type: lt, params: [14] } }] }
+  # Módulo 122: los mensajes de RabbitMQ que nadie ha podido procesar. Los mide cada servicio en SU DLQ, por su conexión
+  # autenticada (el plugin de Prometheus del broker no está activado: va sin autenticación): el maquetador la de los
+  # encargos y escuchar_respuestas_maquetador la de las respuestas
+  - orgId: 1
+    name: gastos-mensajeria
+    folder: Gastos
+    interval: 1m
+    rules:
+      - uid: rabbitmq-dlq
+        title: Hay mensajes en una DLQ de RabbitMQ
+        condition: C
+        for: 0s # un mensaje en la DLQ no se va solo: alguien tiene que mirarlo
+        annotations:
+          summary: "{{ $values.A }} mensaje(s) en {{ $labels.cola }}"
+          description: "Runbook, «RabbitMQ: usuarios, colas y DLQ». El motivo, en el log del consumidor (… a la DLQ: …); el informe, FALLIDO o en el barrido"
+        labels: { severidad: aviso }
+        noDataState: OK
+        execErrState: Error
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              expr: max by (cola) (gastos_mensajeria_mensajes{cola=~".*\\.dlq"})
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model: { type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [0] } }] }

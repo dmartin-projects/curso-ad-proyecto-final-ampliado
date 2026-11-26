@@ -32,6 +32,7 @@ CELERY = {
     "importaciones.tasks.importacion_fallida",
     "informes.tasks.generar_informes_mensuales",
     "informes.tasks.generar_informe",
+    "informes.tasks.barrer_encargos",  # módulo 122
     "notificaciones.tasks.emitir_evento_hogar",
     "tickets.tasks.procesar_ticket",
 }

@@ -1,5 +1,6 @@
 #!/bin/sh
-# contratos/generar.sh — el código de gRPC de cada lado, generado desde el .proto (módulo 118). Desde la raíz:
+# contratos/generar.sh — el código de gRPC y de los mensajes de cada lado, generado desde el .proto (módulos 118 y
+# 122). Desde la raíz:
 #   sh contratos/generar.sh                # los dos
 #   sh contratos/generar.sh maquetador     # solo uno (el CI de cada servicio comprueba el suyo con git diff)
 #

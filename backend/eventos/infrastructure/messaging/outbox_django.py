@@ -1,4 +1,4 @@
-# eventos/infrastructure/messaging/outbox_django.py — IOutbox con el ORM (módulos 85 y 88)
+# eventos/infrastructure/messaging/outbox_django.py — IOutbox con el ORM (módulos 85, 88 y 122)
 #
 # Todas las escrituras van a la tabla EventoPendiente y NUNCA hablan con Kafka: así el mensaje se guarda en la misma
 # transacción que el cambio. Si el cambio se deshace, el mensaje también. Lo usan los publicadores de las apps
@@ -11,6 +11,7 @@ from django.conf import settings
 from django.db import transaction
 
 from eventos.application.ports.i_outbox import IOutbox
+from eventos.domain.enums.destino import Destino
 from eventos.domain.services import mensajes
 from eventos.domain.vo.mensaje import Mensaje
 from eventos.infrastructure.database.models.evento_pendiente_model import EventoPendiente as EventoPendienteModel
@@ -50,7 +51,15 @@ def traza_en_curso() -> str:
 
 
 def fila_del_outbox(m: Mensaje, traceparent: str) -> EventoPendienteModel:
-    return EventoPendienteModel(topic=m.topic, clave=m.clave, tipo=m.tipo, valor=m.valor, traceparent=traceparent)
+    return EventoPendienteModel(
+        destino=m.destino,
+        topic=m.topic,
+        clave=m.clave,
+        tipo=m.tipo,
+        valor=m.valor,
+        propiedades=m.propiedades,
+        traceparent=traceparent,
+    )
 
 
 class OutboxDjango(IOutbox):
@@ -90,3 +99,8 @@ class OutboxDjango(IOutbox):
 
     def sesion_cerrada(self, sid: str, hasta) -> None:
         self._guardar(mensajes.sesion_cerrada(sid, hasta))
+
+    def comando(self, m: Mensaje) -> None:
+        if m.destino != Destino.RABBITMQ:
+            raise ValueError(f"Un comando va a RabbitMQ, no a {m.destino}: {m.tipo}")
+        self._guardar(m)

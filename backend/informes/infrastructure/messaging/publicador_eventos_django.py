@@ -1,12 +1,15 @@
-# informes/infrastructure/messaging/publicador_eventos_django.py — IPublicadorEventos de los informes (módulos 78 y 88)
+# informes/infrastructure/messaging/publicador_eventos_django.py — IPublicadorEventos de los informes (módulos 78, 88 y
+# 122)
 from celery import current_app
 from django.core.files.storage import default_storage
 from django.db import transaction
 from django.utils.module_loading import import_string
 
 from core.application.ports.i_publicador_eventos import IPublicadorEventos
+from informes.domain.events.informe_fallido_event import InformeFallidoEvent
 from informes.domain.events.informe_generado_event import InformeGeneradoEvent
 from informes.domain.events.informe_pedido_event import InformePedidoEvent
+from informes.infrastructure.cache.reservas import liberar
 from informes.infrastructure.database.models.informe_mensual_model import InformeMensual as InformeMensualModel
 from informes.infrastructure.database.repositories.informe_query_service_orm import InformeQueryServiceORM
 from informes.infrastructure.signals import informes_signals
@@ -28,6 +31,17 @@ def _generado(e: InformeGeneradoEvent) -> None:
             import_string(ENVIAR).enqueue(e.informe_id, usuario_id)
 
 
+def _fallido(e: InformeFallidoEvent) -> None:
+    """La compensación del encargo que no sale (módulo 122): lo que el maquetador hubiera subido para ese trabajo se
+    borra (ningún informe lo referencia: solo se referencia al quedar LISTO), la coordinadora puede volver a encargarlo
+    y se avisa a quien lo pidió, o a los miembros si era el del día 1."""
+    default_storage.delete(e.entrega)
+    liberar(e.hogar_id, e.mes)
+    informes_signals.informe_fallido.send_robust(
+        sender=InformeMensualModel, hogar_id=e.hogar_id, mes=e.mes.inicio, usuario_id=e.pedido_por_id, motivo=e.motivo
+    )
+
+
 class PublicadorEventosDjango(IPublicadorEventos):
     def publicar(self, *eventos: object) -> None:
         for evento in eventos:
@@ -40,5 +54,7 @@ class PublicadorEventosDjango(IPublicadorEventos):
                     )
                 case InformeGeneradoEvent():
                     transaction.on_commit(lambda e=evento: _generado(e))
+                case InformeFallidoEvent():
+                    transaction.on_commit(lambda e=evento: _fallido(e))
                 case _:
                     raise TypeError(f"Evento sin traducción: {evento!r}")

@@ -1,0 +1,3 @@
+%% infra/rabbitmq/plugins.desarrollo — en desarrollo, solo el panel (desarrollo.conf: por TLS, con el usuario monitor).
+%% Sin rabbitmq_prometheus, como en producción (infra/rabbitmq/plugins)
+[rabbitmq_management].

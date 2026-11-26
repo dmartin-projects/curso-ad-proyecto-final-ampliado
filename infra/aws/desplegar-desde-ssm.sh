@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# infra/aws/desplegar-desde-ssm.sh — EN la EC2, en el directorio de un entorno (módulos 86 y 120):
+# infra/aws/desplegar-desde-ssm.sh — EN la EC2, en el directorio de un entorno (módulos 86, 120, 121 y 122):
 #   cd /opt/gastos/staging && ./infra/aws/desplegar-desde-ssm.sh staging
 # Lo llaman el CI (por SSM Run Command, tras dejar aquí el paquete) y el arranque de una máquina nueva. Monta los
 # .env con la configuración del paquete (infra/entornos/<entorno>.env) y los secretos de SSM, que lee con el rol de
@@ -17,6 +17,11 @@ REGION="${REGION:-$(curl -fsS -m 2 -H "X-aws-ec2-metadata-token: $(curl -fsS -m 
 #   estadisticas → .env.estadisticas y tls/estadisticas/
 #   relay        → .env.relay (módulo 121: su contraseña de Kafka; sin certificado propio: usa la CA de tls/backend/)
 #   kafka        → .env.kafka (la contraseña del admin, para formatear) y tls/kafka/ (módulo 121)
+#   respuestas   → .env.respuestas (módulo 122: la contraseña de RabbitMQ de escuchar_respuestas_maquetador)
+#   rabbitmq     → .env.rabbitmq (solo la huella) y tls/rabbitmq/ (módulo 122)
+# Y rabbitmq/definitions.json (módulo 122): la topología del paquete (infra/rabbitmq/definitions.json) con el hash de la
+# contraseña de cada usuario de RabbitMQ, que se lee de SU servicio (una sola fuente por secreto). El broker la carga al
+# arrancar y desplegar.sh la vuelve a importar en cada despliegue (una contraseña cambiada vale sin reiniciarlo).
 # Y .env.kafka-admin (módulo 121), para el contenedor que crea usuarios, ACLs y topics: la contraseña del admin y la de
 # cada usuario SCRAM, copiadas de los suyos (una sola fuente por secreto: SOPS → SSM del servicio que la usa).
 # Los TLS_* (los PEM, de varias líneas) van a archivos; el resto, a su .env. Cada .env lleva además la huella de su
@@ -36,6 +41,8 @@ SERVICIOS = {
     "estadisticas": (".env.estadisticas", True),
     "relay": (".env.relay", False),
     "kafka": (".env.kafka", True),
+    "respuestas": (".env.respuestas", False),
+    "rabbitmq": (".env.rabbitmq", True),
 }
 # Los usuarios SCRAM de cada servicio (infra/kafka/aprovisionar.py). KAFKA_USUARIO, en SSM si se ha rotado (ejercicio
 # 2: el usuario y su pareja -b se turnan); si no, el de siempre
@@ -103,6 +110,26 @@ for servicio in USUARIOS_KAFKA:
         lineas.append(f"{variable(pareja(p['KAFKA_USUARIO']))}={p['KAFKA_CONTRASENA_ANTERIOR']}")
 Path(".env.kafka-admin.nuevo").write_text("\n".join(lineas) + "\n")
 os.replace(".env.kafka-admin.nuevo", ".env.kafka-admin")
+
+# Módulo 122: las definiciones de RabbitMQ con los hashes. Cada contraseña, de la variable de su servicio
+CONTRASENAS_RABBITMQ = {
+    "gastos-celery": ("backend", "CELERY_RABBITMQ_CONTRASENA"),
+    "gastos-comandos": ("relay", "RABBITMQ_COMANDOS_CONTRASENA"),
+    "gastos-respuestas": ("respuestas", "RABBITMQ_RESPUESTAS_CONTRASENA"),
+    "maquetador": ("maquetador", "MAQUETADOR_RABBITMQ_CONTRASENA"),
+}
+entorno_rabbitmq = {"PATH": os.environ["PATH"]}
+for usuario, (servicio, clave) in CONTRASENAS_RABBITMQ.items():
+    if not leidos[servicio].get(clave):
+        sys.exit(f"❌ Falta /gastos/{entorno}/{servicio}/{clave} (infra/secretos/{entorno}.env: subir-secretos.sh)")
+    entorno_rabbitmq["RABBITMQ_CONTRASENA_" + usuario.upper().replace("-", "_")] = leidos[servicio][clave]
+Path("rabbitmq").mkdir(mode=0o700, exist_ok=True)
+os.chmod("rabbitmq", 0o700)
+subprocess.run(  # las contraseñas por el entorno del proceso, no por argv (se verían en ps)
+    [sys.executable, "infra/rabbitmq/definiciones.py", "generar", "--salida", "rabbitmq/definitions.json",
+     *[f"--exigir={u}" for u in CONTRASENAS_RABBITMQ]],
+    env=entorno_rabbitmq, check=True, stdout=subprocess.DEVNULL,
+)
 PY
 # Las imágenes son privadas: un token de GitHub de SOLO lectura (read:packages), de SSM como los demás. La máquina
 # es nueva a menudo: el login no puede ser un paso a mano

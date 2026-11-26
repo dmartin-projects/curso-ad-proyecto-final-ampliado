@@ -1,10 +1,17 @@
-# informes/infrastructure/container.py — composition root de los informes (módulos 88, 118, 119 y 120)
+# informes/infrastructure/container.py — composition root de los informes (módulos 88, 118, 119, 120 y 122)
 from django.conf import settings
 
 from core.infrastructure.cache.circuit_breaker import CircuitBreaker
 from core.infrastructure.clock.reloj_django import RelojDjango
 from core.infrastructure.database.unidad_de_trabajo_django import UnidadDeTrabajoDjango
 from core.infrastructure.identidad.fabrica import tls_de_servicio, tokens_de_servicio
+from eventos.infrastructure import container as eventos
+from informes.application.barrer_encargos_use_case.barrer_encargos_use_case import BarrerEncargosUseCase
+from informes.application.barrer_encargos_use_case.i_barrer_encargos_use_case import IBarrerEncargosUseCase
+from informes.application.confirmar_encargos_use_case.confirmar_encargos_use_case import ConfirmarEncargosUseCase
+from informes.application.confirmar_encargos_use_case.i_confirmar_encargos_use_case import IConfirmarEncargosUseCase
+from informes.application.encargar_informe_use_case.encargar_informe_use_case import EncargarInformeUseCase
+from informes.application.encargar_informe_use_case.i_encargar_informe_use_case import IEncargarInformeUseCase
 from informes.application.generar_informe_use_case.generar_informe_use_case import GenerarInformeUseCase
 from informes.application.generar_informe_use_case.i_generar_informe_use_case import IGenerarInformeUseCase
 from informes.application.listar_hogares_sin_informe_use_case.i_listar_hogares_sin_informe_use_case import (
@@ -21,9 +28,15 @@ from informes.application.pedir_informe_use_case.i_pedir_informe_use_case import
 from informes.application.pedir_informe_use_case.pedir_informe_use_case import PedirInformeUseCase
 from informes.application.ports.i_estadisticas_del_informe import IEstadisticasDelInforme
 from informes.application.ports.i_maquetador import IMaquetador
+from informes.application.recibir_maquetacion_use_case.i_recibir_maquetacion_use_case import (
+    IRecibirMaquetacionUseCase,
+)
+from informes.application.recibir_maquetacion_use_case.recibir_maquetacion_use_case import RecibirMaquetacionUseCase
+from informes.application.shared.encargador import Encargador
 from informes.application.ver_vista_previa_use_case.i_ver_vista_previa_use_case import IVerVistaPreviaUseCase
 from informes.application.ver_vista_previa_use_case.ver_vista_previa_use_case import VerVistaPreviaUseCase
 from informes.domain.exceptions.maquetador_no_disponible_exception import MaquetadorNoDisponibleException
+from informes.infrastructure.cola.encargos_por_outbox import EncargosPorOutbox
 from informes.infrastructure.database.repositories.informe_command_repository_orm import InformeCommandRepositoryORM
 from informes.infrastructure.database.repositories.informe_query_service_orm import InformeQueryServiceORM
 from informes.infrastructure.estadisticas.estadisticas_por_http import EstadisticasPorHttp, Transitorio
@@ -32,6 +45,7 @@ from informes.infrastructure.grpc.maquetador_grpc import MaquetadorGrpc
 from informes.infrastructure.messaging.publicador_eventos_django import PublicadorEventosDjango
 from informes.infrastructure.pdf.maquetador_en_sombra import MaquetadorEnSombra
 from informes.infrastructure.pdf.maquetador_weasyprint import MaquetadorWeasyPrint
+from informes.infrastructure.storage.entregas_en_el_almacen import EntregasEnElAlmacen
 
 
 # ── Quién hace el PDF (módulo 118): INFORMES_MAQUETADOR ──
@@ -39,14 +53,17 @@ def maquetador(*, timeout: float | None = None, sombra: bool = True) -> IMaqueta
     """local (WeasyPrint aquí) o grpc (el servicio maquetador). `timeout`: el deadline de la llamada por gRPC.
 
     Ejercicio 1: sombra, el local y, de sombra, el de gRPC (se comparan; vale el local). Con `sombra=False` (la vista
-    previa: hay alguien esperando), solo el local."""
+    previa: hay alguien esperando), solo el local.
+
+    Módulo 122: cola, el informe del día 1 y el que se pide se ENCARGAN por RabbitMQ (encargar_informe); lo síncrono
+    (la vista previa, con una persona esperando) sigue por gRPC."""
     if settings.INFORMES_MAQUETADOR == "local" or (settings.INFORMES_MAQUETADOR == "sombra" and not sombra):
         return MaquetadorWeasyPrint()
     if settings.INFORMES_MAQUETADOR == "sombra":
         return MaquetadorEnSombra(MaquetadorWeasyPrint(), _grpc(timeout), muestreo=settings.MAQUETADOR_SOMBRA_MUESTREO)
-    if settings.INFORMES_MAQUETADOR == "grpc":
+    if settings.INFORMES_MAQUETADOR in ("grpc", "cola"):
         return _grpc(timeout)
-    raise ValueError(f"INFORMES_MAQUETADOR={settings.INFORMES_MAQUETADOR!r}: local, grpc o sombra")
+    raise ValueError(f"INFORMES_MAQUETADOR={settings.INFORMES_MAQUETADOR!r}: local, grpc, sombra o cola")
 
 
 def _grpc(timeout: float | None) -> MaquetadorGrpc:
@@ -96,6 +113,61 @@ def generar_informe() -> IGenerarInformeUseCase:
         uow=UnidadDeTrabajoDjango(),
         reloj=RelojDjango(),
         estadisticas=estadisticas(),  # módulo 119; la vista previa no la lleva (con una persona delante: el 123)
+    )
+
+
+# ── El informe por la cola (módulo 122): encargar, recibir, confirmar y barrer ──
+def _encargador() -> Encargador:
+    return Encargador(entregas=EntregasEnElAlmacen(), reloj=RelojDjango(), timeout=settings.INFORMES_ENCARGO_TIMEOUT)
+
+
+def _encargos() -> EncargosPorOutbox:
+    return EncargosPorOutbox(eventos.outbox())
+
+
+def encargar_informe() -> IEncargarInformeUseCase:
+    return EncargarInformeUseCase(
+        informes=InformeCommandRepositoryORM(),
+        datos=DatosDelInformeEnFinanzas(),
+        encargos=_encargos(),
+        encargador=_encargador(),
+        uow=UnidadDeTrabajoDjango(),
+        reloj=RelojDjango(),
+        estadisticas=estadisticas(),
+    )
+
+
+def recibir_maquetacion() -> IRecibirMaquetacionUseCase:
+    return RecibirMaquetacionUseCase(
+        informes=InformeCommandRepositoryORM(),
+        entregas=EntregasEnElAlmacen(),
+        encargos=_encargos(),
+        encargador=_encargador(),
+        datos=DatosDelInformeEnFinanzas(),
+        eventos=PublicadorEventosDjango(),
+        uow=UnidadDeTrabajoDjango(),
+        reloj=RelojDjango(),
+        intentos=settings.INFORMES_ENCARGO_INTENTOS,
+        estadisticas=estadisticas(),
+    )
+
+
+def confirmar_encargos() -> IConfirmarEncargosUseCase:
+    return ConfirmarEncargosUseCase(informes=InformeCommandRepositoryORM(), uow=UnidadDeTrabajoDjango())
+
+
+def barrer_encargos() -> IBarrerEncargosUseCase:
+    return BarrerEncargosUseCase(
+        informes=InformeCommandRepositoryORM(),
+        datos=DatosDelInformeEnFinanzas(),
+        encargos=_encargos(),
+        encargador=_encargador(),
+        eventos=PublicadorEventosDjango(),
+        uow=UnidadDeTrabajoDjango(),
+        reloj=RelojDjango(),
+        timeout=settings.INFORMES_ENCARGO_TIMEOUT,
+        intentos=settings.INFORMES_ENCARGO_INTENTOS,
+        estadisticas=estadisticas(),
     )
 
 

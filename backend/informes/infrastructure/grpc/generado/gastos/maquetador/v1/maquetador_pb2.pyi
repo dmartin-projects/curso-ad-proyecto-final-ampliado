@@ -1,3 +1,6 @@
+import datetime
+
+from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
@@ -135,3 +138,45 @@ class Fecha(_message.Message):
     mes: int
     dia: int
     def __init__(self, anio: _Optional[int] = ..., mes: _Optional[int] = ..., dia: _Optional[int] = ...) -> None: ...
+
+class MaquetarInformeEncargo(_message.Message):
+    __slots__ = ("trabajo_id", "peticion", "generado_en", "entrega")
+    TRABAJO_ID_FIELD_NUMBER: _ClassVar[int]
+    PETICION_FIELD_NUMBER: _ClassVar[int]
+    GENERADO_EN_FIELD_NUMBER: _ClassVar[int]
+    ENTREGA_FIELD_NUMBER: _ClassVar[int]
+    trabajo_id: str
+    peticion: MaquetarInformeRequest
+    generado_en: _timestamp_pb2.Timestamp
+    entrega: Entrega
+    def __init__(self, trabajo_id: _Optional[str] = ..., peticion: _Optional[_Union[MaquetarInformeRequest, _Mapping]] = ..., generado_en: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., entrega: _Optional[_Union[Entrega, _Mapping]] = ...) -> None: ...
+
+class Entrega(_message.Message):
+    __slots__ = ("url", "clave")
+    URL_FIELD_NUMBER: _ClassVar[int]
+    CLAVE_FIELD_NUMBER: _ClassVar[int]
+    url: str
+    clave: str
+    def __init__(self, url: _Optional[str] = ..., clave: _Optional[str] = ...) -> None: ...
+
+class InformeMaquetado(_message.Message):
+    __slots__ = ("trabajo_id", "clave", "tamano", "sha256")
+    TRABAJO_ID_FIELD_NUMBER: _ClassVar[int]
+    CLAVE_FIELD_NUMBER: _ClassVar[int]
+    TAMANO_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    trabajo_id: str
+    clave: str
+    tamano: int
+    sha256: str
+    def __init__(self, trabajo_id: _Optional[str] = ..., clave: _Optional[str] = ..., tamano: _Optional[int] = ..., sha256: _Optional[str] = ...) -> None: ...
+
+class MaquetacionFallida(_message.Message):
+    __slots__ = ("trabajo_id", "motivo", "reintentable")
+    TRABAJO_ID_FIELD_NUMBER: _ClassVar[int]
+    MOTIVO_FIELD_NUMBER: _ClassVar[int]
+    REINTENTABLE_FIELD_NUMBER: _ClassVar[int]
+    trabajo_id: str
+    motivo: str
+    reintentable: bool
+    def __init__(self, trabajo_id: _Optional[str] = ..., motivo: _Optional[str] = ..., reintentable: _Optional[bool] = ...) -> None: ...

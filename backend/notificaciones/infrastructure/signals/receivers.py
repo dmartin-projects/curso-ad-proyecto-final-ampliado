@@ -1,5 +1,5 @@
 # notificaciones/infrastructure/signals/receivers.py — lo que pasa en las demás apps (sus signals), convertido en
-# avisos para las personas (módulos 15, 76 y 88)
+# avisos para las personas (módulos 15, 76, 88 y 122)
 #
 # Las demás apps no saben que existen las notificaciones: solo emiten señales. Estos receivers son adapters de
 # entrada: eligen el texto y los destinatarios y piden NotificarUseCase; los avisos efímeros (refrescar una
@@ -25,7 +25,7 @@ from importaciones.infrastructure.signals.importaciones_signals import (
     importacion_terminada,
 )
 from importaciones.models import Importacion
-from informes.infrastructure.signals.informes_signals import informe_generado
+from informes.infrastructure.signals.informes_signals import informe_fallido, informe_generado
 from notificaciones.application.notificar_use_case.dtos.notificar_input_dto import NotificarInputDTO
 from notificaciones.domain.enums.tipo_notificacion import TipoNotificacion as T
 from notificaciones.infrastructure import container
@@ -199,6 +199,22 @@ def al_generar_informe(sender, informe, **kwargs):
         contexto={"mes": f"{informe.mes:%m/%Y}"},
         hogar_id=informe.hogar_id,
         enlace=f"/hogares/{informe.hogar_id}/informes",
+    )
+
+
+@receiver(informe_fallido, dispatch_uid="notif_informe_fallido")
+def al_fallar_informe(sender, hogar_id, mes, usuario_id, **kwargs):
+    # Módulo 122: a quien lo pidió; el del día 1 (sin nadie detrás), a los miembros. El motivo no va en el aviso: es
+    # para el log (puede hablar de colas y de URLs); la persona solo necesita saber que no está y qué puede hacer
+    destinatarios = {"usuarios": (usuario_id,)} if usuario_id else {"miembros_de": hogar_id}
+    notificar(
+        **destinatarios,
+        tipo=T.INFORME_FALLIDO,
+        titulo=_("No se ha podido generar el informe de %(mes)s"),
+        mensaje=_("Vuelve a pedirlo en un rato desde Informes."),
+        contexto={"mes": f"{mes:%m/%Y}"},
+        hogar_id=hogar_id,
+        enlace=f"/hogares/{hogar_id}/informes",
     )
 
 

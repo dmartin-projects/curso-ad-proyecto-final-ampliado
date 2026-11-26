@@ -82,11 +82,17 @@ jobs:
           docker compose -f compose.eventos.yaml up -d --wait kafka
           uv run infra/kafka/aprovisionar.py aplicar --desde infra/local/kafka
 
-      - name: Tests (con KAFKA_EXIGIR=1, los de Kafka y los de ataque no se pueden saltar)
-        env: { KAFKA_EXIGIR: "1" }
+      - name: RabbitMQ con TLS y un usuario por servicio (módulo 122) — sus definiciones de desarrollo y el broker de compose.yaml
+        working-directory: .
+        run: |
+          uv run infra/rabbitmq/definiciones.py desarrollo
+          docker compose -f compose.yaml up -d --wait rabbitmq
+
+      - name: Tests (con KAFKA_EXIGIR=1 y RABBITMQ_EXIGIR=1, los de los brokers y los de ataque no se pueden saltar)
+        env: { KAFKA_EXIGIR: "1", RABBITMQ_EXIGIR: "1" }
         run: uv run pytest -n auto --cov --cov-report=xml --cov-fail-under=85
 
-      - name: Contrato de Pact con estadísticas al día (módulo 119; lo escribe el test del consumidor)
+      - name: "Contratos de Pact al día (119: estadísticas; 122: los mensajes del maquetador; los escriben los consumidores)"
         run: git diff --exit-code -- ../contratos/pacts
 
       - name: El contrato, como artefacto (lo verifica el job de estadísticas, y se puede descargar)
@@ -119,6 +125,7 @@ jobs:
           SENTRY_DSN: ""
           OAUTH_ISSUER: https://gastos.example.com/api/oauth # módulo 90
           OIDC_RSA_PRIVATE_KEY: ci # el check no la lee: solo tiene que existir
+          CELERY_RABBITMQ_CONTRASENA: ci # módulo 122: sin ella, prod.py no arranca
         # MFA_CLAVES: una clave de Fernet de verdad, generada aquí y tirada al acabar (el check la valida)
         run: |
           MFA_CLAVES="$(uv run python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
@@ -223,8 +230,17 @@ jobs:
         run: |
           sh ../contratos/generar.sh maquetador
           git diff --exit-code -- maquetador/infrastructure/grpc/generado
-      - name: Tests (dominio, use case, PDF y el servidor gRPC de verdad en un puerto libre)
+      - name: RabbitMQ con TLS (módulo 122) — la CA, las definiciones de desarrollo y el broker de compose.yaml
+        working-directory: .
+        run: |
+          uv run infra/ca/crear.py desarrollo
+          uv run infra/rabbitmq/definiciones.py desarrollo
+          docker compose -f compose.yaml up -d --wait rabbitmq
+      - name: Tests (dominio, use case, PDF, el servidor gRPC de verdad y la cola contra RabbitMQ de verdad)
+        env: { RABBITMQ_EXIGIR: "1" }
         run: uv run pytest
+      - name: Contrato de Pact de los encargos al día (módulo 122; lo escribe el maquetador, que los consume)
+        run: git diff --exit-code -- ../contratos/pacts
 
   contratos: # módulo 118: los .proto, con buf (su imagen de Docker: nada que instalar)
     runs-on: ubuntu-latest

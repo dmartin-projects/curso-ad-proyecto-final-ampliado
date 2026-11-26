@@ -55,3 +55,7 @@ KAFKA_CA = env("KAFKA_CA", default=str(BASE_DIR.parent / "infra" / "local" / "ca
 # Módulo 85: una clave RSA nueva en cada ejecución (cada worker de xdist, la suya); nada que configurar
 SIMPLE_JWT["SIGNING_KEY"] = nueva_clave_privada()
 SIMPLE_JWT["VERIFYING_KEY"] = publica_de(SIMPLE_JWT["SIGNING_KEY"])
+# Módulo 122: los tests de RabbitMQ van contra el broker de desarrollo (compose.yaml; en el CI, el mismo), con su CA y
+# los usuarios del catálogo, cada test en su vhost (eventos/tests/infrastructure/rabbitmq/broker.py). Ningún proceso
+# tiene credenciales por defecto: cada test da las suyas
+RABBITMQ_CA = env("RABBITMQ_CA", default=str(BASE_DIR.parent / "infra" / "local" / "ca" / "ca" / "ca.crt"))

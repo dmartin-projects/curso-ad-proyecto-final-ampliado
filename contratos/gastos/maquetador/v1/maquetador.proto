@@ -1,4 +1,4 @@
-// contratos/gastos/maquetador/v1/maquetador.proto — el contrato del maquetador (módulos 118 y 119)
+// contratos/gastos/maquetador/v1/maquetador.proto — el contrato del maquetador (módulos 118, 119 y 122)
 //
 // Django manda los DATOS del informe del mes (no el HTML) y el maquetador devuelve el PDF. La plantilla, sus
 // traducciones y el formato de números y fechas son del maquetador. Reglas para cambiarlo sin romper a nadie (las
@@ -7,6 +7,8 @@
 syntax = "proto3";
 
 package gastos.maquetador.v1;
+
+import "google/protobuf/timestamp.proto";
 
 service MaquetadorService {
   // El PDF del informe del mes, en trozos (server streaming): no hay que subir el límite de 4 MB por mensaje de
@@ -105,4 +107,56 @@ message Fecha {
   int32 anio = 1;
   int32 mes = 2; // 1-12
   int32 dia = 3; // 1-31
+}
+
+// ── Módulo 122: los mensajes de la cola ──
+// Un comando con respuesta por RabbitMQ: Django ENCARGA un informe al maquetador (exchange y cola maquetador.encargos)
+// y el maquetador CONTESTA a la cola duradera que dice `reply_to` (gastos.informes.respuestas) con el mismo
+// `correlation_id`. El canal entero (colas, propiedades AMQP, quién publica y quién lee) está en
+// contratos/asyncapi/maquetador.yaml; aquí, solo los cuerpos. Van en este mismo archivo porque reutilizan los datos
+// del informe (MaquetarInformeRequest): el contrato del maquetador es uno, con dos puertas.
+//
+// En la cola viaja el JSON canónico de estos mensajes (el «ProtoJSON» de protobuf, content_type application/json): el
+// contrato y sus reglas de evolución son los del .proto (buf breaking, WIRE_JSON, comprueba también los nombres del
+// JSON), y el cuerpo se puede leer en una DLQ o en el panel de RabbitMQ. Quien lee ignora los campos que no conoce.
+//
+// No son tareas de Celery. Una tarea de Celery es el nombre de una función del otro lado, con sus args/kwargs en el
+// formato de Celery: el consumidor tendría que ser Python, con Celery, con una versión compatible y con ese nombre
+// importable. Aquí lo que cruza entre servicios es un mensaje con contrato y versión, que cada uno procesa como quiere.
+
+// El encargo (AMQP `type` = gastos.maquetador.v1.MaquetarInformeEncargo). Su `trabajo_id` es también el
+// `correlation_id` del mensaje y la clave del trabajo: repetirlo (un reenvío por timeout, una entrega repetida) es el
+// mismo trabajo, con el mismo resultado en el mismo sitio.
+message MaquetarInformeEncargo {
+  string trabajo_id = 1; // un UUID que genera Django y guarda en el informe
+  MaquetarInformeRequest peticion = 2; // los datos, el idioma y la zona: los mismos que por gRPC
+  // El momento del «Generado el …» del pie: el del encargo. Con él, repetir el trabajo da el mismo texto
+  google.protobuf.Timestamp generado_en = 3;
+  Entrega entrega = 4;
+}
+
+// Dónde deja el PDF (claim check): por la cola no viajan los bytes, sino dónde están.
+message Entrega {
+  // Una URL prefirmada de subida (PUT) al almacenamiento de Django, válida para ESA clave y con caducidad: el maquetador
+  // no tiene credenciales del almacenamiento de nadie. Solo sube a las URL que su configuración permite
+  // (MAQUETADOR_ENTREGAS): una URL que llegara de otro sitio no le haría pedir nada a otra máquina
+  string url = 1;
+  string clave = 2; // la clave del objeto: la que vuelve en la respuesta
+}
+
+// La respuesta buena (AMQP `type` = gastos.maquetador.v1.InformeMaquetado): el PDF ya está en `clave`.
+message InformeMaquetado {
+  string trabajo_id = 1;
+  string clave = 2;
+  int64 tamano = 3; // bytes
+  string sha256 = 4; // del PDF, en hexadecimal: Django lo comprueba antes de darlo por bueno
+}
+
+// La respuesta mala (AMQP `type` = gastos.maquetador.v1.MaquetacionFallida): el maquetador no lo va a hacer.
+message MaquetacionFallida {
+  string trabajo_id = 1;
+  string motivo = 2; // para el log y el aviso: sin datos del informe
+  // false: volver a encargarlo igual no sirve (datos que no valen). true: falló lo de fuera (la subida) después de
+  // agotar sus reintentos; un encargo nuevo, con otra URL, puede salir
+  bool reintentable = 3;
 }

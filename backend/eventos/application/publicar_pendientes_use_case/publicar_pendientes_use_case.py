@@ -1,8 +1,9 @@
-# eventos/application/publicar_pendientes_use_case/publicar_pendientes_use_case.py — publicar lo pendiente del outbox (módulos 85 y 88)
+# eventos/application/publicar_pendientes_use_case/publicar_pendientes_use_case.py — publicar lo pendiente del outbox (módulos 85, 88 y 122)
 #
 # Garantía: AL MENOS UNA VEZ. Un mensaje se marca como publicado solo después de que el broker lo confirme; si el
 # proceso muere entre la confirmación y la marca, al volver lo publica otra vez. Los consumidores tienen que ser
-# idempotentes (el servicio de estadísticas lo es: se queda con la versión más alta de cada objeto).
+# idempotentes (el servicio de estadísticas lo es: se queda con la versión más alta de cada objeto; el maquetador y
+# quien recibe sus respuestas, por la clave del trabajo: módulo 122).
 from core.application.ports.i_reloj import IReloj
 from core.application.ports.i_unidad_de_trabajo import IUnidadDeTrabajo
 from eventos.application.ports.i_broker import IBroker
@@ -26,7 +27,7 @@ class PublicarPendientesUseCase(IPublicarPendientesUseCase):
     def ejecutar(self, entrada: PublicarPendientesInputDTO) -> LotePublicadoOutputDTO:
         """Si el broker falla, PublicacionNoConfirmadaException y no se marca nada: se reintentará entero."""
         with self.uow:
-            lote = self.pendientes.pendientes(entrada.tamano)
+            lote = self.pendientes.pendientes(entrada.tamano, entrada.destino)
             if not lote:
                 return LotePublicadoOutputDTO((), None)
             self.broker.publicar(lote)

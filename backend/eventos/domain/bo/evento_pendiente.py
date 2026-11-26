@@ -1,4 +1,4 @@
-# eventos/domain/bo/evento_pendiente.py — lo que el relay tiene que publicar (módulos 85 y 88)
+# eventos/domain/bo/evento_pendiente.py — lo que el relay tiene que publicar (módulos 85, 88 y 122)
 from dataclasses import dataclass
 from datetime import datetime
 

@@ -1,4 +1,5 @@
-# core/infrastructure/telemetry/caducidad_tls.py — cuántos días le quedan al certificado de gastos-backend (módulo 120)
+# core/infrastructure/telemetry/caducidad_tls.py — cuántos días le quedan al certificado de gastos-backend (módulos 120,
+# 121 y 122)
 #
 # Un gauge observable, gastos.tls.dias_restantes (en Prometheus, gastos_tls_dias_restantes), con una serie por
 # certificado: el suyo (tipo=servicio) y cada CA de su ca.crt (tipo=ca). El mismo nombre en el maquetador y en
@@ -8,6 +9,9 @@
 # Módulo 121: y el del broker de Kafka (certificado=kafka). La JVM no exporta esta métrica, y su clave no está en los
 # contenedores de Django: se mide el certificado que SIRVE el broker, en un handshake TLS (sin SASL: no manda
 # credenciales) contra KAFKA_BOOTSTRAP_SERVERS. Así también se ve un broker que no se reinició tras una rotación.
+#
+# Módulo 122: y el de RabbitMQ (certificado=rabbitmq), igual: el que sirve en RABBITMQ_HOST:RABBITMQ_PUERTO (sin abrir
+# la sesión AMQP: ni usuario ni contraseña), comprobado con RABBITMQ_CA.
 import logging
 import socket
 import ssl
@@ -62,6 +66,11 @@ def _observar(_opciones):
         yield Observation(*dias_del_broker(settings.KAFKA_BOOTSTRAP_SERVERS, Path(settings.KAFKA_CA)))
     except (OSError, ValueError) as e:  # Kafka caído o un certificado que no vale: sin dato (avisa outbox-atascado)
         logger.warning("No se pudo medir el certificado de Kafka (%s): %s", settings.KAFKA_BOOTSTRAP_SERVERS, e)
+    rabbitmq = f"{settings.RABBITMQ_HOST}:{settings.RABBITMQ_PUERTO}"
+    try:
+        yield Observation(*dias_del_broker(rabbitmq, Path(settings.RABBITMQ_CA)))
+    except (OSError, ValueError) as e:  # RabbitMQ caído o un certificado que no vale: sin dato
+        logger.warning("No se pudo medir el certificado de RabbitMQ (%s): %s", rabbitmq, e)
 
 
 def registrar() -> None:

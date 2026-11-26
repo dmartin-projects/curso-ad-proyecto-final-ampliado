@@ -30,6 +30,7 @@ COMUNES = {
     "MFA_CLAVES": "x",
     "SENTRY_DSN": "",
     "S3_BUCKET": "gastos-produccion",
+    "CELERY_RABBITMQ_CONTRASENA": "x",  # módulo 122
 }
 LEER = """
 import django, json
@@ -93,11 +94,13 @@ def _arranca(**variables) -> subprocess.CompletedProcess:
 SERVICIOS = [
     {"INFORMES_MAQUETADOR": "grpc"},
     {"INFORMES_MAQUETADOR": "sombra"},
+    {"INFORMES_MAQUETADOR": "cola"},
     {"INFORMES_ESTADISTICAS_URL": "https://estadisticas-interno:8443"},
 ]
+IDS = ["grpc", "sombra", "cola", "estadisticas"]
 
 
-@pytest.mark.parametrize("variables", SERVICIOS, ids=["grpc", "sombra", "estadisticas"])
+@pytest.mark.parametrize("variables", SERVICIOS, ids=IDS)
 def test_sin_el_certificado_de_gastos_backend_no_llama_a_otros_servicios(variables, tmp_path):
     """Módulo 120: el maquetador y estadísticas, solo con mTLS. Sin los tres archivos, no arranca."""
     (tmp_path / "ca.crt").write_text("x")
@@ -107,7 +110,7 @@ def test_sin_el_certificado_de_gastos_backend_no_llama_a_otros_servicios(variabl
     assert "faltan tls.crt, tls.key" in salida.stderr
 
 
-@pytest.mark.parametrize("variables", SERVICIOS, ids=["grpc", "sombra", "estadisticas"])
+@pytest.mark.parametrize("variables", SERVICIOS, ids=IDS)
 def test_con_el_certificado_de_gastos_backend_si(variables):
     assert _arranca(GASTOS_BACKEND_TLS_DIR=str(pki.directorio() / "backend"), **variables).returncode == 0
 
@@ -122,3 +125,9 @@ def test_estadisticas_solo_por_https():
 
 def test_sin_llamar_a_otros_servicios_no_hace_falta_el_certificado():
     assert _arranca(GASTOS_BACKEND_TLS_DIR="/no/existe").returncode == 0
+
+
+def test_sin_la_contrasena_de_celery_no_arranca():
+    """Módulo 122: la web encola tareas; sin la contraseña de gastos-celery no podría (y el broker no tiene guest)."""
+    salida = _arranca(GASTOS_BACKEND_TLS_DIR="/no/existe", CELERY_RABBITMQ_CONTRASENA="")
+    assert salida.returncode != 0 and "CELERY_RABBITMQ_CONTRASENA" in salida.stderr

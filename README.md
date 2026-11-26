@@ -175,6 +175,17 @@ uv run python -m estadisticas.consumidor    # en otra terminal
 uv run uvicorn estadisticas.api:app --host 0.0.0.0 --port 8100 --reload
 ```
 
+**122 · Comandos por RabbitMQ.** RabbitMQ arranca con `compose.yaml` y solo habla TLS (5671): las definiciones con un
+usuario por servicio y la CA las crea el `postCreateCommand` (`infra/local/rabbitmq/`, `infra/local/ca/`). Con
+`INFORMES_MAQUETADOR=cola`, el informe se encarga al maquetador por la cola (docs/arquitectura.md, §13):
+
+```bash
+cd backend && uv run python manage.py publicar_eventos               # el relay: eventos a Kafka y encargos a RabbitMQ
+cd backend && uv run python manage.py escuchar_respuestas_maquetador # las respuestas del maquetador
+cd maquetador && uv run python -m maquetador.cola                    # los encargos (sube los PDF al S3 de desarrollo)
+# Panel: https://localhost:15671 con el usuario monitor (solo lectura; su contraseña en infra/local/rabbitmq/contrasenas.env)
+```
+
 **86 · Despliegue profesional.** El *frontend* en Vercel (una preview por *pull request*) y la API en AWS (eu-west-1): una EC2 que existe solo mientras practicas, con dos entornos (staging y producción) detrás de un único Caddy, Aurora PostgreSQL con IAM, la infraestructura en Terraform y los secretos en SOPS (fuente) y SSM (donde se leen):
 
 ```

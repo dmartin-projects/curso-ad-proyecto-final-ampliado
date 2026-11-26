@@ -443,3 +443,54 @@ Contratos de import-linter (`estadisticas/pyproject.toml`, *steps* del *job* `es
 
 El CI ejecuta `tests/domain`, `tests/application` y `tests/fakes` sin PostgreSQL ni Kafka (con `DATABASE_URL` y
 `KAFKA_BOOTSTRAP_SERVERS` apuntando a puertos cerrados) y después `tests/infrastructure` con los dos.
+
+## 13. Comandos entre servicios: el informe por la cola del maquetador (módulo 122)
+
+El maquetador tiene dos puertas sobre el mismo caso de uso: gRPC (síncrona, con una persona esperando: la vista
+previa) y una cola de RabbitMQ (el informe del día 1 y el que se pide, con `INFORMES_MAQUETADOR=cola`).
+
+```
+Django: EncargarInformeUseCase ──(misma transacción)──► informe PENDIENTE + encargo en el outbox (destino rabbitmq)
+relay (publicar_eventos, gastos-comandos) ──confirm──► maquetador.encargos ──► informe ENCARGADO (signal)
+maquetador (python -m maquetador.cola) ──maquetar── PUT a la URL prefirmada (S3 de Django) ──confirm──► reply_to ─► ack
+Django: escuchar_respuestas_maquetador (gastos-respuestas) ──► RecibirMaquetacionUseCase ──► LISTO | FALLIDO
+Beat (barrer_encargos, cada 5 min) ──► sin respuesta tras el timeout: reenviar (mismo trabajo) o FALLIDO + compensación
+```
+
+- **Un port síncrono no se vuelve asíncrono cambiando el adapter.** `IMaquetador` (datos → PDF) sirve para local y
+  gRPC. Por la cola, el use case se parte en dos (`EncargarInformeUseCase` y `RecibirMaquetacionUseCase`) y el estado
+  vive entre medias en el informe: `PENDIENTE → ENCARGADO → LISTO | FALLIDO` (`informes/domain/bo/informe.py`, el
+  *process manager*). El port de salida es `IEncargosDeMaquetacion`, que escribe en el outbox.
+- **Outbox en Django, no en el maquetador.** Django tiene que guardar PENDIENTE y publicar el encargo a la vez (si solo
+  pasa una de las dos, el informe se queda colgado o el maquetador trabaja para nadie): el outbox de `eventos`, con un
+  destino por mensaje y un `IBroker` por destino (`BrokerKafka`, `BrokerRabbitMQ`) en el mismo relay. El maquetador no
+  guarda nada propio: repetir un encargo vuelve a subir a la misma clave y vuelve a contestar.
+- **Al menos una vez, con idempotencia en los dos lados.** El maquetador contesta y después hace el ack; Django se queda
+  con la primera respuesta del trabajo en curso (el *inbox* es la máquina de estados) y descarta las demás.
+- **Claim check.** El PDF no viaja por la cola: va a una URL de subida prefirmada del bucket de Django (una *valet key*
+  para una clave fija por trabajo) y la respuesta lleva la clave, el tamaño y el SHA-256, que Django comprueba.
+- **Mensajes con contrato, no tareas de Celery.** Los cuerpos son el JSON canónico de los mensajes de
+  `contratos/gastos/maquetador/v1/maquetador.proto`; el canal, en `contratos/asyncapi/maquetador.yaml`; los contratos de
+  cada lado, con Pact de mensajes (`contratos/pacts/`). Celery sigue dentro de Django, en su vhost (`/`).
+- **Confiar en el broker autenticado.** Un usuario por proceso con permisos mínimos (`infra/rabbitmq/definitions.json`),
+  TLS y `user_id` validado por RabbitMQ: cada consumidor sabe quién publicó sin firmar los mensajes.
+
+### Comparación: *asynchronous request-reply* por HTTP frente a un comando por cola
+
+Gastos usa las dos formas del mismo patrón. Por HTTP, con el navegador: `POST /api/v1/hogares/{id}/informes/` responde
+`202 Accepted` con `Location` (dónde estará el informe) y `Retry-After`; el cliente sondea esa URL o, como Angular,
+espera el aviso por WebSocket (`InformeViewSet.create`). Por cola, entre Django y el maquetador:
+
+| | 202 + `Location` + sondeo (o *callback*) | Comando por cola con `reply_to` + `correlation_id` |
+|---|---|---|
+| Quién espera | El cliente pregunta (sondeo) o expone un *endpoint* para el aviso (*callback*, con su autenticación y su lista de URL permitidas) | Nadie pregunta: la respuesta llega a una cola duradera de quien encargó |
+| Si el servidor está caído | El `POST` falla: el cliente reintenta (con `Idempotency-Key`) | El encargo espera en la cola (y antes, en el outbox): el que encarga no se entera |
+| Picos (el día 1) | El servidor acepta todo lo que llega o devuelve 429/503 | La cola absorbe la ráfaga; `prefetch` decide cuánto se trabaja a la vez (*competing consumers*) |
+| Estado del trabajo | El servidor lo guarda (una base de datos para el `GET` del sondeo) | Lo guarda quien encarga (aquí, el informe): el maquetador no necesita base de datos |
+| Reintentos y venenosos | Del cliente; el servidor decide qué es 4xx y qué 5xx | Del broker: TTL + DLX con esperas, `delivery-limit` y DLQ con alerta |
+| Identidad | Token por petición (OAuth, el 119) | Usuario del broker por servicio y `user_id` validado |
+| Cuándo | Clientes que no comparten broker (el navegador, otra empresa, un tercero) | Servicios propios con un broker común y trabajo en lotes |
+
+Lo que comparten: un identificador del trabajo que sobrevive a los reintentos (`trabajo_id`, como un
+`Idempotency-Key`), al menos una vez con idempotencia, y que el resultado grande no va en la respuesta (en el 202, el
+`Location`; en la cola, la clave del PDF).

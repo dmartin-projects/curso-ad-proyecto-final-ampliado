@@ -19,9 +19,34 @@ services:
     image: redis:7-alpine
     ports: ["6379:6379"]
 
+  # Módulo 122: el broker de Celery y de los comandos entre servicios, con la seguridad de producción: solo TLS (5671,
+  # el certificado de la CA de desarrollo), un usuario por servicio con sus permisos y sin guest. Las definiciones
+  # (topología, usuarios y hashes de sus contraseñas) y el certificado salen de `uv run infra/rabbitmq/definiciones.py
+  # desarrollo` y `uv run infra/ca/crear.py desarrollo` (el postCreateCommand), fuera del repositorio.
+  # Panel: https://localhost:15671, con el usuario monitor (solo lectura)
   rabbitmq:
     image: rabbitmq:4.2-management-alpine
-    ports: ["5672:5672", "15672:15672"] # 15672: panel web (guest/guest)
+    ports: ["127.0.0.1:5671:5671", "127.0.0.1:15671:15671"] # solo desde este equipo; el 5672 no existe
+    environment: &rabbitmq-entorno
+      # El nombre del nodo, fijo: los datos (/var/lib/rabbitmq/mnesia/<nodo>) no dependen del hostname del contenedor,
+      # que cambia cada vez que se recrea. Y la distribución de Erlang (el puerto que usa rabbitmqctl, protegido solo
+      # por la cookie), solo en 127.0.0.1 del contenedor: rabbitmqctl se usa desde dentro (docker compose exec)
+      RABBITMQ_NODENAME: rabbit@localhost
+      ERL_EPMD_ADDRESS: 127.0.0.1
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: -kernel inet_dist_use_interface {127,0,0,1}
+    volumes:
+      - rabbitdata:/var/lib/rabbitmq
+      - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-gastos.conf:ro
+      - ./infra/rabbitmq/desarrollo.conf:/etc/rabbitmq/conf.d/30-desarrollo.conf:ro
+      - ./infra/rabbitmq/plugins.desarrollo:/etc/rabbitmq/enabled_plugins:ro
+      - ./infra/local/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+      - ./infra/local/ca/rabbitmq:/run/tls:ro # su certificado (CN=rabbitmq; SAN rabbitmq, localhost y 127.0.0.1) y la CA
+    healthcheck:
+      # Con el usuario del broker: rabbitmq-diagnostics como root, si llega antes que el broker, crea la cookie de
+      # Erlang como root y el broker ya no la puede leer (no arranca: «.erlang.cookie: eacces»)
+      test: ["CMD", "su-exec", "rabbitmq", "rabbitmq-diagnostics", "-q", "check_port_listener", "5671"]
+      interval: 5s
+      retries: 20
 
   s3:
     image: rustfs/rustfs:1.0.0 # S3 local (MinIO ya no publica imágenes: módulo 00)
@@ -48,3 +73,4 @@ services:
 volumes:
   pgdata:
   s3data:
+  rabbitdata: # módulo 122: las colas duraderas sobreviven a recrear el contenedor

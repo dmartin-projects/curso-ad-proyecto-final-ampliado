@@ -1,0 +1,5 @@
+%% infra/rabbitmq/plugins — los plugins del broker en producción (módulo 122): ninguno. La imagen trae
+%% rabbitmq_prometheus activado, con su endpoint en claro y sin autenticación (15692): en la red interna, cualquiera
+%% leería los nombres de las colas, las conexiones y los usuarios. La profundidad de las DLQ la mide cada servicio por
+%% su conexión autenticada (gastos.mensajeria.mensajes)
+[].

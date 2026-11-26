@@ -1,4 +1,4 @@
-# notificaciones/infrastructure/database/models/notificacion_model.py (módulos 76 y 88)
+# notificaciones/infrastructure/database/models/notificacion_model.py (módulos 76, 88 y 122)
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -18,6 +18,7 @@ class Notificacion(ModeloConFechas):
         IMPORTACION_ERROR = "importacion_error", _("Error en una importación")
         PRESUPUESTO_SUPERADO = "presupuesto_superado", _("Presupuesto superado")
         INFORME_LISTO = "informe_listo", _("Informe mensual disponible")
+        INFORME_FALLIDO = "informe_fallido", _("No se ha podido generar un informe")  # módulo 122
 
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notificaciones")
     hogar = models.ForeignKey(Hogar, on_delete=models.CASCADE, null=True, blank=True, related_name="+")

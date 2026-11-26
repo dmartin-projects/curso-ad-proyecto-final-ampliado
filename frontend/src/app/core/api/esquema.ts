@@ -2712,9 +2712,10 @@ export interface components {
          *     * `importacion_error` - Error en una importación
          *     * `presupuesto_superado` - Presupuesto superado
          *     * `informe_listo` - Informe mensual disponible
+         *     * `informe_fallido` - No se ha podido generar un informe
          * @enum {string}
          */
-        NotificacionTipoEnum: "ticket_procesado" | "ticket_revisar" | "ticket_error" | "importacion_lista" | "importacion_completada" | "importacion_error" | "presupuesto_superado" | "informe_listo";
+        NotificacionTipoEnum: "ticket_procesado" | "ticket_revisar" | "ticket_error" | "importacion_lista" | "importacion_completada" | "importacion_error" | "presupuesto_superado" | "informe_listo" | "informe_fallido";
         NuevaPasswordRequest: {
             uid: string;
             token: string;
@@ -7133,8 +7134,9 @@ export interface operations {
                  *     * `importacion_error` - Error en una importación
                  *     * `presupuesto_superado` - Presupuesto superado
                  *     * `informe_listo` - Informe mensual disponible
+                 *     * `informe_fallido` - No se ha podido generar un informe
                  */
-                tipo?: "importacion_completada" | "importacion_error" | "importacion_lista" | "informe_listo" | "presupuesto_superado" | "ticket_error" | "ticket_procesado" | "ticket_revisar";
+                tipo?: "importacion_completada" | "importacion_error" | "importacion_lista" | "informe_fallido" | "informe_listo" | "presupuesto_superado" | "ticket_error" | "ticket_procesado" | "ticket_revisar";
             };
             header?: never;
             path?: never;

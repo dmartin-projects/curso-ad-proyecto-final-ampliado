@@ -36,9 +36,7 @@ def firmantes(tmp_path):
 
 def _comprobar(firma, cuerpo, trabajo, mid=None):
     v = VerificadorDeFirmas(jwks(), emisores=frozenset({"gastos-backend"}))
-    v.comprobar(
-        firma, cuerpo, tipo=mensajes.ENCARGO, correlation_id=trabajo, message_id=mid or f"{trabajo}.1", ahora=None
-    )
+    v.comprobar(firma, cuerpo, tipo=mensajes.ENCARGO, correlation_id=trabajo, message_id=mid or f"{trabajo}.1")
 
 
 def test_la_firma_ata_el_cuerpo_y_el_mensaje():

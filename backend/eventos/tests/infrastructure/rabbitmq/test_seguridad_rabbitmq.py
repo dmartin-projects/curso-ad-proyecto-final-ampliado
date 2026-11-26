@@ -14,7 +14,7 @@ from django.core.exceptions import ImproperlyConfigured
 from kombu import Connection
 
 from core.infrastructure.rabbitmq.conexion import conexion, opciones_tls
-from eventos.tests.infrastructure.rabbitmq.broker import conectar, esperar, rmq
+from eventos.tests.infrastructure.rabbitmq.broker import conectar, esperar, exigir_broker, no_disponible, rmq
 
 
 def publicar(usuario, vhost, exchange, *, routing_key="", user_id=None):
@@ -48,6 +48,7 @@ def test_guest_no_existe(vhost):
 
 
 def test_en_claro_no_hay_puerto():
+    exigir_broker()  # sin broker, el 5672 cerrado no demostraría nada
     with pytest.raises(OSError):
         socket.create_connection((rmq.HOST, 5672), timeout=2).close()
 
@@ -111,8 +112,7 @@ def test_celery_no_lee_los_comandos(vhost):
 
 def test_celery_en_su_vhost_con_tls(settings):
     """El broker de Celery de verdad: CELERY_BROKER_URL y CELERY_BROKER_USE_SSL de base.py, con su usuario."""
-    if rmq.disponible():
-        pytest.skip(rmq.disponible())
+    exigir_broker()
     from config.settings.base import broker_de_celery
 
     c = Connection(
@@ -157,7 +157,7 @@ def test_el_monitor_del_panel_ve_pero_no_lee_ni_publica(vhost):
     try:
         colas = {q["name"] for q in pedir(f"queues/{urllib.request.quote(vhost, safe='')}")}
     except urllib.error.URLError as e:
-        pytest.skip(f"sin el panel de desarrollo en :15671 ({e})")
+        no_disponible(f"sin el panel de desarrollo en :15671 ({e})")
     assert "maquetador.encargos" in colas  # lo ve…
     cuerpo = json.dumps({"count": 1, "ackmode": "ack_requeue_true", "encoding": "auto"}).encode()
     with pytest.raises(urllib.error.HTTPError) as e:  # …pero no lee mensajes
@@ -167,8 +167,7 @@ def test_el_monitor_del_panel_ve_pero_no_lee_ni_publica(vhost):
 
 def test_los_dias_que_le_quedan_al_certificado_que_sirve_rabbitmq(settings):
     """La métrica de Beat (gastos.tls.dias_restantes{certificado="rabbitmq"}): el certificado que SIRVE el broker."""
-    if rmq.disponible():
-        pytest.skip(rmq.disponible())
+    exigir_broker()
     from core.infrastructure.telemetry.caducidad_tls import dias_del_broker
 
     dias, atributos = dias_del_broker(f"{rmq.HOST}:{rmq.PUERTO}", rmq.CA)

@@ -19,6 +19,8 @@ class EncargoDeMaquetacion:
     trabajo_id: str  # la clave del trabajo: el correlation_id, y la del objeto en el almacenamiento
     intento: int  # 1, 2…: cada reenvío es otro mensaje (otro message_id) del mismo trabajo
     datos: DatosDelInforme
-    generado_en: datetime  # el «Generado el …» del pie: el mismo en cada intento
+    # El momento de este envío: el «Generado el …» del pie, el `timestamp` del mensaje y desde cuándo cuenta su
+    # caducidad. Cada reenvío lleva el suyo; una entrega repetida del mismo mensaje, el mismo (y el mismo texto)
+    generado_en: datetime
     entrega: Entrega
     caduca_en: datetime  # pasado este momento ya no vale hacerlo: Django lo habrá reenviado o dado por fallido

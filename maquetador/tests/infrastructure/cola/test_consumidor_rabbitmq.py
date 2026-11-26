@@ -21,6 +21,7 @@ from tests.infrastructure.cola.conftest import (
     contar,
     encargo,
     esperar_mensaje,
+    exigir_broker,
     mensaje,
     publicar_encargo,
     rmq,
@@ -187,8 +188,7 @@ async def test_sin_la_contrasena_buena_no_entra(vhost):
 
 
 async def test_no_entra_en_el_vhost_de_celery():
-    if rmq.disponible():
-        pytest.skip(rmq.disponible())
+    exigir_broker()
     # 530 NOT_ALLOWED al abrir la conexión (aiormq lo cuenta como un Connection.Close inesperado)
     with pytest.raises((aiormq.exceptions.ConnectionNotAllowed, aiormq.exceptions.InvalidFrameError)):
         await conectar("maquetador", "/")

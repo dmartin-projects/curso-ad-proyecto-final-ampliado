@@ -35,12 +35,17 @@ _spec.loader.exec_module(rmq)
 PDF = b"%PDF-1.7 un informe"
 
 
-@pytest.fixture
-def vhost():
+def exigir_broker() -> None:
+    """Sin broker, el test se salta; con RABBITMQ_EXIGIR=1 (el CI), falla."""
     if (motivo := rmq.disponible()) is not None:
         if rmq.exigido():
             pytest.fail(f"RABBITMQ_EXIGIR=1 y {motivo}")
         pytest.skip(motivo)
+
+
+@pytest.fixture
+def vhost():
+    exigir_broker()
     v = rmq.crear_vhost("/pruebas-maquetador")
     yield v
     rmq.borrar_vhost(v)

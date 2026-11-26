@@ -3,8 +3,6 @@
 # El contrato es el de contratos/gastos/maquetador/v1/maquetador.proto (los mismos datos que por gRPC) y en la cola
 # viaja su JSON canónico. Se reutiliza el mapper del adapter de gRPC (a_peticion): los datos del informe se traducen al
 # contrato en un solo sitio.
-from datetime import datetime
-
 from google.protobuf import json_format
 
 from informes.application.recibir_maquetacion_use_case.dtos.respuesta_de_maquetacion_input_dto import (
@@ -66,8 +64,3 @@ def respuesta(tipo: str, cuerpo: bytes, correlation_id: str | None) -> Respuesta
     if tipo == MAQUETADO:
         return RespuestaDeMaquetacionInputDTO(m.trabajo_id, True, clave=m.clave, tamano=m.tamano, sha256=m.sha256)
     return RespuestaDeMaquetacionInputDTO(m.trabajo_id, False, motivo=m.motivo, reintentable=m.reintentable)
-
-
-def caduca(cabeceras: dict) -> datetime | None:
-    valor = (cabeceras or {}).get("x-caduca")
-    return datetime.fromisoformat(valor) if valor else None

@@ -130,7 +130,8 @@ message Fecha {
 message MaquetarInformeEncargo {
   string trabajo_id = 1; // un UUID que genera Django y guarda en el informe
   MaquetarInformeRequest peticion = 2; // los datos, el idioma y la zona: los mismos que por gRPC
-  // El momento del «Generado el …» del pie: el del encargo. Con él, repetir el trabajo da el mismo texto
+  // El momento del «Generado el …» del pie: el de este envío del encargo (cada reenvío lleva el suyo). Con él, una
+  // entrega repetida del mismo mensaje da el mismo texto
   google.protobuf.Timestamp generado_en = 3;
   Entrega entrega = 4;
   // Ejercicio 3 (versión 2 del esquema, x-version-esquema = 2): hasta cuándo vale el encargo, en el cuerpo. En la

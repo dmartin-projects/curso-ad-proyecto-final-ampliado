@@ -5,7 +5,6 @@
 # No sustituye a lo que comprueba el broker (el user_id): lo completa. Una firma vale fuera del broker y después de él.
 import hashlib
 import json
-from datetime import datetime
 from pathlib import Path
 
 import jwt
@@ -32,9 +31,8 @@ class VerificadorDeFirmas:
     def desde_archivo(cls, ruta: Path, *, emisores: frozenset[str]) -> "VerificadorDeFirmas":
         return cls(json.loads(ruta.read_text()), emisores=emisores)
 
-    def comprobar(
-        self, firma: str | None, cuerpo: bytes, *, tipo: str, correlation_id: str, message_id: str, ahora: datetime
-    ):
+    def comprobar(self, firma: str | None, cuerpo: bytes, *, tipo: str, correlation_id: str, message_id: str):
+        """La caducidad (`exp`) la comprueba PyJWT con el reloj de la máquina, con 5 s de margen."""
         if not firma:
             raise FirmaNoValidaException("sin firma")
         try:

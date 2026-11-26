@@ -16,9 +16,14 @@ _spec.loader.exec_module(rmq)
 
 def exigir_broker() -> None:
     if (motivo := rmq.disponible()) is not None:
-        if rmq.exigido():
-            pytest.fail(f"RABBITMQ_EXIGIR=1 y {motivo}")
-        pytest.skip(motivo)
+        no_disponible(motivo)
+
+
+def no_disponible(motivo: str) -> None:
+    """Lo que hace falta para el test no está: se salta, salvo con RABBITMQ_EXIGIR=1, que falla."""
+    if rmq.exigido():
+        pytest.fail(f"RABBITMQ_EXIGIR=1 y {motivo}")
+    pytest.skip(motivo)
 
 
 def conectar(usuario: str, vhost: str, *, contrasena: str | None = None):

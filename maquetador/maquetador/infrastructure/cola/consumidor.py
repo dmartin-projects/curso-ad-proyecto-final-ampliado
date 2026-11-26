@@ -204,9 +204,7 @@ class ConsumidorDeEncargos:
         if self.firmas is None:
             return "hay que comprobar la firma y no hay MAQUETADOR_FIRMANTES"
         try:
-            self.firmas.comprobar(
-                firma, m.body, tipo=m.type, correlation_id=m.correlation_id, message_id=m.message_id, ahora=self.ahora()
-            )
+            self.firmas.comprobar(firma, m.body, tipo=m.type, correlation_id=m.correlation_id, message_id=m.message_id)
         except FirmaNoValidaException as e:
             return f"firma: {e}"
         return None

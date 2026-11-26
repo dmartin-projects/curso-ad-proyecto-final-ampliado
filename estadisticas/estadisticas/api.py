@@ -5,7 +5,7 @@ import logging
 
 from estadisticas.infrastructure.api.app import crear_app
 
-# Módulo 119: los logs del servicio (la auditoría de los endpoints internos es INFO). uvicorn configura solo los suyos
-# (uvicorn, uvicorn.access, sin propagar): sin esto, un INFO de estadisticas.* no saldría por ningún sitio
+# Los logs del servicio. uvicorn configura solo los suyos (uvicorn, uvicorn.access, sin propagar): sin esto, un INFO de
+# estadisticas.* no saldría por ningún sitio. Antes de crear la app, que ya escribe alguno ("OpenTelemetry activo")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 app = crear_app()

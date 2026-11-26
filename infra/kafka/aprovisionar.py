@@ -125,11 +125,20 @@ ROLES: dict[str, Callable[[Nombres], list[Permiso]]] = {
     "kafka-ui": _kafka_ui,
 }
 USUARIOS: dict[str, str] = {"gastos-relay": "relay", "estadisticas": "estadisticas", "kafka-ui": "kafka-ui"}
+# Ejercicio 1: principales que entran con un token (SASL/OAUTHBEARER, listener OAUTH): su `sub`, sin SCRAM. El relay
+# con la identidad del 119, gastos-backend. Solo con --oauth
+OAUTH: dict[str, str] = {"gastos-backend": "relay"}
+
+
+def pareja(usuario: str) -> str:
+    """Ejercicio 2, rotar sin cortes: cada usuario tiene su pareja con los mismos permisos (gastos-relay ↔
+    gastos-relay-b). Durante una rotación existen los dos; el servicio pasa al otro y el viejo se borra."""
+    return usuario.removesuffix("-b") if usuario.endswith("-b") else f"{usuario}-b"
 
 
 def permisos(usuario: str, nombres: Nombres | None = None, rol: str | None = None) -> list[Permiso]:
-    """Los permisos de un usuario del catálogo (o de `rol`, para un usuario de prueba con otro nombre)."""
-    return ROLES[rol or USUARIOS[usuario]](nombres or Nombres())
+    """Los permisos de un usuario del catálogo, o de su pareja (o de `rol`, para un usuario de prueba)."""
+    return ROLES[rol or {**USUARIOS, **OAUTH}[usuario.removesuffix("-b")]](nombres or Nombres())
 
 
 def enlaces(usuario: str, lista: list[Permiso]) -> set[AclBinding]:
@@ -167,8 +176,10 @@ def leer_env(ruta: Path) -> dict[str, str]:
 
 
 def contrasenas(entorno: dict[str, str]) -> dict[str, str]:
-    """{usuario: contraseña} de los del catálogo que tienen la suya en el entorno (los demás no existen aquí)."""
-    return {u: entorno[variable(u)] for u in USUARIOS if entorno.get(variable(u))}
+    """{usuario: contraseña} de los del catálogo (y de sus parejas, durante una rotación) que tienen la suya en el
+    entorno: los demás no existen aquí."""
+    nombres = [n for u in USUARIOS for n in (u, pareja(u))]
+    return {u: entorno[variable(u)] for u in nombres if entorno.get(variable(u))}
 
 
 # ── La conexión ──
@@ -229,7 +240,7 @@ def acls_de(admin: AdminClient, usuario: str | None) -> set[AclBinding]:
     return set(admin.describe_acls(filtro, request_timeout=15).result())
 
 
-def _usuarios_scram(admin: AdminClient) -> set[str]:
+def usuarios_scram(admin: AdminClient) -> set[str]:
     return set(admin.describe_user_scram_credentials(request_timeout=15).result())
 
 
@@ -241,12 +252,16 @@ def planificar(
     nombres: Nombres | None = None,
     roles: dict[str, str] | None = None,
     podar: bool = False,
+    oauth: bool = False,
 ) -> Plan:
     """`claves`: {usuario: contraseña} de los que tienen que existir; `roles`: {usuario: rol} si no son los del
-    catálogo (los tests). Sin `podar`, lo que no es de estos usuarios no se mira."""
-    roles = roles or {u: USUARIOS[u] for u in claves}
+    catálogo (los tests). Sin `podar`, lo que no es de estos usuarios no se mira. `oauth`: también las ACLs de los
+    principales de OAUTHBEARER (ejercicio 1)."""
+    roles = roles or {u: USUARIOS[u.removesuffix("-b")] for u in claves}
+    if oauth:
+        roles = {**roles, **OAUTH}
     plan = Plan()
-    existentes = _usuarios_scram(admin)
+    existentes = usuarios_scram(admin)
     for usuario, contrasena in claves.items():
         if usuario in existentes and puede_conectar(base, usuario, contrasena):
             plan.usuarios_al_dia.append(usuario)
@@ -257,9 +272,15 @@ def planificar(
         actuales = acls_de(admin, usuario)
         plan.acls_nuevas |= deseadas - actuales
         plan.acls_sobrantes |= actuales - deseadas
+    # Ejercicio 2: la pareja de un usuario que ya no tiene contraseña es el usuario viejo de una rotación terminada
+    for usuario in claves:
+        vieja = pareja(usuario)
+        if vieja not in claves and vieja in existentes:
+            plan.usuarios_sobrantes.append(vieja)
+            plan.acls_sobrantes |= acls_de(admin, vieja)
     if podar:
         conocidos = set(roles) | {ADMIN, BROKER}
-        plan.usuarios_sobrantes = sorted(existentes - conocidos)
+        plan.usuarios_sobrantes = sorted(set(plan.usuarios_sobrantes) | (existentes - conocidos))
         plan.acls_sobrantes |= {a for a in acls_de(admin, None) if a.principal.removeprefix("User:") not in conocidos}
     return plan
 
@@ -307,7 +328,7 @@ def resumen(plan: Plan) -> list[str]:
     """Lo que hace el plan, sin contraseñas."""
     lineas = [f"usuario {u}: contraseña al día" for u in sorted(plan.usuarios_al_dia)]
     lineas += [f"usuario {u}: credencial SCRAM-SHA-512 nueva" for u in sorted(plan.usuarios_nuevos)]
-    lineas += [f"usuario {u}: se borra (no es del catálogo)" for u in plan.usuarios_sobrantes]
+    lineas += [f"usuario {u}: se borra (ya no tiene contraseña aquí)" for u in plan.usuarios_sobrantes]
     lineas += [f"+ ACL {_texto(a)}" for a in sorted(plan.acls_nuevas, key=_texto)]
     lineas += [f"- ACL {_texto(a)}" for a in sorted(plan.acls_sobrantes, key=_texto)]
     return lineas
@@ -379,7 +400,7 @@ def _orden_aplicar(args, *, solo_mirar: bool = False) -> int:
     base, claves = _origen(args)
     admin = AdminClient(base)
     try:
-        plan = planificar(admin, base, claves, podar=args.podar)
+        plan = planificar(admin, base, claves, podar=args.podar, oauth=args.oauth)
     except KafkaException as e:
         print(f"❌ No se puede hablar con Kafka como {ADMIN}: {e.args[0].str()}", file=sys.stderr)
         return 2
@@ -404,6 +425,7 @@ def main(argv: list[str] | None = None) -> int:
         o.add_argument("--bootstrap", help="por defecto KAFKA_BOOTSTRAP_SERVERS o localhost:9092")
         o.add_argument("--ca", help="por defecto KAFKA_CA (en desarrollo, la CA de infra/local/ca)")
         o.add_argument("--podar", action="store_true", help="borra también usuarios y ACLs que no son del catálogo")
+        o.add_argument("--oauth", action="store_true", help="ejercicio 1: las ACLs de los principales de OAUTHBEARER")
     args = p.parse_args(argv)
     if args.orden == "desarrollo":
         return _orden_desarrollo(args)

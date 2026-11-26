@@ -369,6 +369,8 @@ OAUTH2_PROVIDER = {
         "estadisticas:purgar": _("Borrar las estadísticas de un hogar (solo servicios internos)"),
         "introspection": _("Preguntar si un token sigue vivo (RFC 7662; solo resource servers internos)"),
         "tickets:leer": _("Reclamar y entregar la lectura de un ticket (solo la Lambda de los tickets)"),
+        # Ejercicio 1 del 121: el relay se identifica ante Kafka con un token de client credentials (OAUTHBEARER)
+        "kafka:producir": _("Publicar los eventos en Kafka (solo el relay)"),
     },
     "SCOPES_BACKEND_CLASS": "oauth.infrastructure.server.scopes_por_cliente.ScopesPorCliente",
     "OAUTH2_VALIDATOR_CLASS": "oauth.infrastructure.server.validador_gastos.ValidadorGastos",
@@ -703,6 +705,11 @@ def leer_kafka_de_desarrollo(*archivos: str) -> None:
 KAFKA_USUARIO, KAFKA_CONTRASENA, KAFKA_ADMIN_USUARIO, KAFKA_ADMIN_CONTRASENA = credenciales_kafka()
 # La CA con la que se comprueba el certificado del broker: la interna del 120 (el ca.crt de gastos-backend)
 KAFKA_CA = env("KAFKA_CA", default=str(Path(GASTOS_BACKEND_TLS_DIR) / "ca.crt"))
+# Ejercicio 1 del 121: el relay con SASL/OAUTHBEARER en vez de SCRAM. Su identidad es la de gastos-backend (el cliente
+# del 119, con private_key_jwt): un JWT de client credentials con `aud` = KAFKA_OAUTH_AUDIENCIA, que el broker comprueba
+# con el JWKS del authorization server. Sin contraseña de Kafka: la rotación es la de las claves del 119
+KAFKA_SASL_MECANISMO = env("KAFKA_SASL_MECANISMO", default="SCRAM-SHA-512")
+KAFKA_OAUTH_AUDIENCIA = env("KAFKA_OAUTH_AUDIENCIA", default="https://kafka.gastos.internal")
 # ¿Fallar si un evento se guarda fuera de transaction.atomic()? En dev y tests sí (dev.py, test.py);
 # en producción se registra el error y se sigue: perder el evento es malo, tirar la petición, peor.
 EVENTOS_EXIGIR_TRANSACCION = False

@@ -15,6 +15,7 @@ DE_SERVICIO = frozenset(
         Scope.ESTADISTICAS_PURGAR,  # ejercicio 1 del 119
         Scope.INTROSPECTION,  # ejercicio 1 del 119
         Scope.TICKETS_LEER,  # ejercicio 3 del 119
+        Scope.KAFKA_PRODUCIR,  # ejercicio 1 del 121
     }
 )
 

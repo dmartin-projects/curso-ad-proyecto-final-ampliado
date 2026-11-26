@@ -7710,6 +7710,7 @@ components:
               servers internos)
             tickets:leer: Reclamar y entregar la lectura de un ticket (solo la Lambda
               de los tickets)
+            kafka:producir: Publicar los eventos en Kafka (solo el relay)
         clientCredentials:
           tokenUrl: /api/oauth/token/
           scopes:
@@ -7730,3 +7731,4 @@ components:
               servers internos)
             tickets:leer: Reclamar y entregar la lectura de un ticket (solo la Lambda
               de los tickets)
+            kafka:producir: Publicar los eventos en Kafka (solo el relay)

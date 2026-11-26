@@ -82,4 +82,5 @@ def usuario_temporal(admin, rol: str, nombres) -> tuple[str, str]:
 
 def borrar_usuario(admin, usuario: str) -> None:
     a = script()
-    a.ejecutar(admin, a.Plan(acls_sobrantes=a.acls_de(admin, usuario), usuarios_sobrantes=[usuario]))
+    existe = usuario in a.usuarios_scram(admin)
+    a.ejecutar(admin, a.Plan(acls_sobrantes=a.acls_de(admin, usuario), usuarios_sobrantes=[usuario] if existe else []))

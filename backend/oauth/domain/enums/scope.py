@@ -22,3 +22,5 @@ class Scope(StrEnum):
     ESTADISTICAS_PURGAR = "estadisticas:purgar"  # 1: borrar la proyección de un hogar (alto riesgo: introspección)
     INTROSPECTION = "introspection"  # 1: un resource server que pregunta si un token sigue vivo (RFC 7662)
     TICKETS_LEER = "tickets:leer"  # 3: la Lambda de los tickets, con client credentials en vez de HMAC
+    # Ejercicio 1 del 121: el relay ante Kafka con SASL/OAUTHBEARER (audiencia https://kafka.gastos.internal)
+    KAFKA_PRODUCIR = "kafka:producir"

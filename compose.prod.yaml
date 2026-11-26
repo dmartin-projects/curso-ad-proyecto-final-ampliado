@@ -41,9 +41,8 @@ x-estadisticas: &estadisticas
     DB_IAM: "true" # módulo 86: un token de IAM por conexión, con el rol de la EC2
     AWS_REGION: ${AWS_REGION}
     KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-    # Módulo 121: su usuario SCRAM (la contraseña, KAFKA_CONTRASENA, en .env.estadisticas) y la CA con la que comprueba
-    # el certificado del broker: solo el ca.crt (montado abajo), no su certificado de servidor ni su clave
-    KAFKA_USUARIO: estadisticas
+    # Módulo 121: su usuario SCRAM (KAFKA_USUARIO y KAFKA_CONTRASENA, en .env.estadisticas) y la CA con la que comprueba
+    # el certificado del broker: solo el ca.crt (montado arriba), no su certificado de servidor ni su clave
     KAFKA_CA: /run/kafka/ca.crt
     JWT_JWKS_URL: http://web:8000/api/v1/auth/jwks/ # las públicas de Django, por la red interna
     # Módulo 119: los endpoints internos (/v1/interno/), con el JWT de servicio de gastos-backend: el emisor exacto
@@ -173,9 +172,10 @@ services:
   relay: # outbox → Kafka. UNO solo: con dos, el orden de los eventos de un mismo movimiento no está garantizado
     <<: *backend
     # Módulo 121: el único proceso de Django con credenciales de Kafka (KAFKA_CONTRASENA, en .env.relay): el usuario
-    # gastos-relay solo puede escribir en los topics de eventos. La web y los workers no pueden ni conectarse
+    # gastos-relay solo puede escribir en los topics de eventos (KAFKA_USUARIO, también en .env.relay: el ejercicio 2
+    # turna gastos-relay y gastos-relay-b para rotar sin cortes). La web y los workers no pueden ni conectarse
     env_file: [.env, .env.relay]
-    environment: { OTEL_SERVICE_NAME: gastos-relay, KAFKA_USUARIO: gastos-relay }
+    environment: { OTEL_SERVICE_NAME: gastos-relay }
     command: ["python", "manage.py", "publicar_eventos"]
     depends_on:
       migrate: { condition: service_completed_successfully }

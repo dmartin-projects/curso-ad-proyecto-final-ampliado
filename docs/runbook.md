@@ -153,6 +153,19 @@ Kafka habla **solo SASL_SSL**: TLS 1.3 con el certificado `kafka` de la CA inter
 - **El certificado del broker** caduca como los demás: lo mide Beat en el handshake (`gastos_tls_dias_restantes{certificado="kafka"}`, la misma alerta). Rotar = `subir-certificados.sh` y desplegar: cambia la huella de `.env.kafka` y el broker se recrea (unos segundos sin Kafka; el relay reintenta y el *outbox* no pierde nada).
 - **La contraseña del admin**: el broker solo la usa al formatear. Para cambiarla, desde dentro del broker: `dc exec kafka /opt/kafka/bin/kafka-configs.sh --bootstrap-server kafka:9094 --command-config /opt/kafka/config/tls/operador.properties --alter --entity-type users --entity-name admin --add-config 'SCRAM-SHA-512=[iterations=8192,password=…]'` (la contraseña queda en el historial del shell de la máquina: bórralo), y después SOPS, `subir-secretos.sh` y desplegar.
 
+### Kafka: rotar una contraseña sin cortes (módulo 121, ejercicio 2)
+
+Cambiar la contraseña de un usuario no corta las conexiones abiertas, pero sí las nuevas: un relay que se reinicia entre el cambio y su despliegue no entra. Por eso cada servicio tiene una **pareja** con los mismos permisos (`gastos-relay` ↔ `gastos-relay-b`, `estadisticas` ↔ `estadisticas-b`) y se turnan. Para el relay (igual con `ESTADISTICAS__`):
+
+1. `sops edit infra/secretos/<entorno>.env`: `RELAY__KAFKA_USUARIO=gastos-relay-b` (la pareja del que se usa ahora), `RELAY__KAFKA_CONTRASENA=<nueva>` y `RELAY__KAFKA_CONTRASENA_ANTERIOR=<la de ahora>`. `subir-secretos.sh` y desplegar: `kafka-admin` crea `gastos-relay-b` con las ACLs del relay y deja el viejo como estaba; luego el relay se recrea con el nuevo. Mientras, el viejo sigue escribiendo.
+2. Comprobar que nadie usa el viejo (`dc ps relay`, sus logs) y quitar la anterior: `RELAY__KAFKA_CONTRASENA_ANTERIOR` fuera de SOPS **y** de SSM (`aws ssm delete-parameter --name /gastos/<entorno>/relay/KAFKA_CONTRASENA_ANTERIOR`: `subir-secretos.sh` no borra). Desplegar: `kafka-admin` borra `gastos-relay` y sus ACLs (`usuario gastos-relay: se borra`). No antes: las ACLs se comprueban en cada petición, y una conexión vieja abierta dejaría de poder escribir.
+
+La siguiente rotación vuelve de `-b` al nombre sin sufijo. Lo prueba `eventos/tests/infrastructure/kafka/test_ejercicio_121_rotacion.py`.
+
+### Kafka: cuotas (módulo 121, ejercicio 3)
+
+`infra/kafka/cuotas.sh` (lo lanza `desplegar.sh` después de `kafka-admin`) deja una cuota por usuario: estadísticas lee a 2 MiB/s como mucho, el relay escribe a 2 MiB/s, y cualquier otro principal a 4 MiB/s; ninguno ocupa más del 25 % (50 % el de por defecto) de los hilos del broker. Quien se pasa no recibe un error: el broker le retrasa las respuestas. Si una reconstrucción de estadísticas va lenta, es la cuota (`dc exec kafka … kafka-configs.sh … --describe --entity-type users`); subirla un rato: `infra/kafka/cuotas.sh estadisticas consumer_byte_rate=8388608` (el siguiente despliegue la devuelve a la de la tabla).
+
 ## Rotar la clave de los secretos TOTP (módulo 92)
 
 Los secretos de la verificación en dos pasos están cifrados en la base de datos con `MFA_CLAVES` (Fernet: cifra la primera, descifran todas). Una copia de la base de datos sin la clave no sirve para generar códigos. Para cambiarla, sin que nadie se quede fuera:

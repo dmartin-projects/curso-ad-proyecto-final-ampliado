@@ -1,0 +1,20 @@
+# compose.kafka-oauth.yaml — ejercicio 1 del módulo 121: Kafka también con SASL/OAUTHBEARER (listener OAUTH,
+# localhost:9095), con los tokens del authorization server de Django (módulo 119)
+#   docker compose -f compose.yaml -f .devcontainer/compose.yaml -f compose.eventos.yaml -f compose.kafka-oauth.yaml up -d kafka
+#   uv run infra/kafka/aprovisionar.py aplicar --desde infra/local/kafka --oauth        # las ACLs de User:gastos-backend
+#   manage.py crear_cliente_oauth … --audiencia https://kafka.gastos.internal=kafka:producir (gastos-backend, el del 119)
+#   KAFKA_SASL_MECANISMO=OAUTHBEARER KAFKA_BOOTSTRAP_SERVERS=localhost:9095 uv run python manage.py publicar_eventos
+# El broker descarga el JWKS de Django por la red de Docker (dev:8000, el runserver del Dev Container). En producción
+# sería http://web:8000/api/oauth/.well-known/jwks.json y el emisor, OAUTH_ISSUER.
+services:
+  kafka:
+    env_file: [infra/kafka/broker.env, infra/kafka/oauth.env, infra/local/kafka/broker.env]
+    ports: ["127.0.0.1:9092:9092", "127.0.0.1:9095:9095"]
+    environment:
+      KAFKA_LISTENERS: INTERNA://:19092,EXTERNA://:9092,OAUTH://:9095,BROKER://127.0.0.1:9094,CONTROLLER://127.0.0.1:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNA://kafka:19092,EXTERNA://localhost:9092,OAUTH://localhost:9095,BROKER://kafka:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNA:SASL_SSL,EXTERNA:SASL_SSL,OAUTH:SASL_SSL,BROKER:SSL,CONTROLLER:SSL
+      KAFKA_SASL_OAUTHBEARER_EXPECTED_ISSUER: http://localhost:8000/api/oauth
+      KAFKA_SASL_OAUTHBEARER_JWKS_ENDPOINT_URL: http://dev:8000/api/oauth/.well-known/jwks.json
+      # Desde Kafka 4.0, el broker solo descarga de las URL de esta lista (contra SSRF desde la configuración)
+      KAFKA_OPTS: -Dorg.apache.kafka.sasl.oauthbearer.allowed.urls=http://dev:8000/api/oauth/.well-known/jwks.json

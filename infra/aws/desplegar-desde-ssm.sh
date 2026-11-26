@@ -37,12 +37,9 @@ SERVICIOS = {
     "relay": (".env.relay", False),
     "kafka": (".env.kafka", True),
 }
-# El .env de kafka-admin: variable → (servicio, su parámetro). Los nombres, los de infra/kafka/aprovisionar.py
-KAFKA_ADMIN = {
-    "KAFKA_ADMIN_CONTRASENA": ("kafka", "ADMIN_CONTRASENA"),
-    "KAFKA_CONTRASENA_GASTOS_RELAY": ("relay", "KAFKA_CONTRASENA"),
-    "KAFKA_CONTRASENA_ESTADISTICAS": ("estadisticas", "KAFKA_CONTRASENA"),
-}
+# Los usuarios SCRAM de cada servicio (infra/kafka/aprovisionar.py). KAFKA_USUARIO, en SSM si se ha rotado (ejercicio
+# 2: el usuario y su pareja -b se turnan); si no, el de siempre
+USUARIOS_KAFKA = {"relay": "gastos-relay", "estadisticas": "estadisticas"}
 leidos = {}
 ARCHIVOS = {"TLS_CA": "ca.crt", "TLS_CERTIFICADO": "tls.crt", "TLS_CLAVE": "tls.key"}
 tls = Path("tls")
@@ -55,7 +52,10 @@ for servicio, (env, con_tls) in SERVICIOS.items():
         check=True, capture_output=True, text=True,
     )
     parametros = {p["Name"].rsplit("/", 1)[1]: p["Value"] for p in json.loads(salida.stdout)["Parameters"]}
+    if servicio in USUARIOS_KAFKA:
+        parametros.setdefault("KAFKA_USUARIO", USUARIOS_KAFKA[servicio])
     leidos[servicio] = dict(parametros)
+    parametros.pop("KAFKA_CONTRASENA_ANTERIOR", None)  # solo para kafka-admin: el servicio no la necesita
     lineas = []
     if servicio == "backend":
         lineas += [Path(f"infra/entornos/{entorno}.env").read_text(), "", f"# ── Secretos: de SSM (/gastos/{entorno}/backend/), al desplegar ──"]
@@ -81,11 +81,26 @@ for servicio, (env, con_tls) in SERVICIOS.items():
     lineas.append(f"TLS_HUELLA={huella.hexdigest()[:16]}")  # no es un secreto: cambia cuando cambia el certificado
     Path(f"{env}.nuevo").write_text("\n".join(lineas) + "\n")
     os.replace(f"{env}.nuevo", env)
-lineas = ["KAFKA_ADMIN_USUARIO=admin"]
-for variable, (servicio, clave) in KAFKA_ADMIN.items():
-    if not leidos[servicio].get(clave):
-        sys.exit(f"❌ Falta /gastos/{entorno}/{servicio}/{clave} (infra/secretos/{entorno}.env: subir-secretos.sh)")
-    lineas.append(f"{variable}={leidos[servicio][clave]}")
+# El .env de kafka-admin: la del admin y la de cada usuario SCRAM (KAFKA_CONTRASENA_<USUARIO>, como las espera
+# aprovisionar.py). Durante una rotación (ejercicio 2), también la del usuario anterior, el de la pareja
+def variable(usuario):
+    return "KAFKA_CONTRASENA_" + usuario.upper().replace("-", "_")
+
+
+def pareja(usuario):
+    return usuario.removesuffix("-b") if usuario.endswith("-b") else f"{usuario}-b"
+
+
+if not leidos["kafka"].get("ADMIN_CONTRASENA"):
+    sys.exit(f"❌ Falta /gastos/{entorno}/kafka/ADMIN_CONTRASENA (infra/secretos/{entorno}.env: subir-secretos.sh)")
+lineas = ["KAFKA_ADMIN_USUARIO=admin", f"KAFKA_ADMIN_CONTRASENA={leidos['kafka']['ADMIN_CONTRASENA']}"]
+for servicio in USUARIOS_KAFKA:
+    p = leidos[servicio]
+    if not p.get("KAFKA_CONTRASENA"):
+        sys.exit(f"❌ Falta /gastos/{entorno}/{servicio}/KAFKA_CONTRASENA (infra/secretos/{entorno}.env: subir-secretos.sh)")
+    lineas.append(f"{variable(p['KAFKA_USUARIO'])}={p['KAFKA_CONTRASENA']}")
+    if p.get("KAFKA_CONTRASENA_ANTERIOR"):
+        lineas.append(f"{variable(pareja(p['KAFKA_USUARIO']))}={p['KAFKA_CONTRASENA_ANTERIOR']}")
 Path(".env.kafka-admin.nuevo").write_text("\n".join(lineas) + "\n")
 os.replace(".env.kafka-admin.nuevo", ".env.kafka-admin")
 PY

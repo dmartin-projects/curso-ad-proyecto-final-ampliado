@@ -51,6 +51,7 @@ $COMPOSE pull --quiet
 $COMPOSE up -d redis rabbitmq collector kafka  # collector: módulo 84; kafka: módulo 85. La BD es Aurora (fuera)
 $COMPOSE run --rm migrate                      # con el código NUEVO, mientras sirve el viejo
 $COMPOSE run --rm kafka-admin                  # módulos 85 y 121: usuarios SCRAM, ACLs y topics (idempotente)
+infra/kafka/cuotas.sh                          # ejercicio 3 del 121: las cuotas por usuario (idempotente)
 $COMPOSE run --rm estadisticas-migrate         # módulo 85: migraciones de Alembic (su BD: preparar-aurora.sh)
 # --no-deps: migrate ya se ejecutó. Y || : si algo no arranca, con set -e el script terminaría AQUÍ, sin
 # volver atrás; quien decide es la comprobación de salud de abajo.

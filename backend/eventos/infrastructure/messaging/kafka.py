@@ -6,6 +6,7 @@
 # nombre) y el cliente, con SU usuario SCRAM: el relay escribe los eventos; crear_topics es el administrador. Nadie se
 # conecta sin credenciales ni en claro, tampoco en desarrollo.
 import logging
+from functools import partial
 from pathlib import Path
 
 from confluent_kafka import KafkaError
@@ -80,13 +81,50 @@ def _error(error: KafkaError) -> None:
         logger.warning("Kafka: %s", error.str())
 
 
+def config_oauth(audiencia: str) -> dict:
+    """Ejercicio 1: SASL/OAUTHBEARER sobre el mismo TLS. librdkafka pide el token a `oauth_cb` al conectar y antes de
+    que caduque; el broker lo valida (firma con el JWKS, `iss`, `aud`, `exp`) y su `sub` es el principal de las ACLs."""
+    ca = Path(settings.KAFKA_CA)
+    if not ca.is_file():
+        raise ImproperlyConfigured(f"KAFKA_CA={ca}: no existe (el certificado de la CA interna, módulo 120)")
+    return {
+        "bootstrap.servers": settings.KAFKA_BOOTSTRAP_SERVERS,
+        "security.protocol": "SASL_SSL",
+        "sasl.mechanism": "OAUTHBEARER",
+        "oauth_cb": partial(token_para_kafka, audiencia),
+        "ssl.ca.location": str(ca),
+        "ssl.endpoint.identification.algorithm": "https",
+        "error_cb": _error,
+    }
+
+
+def token_para_kafka(audiencia: str, _config: str | None = None) -> tuple[str, float]:
+    """(token, cuándo caduca): el de gastos-backend para Kafka, de la caché del cliente del 119 (con private_key_jwt).
+    El `exp` se lee sin comprobar la firma solo para saber cuándo pedir otro: quien lo valida es el broker."""
+    import jwt
+
+    from core.infrastructure.identidad.fabrica import tokens_de_servicio
+
+    token = tokens_de_servicio().token(audiencia, frozenset({"kafka:producir"}))
+    return token, float(jwt.decode(token, options={"verify_signature": False})["exp"])
+
+
+def _conexion_del_relay() -> dict:
+    if settings.KAFKA_SASL_MECANISMO == "OAUTHBEARER":
+        return config_oauth(settings.KAFKA_OAUTH_AUDIENCIA)
+    if settings.KAFKA_SASL_MECANISMO != "SCRAM-SHA-512":
+        raise ImproperlyConfigured(f"KAFKA_SASL_MECANISMO={settings.KAFKA_SASL_MECANISMO}: SCRAM-SHA-512 u OAUTHBEARER")
+    return config_base(settings.KAFKA_USUARIO, settings.KAFKA_CONTRASENA)
+
+
 def productor():
-    """El del relay del outbox, con SU usuario (KAFKA_USUARIO): solo puede escribir en los topics de eventos."""
+    """El del relay del outbox, con SU usuario (KAFKA_USUARIO): solo puede escribir en los topics de eventos. Con
+    KAFKA_SASL_MECANISMO=OAUTHBEARER (ejercicio 1), con el token de gastos-backend."""
     from confluent_kafka import Producer
 
     return Producer(
         {
-            **config_base(settings.KAFKA_USUARIO, settings.KAFKA_CONTRASENA),
+            **_conexion_del_relay(),
             "client.id": "gastos-relay",
             # Idempotente: si un envío se reintenta (se cortó la red tras llegar al broker), el broker
             # descarta la copia. Sin duplicados por reintentos y con el orden de la partición intacto.

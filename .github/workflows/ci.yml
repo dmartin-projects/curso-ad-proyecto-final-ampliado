@@ -92,7 +92,7 @@ jobs:
         env: { KAFKA_EXIGIR: "1", RABBITMQ_EXIGIR: "1" }
         run: uv run pytest -n auto --cov --cov-report=xml --cov-fail-under=85
 
-      - name: "Contratos de Pact al día (119: estadísticas; 122: los mensajes del maquetador; los escriben los consumidores)"
+      - name: "Contratos de Pact al día (119: estadísticas; 122: los mensajes del maquetador; 124: los eventos de Kafka; los escriben los consumidores)"
         run: git diff --exit-code -- ../contratos/pacts
 
       - name: El contrato, como artefacto (lo verifica el job de estadísticas, y se puede descargar)
@@ -194,6 +194,10 @@ jobs:
           DATABASE_URL: postgresql+psycopg://nadie:nada@localhost:1/no_existe # si alguno la tocara, fallaría
           KAFKA_BOOTSTRAP_SERVERS: localhost:1
         run: uv run pytest tests/domain tests/application tests/fakes
+      - name: "Contrato de Pact de los eventos de Kafka (ejercicio 2 del 124: lo escribe estadísticas, que los consume; lo verifica Django)"
+        run: |
+          uv run pytest tests/contratos
+          git diff --exit-code -- ../contratos/pacts
       - name: Kafka con SASL_SSL (módulo 121) — la CA y las contraseñas de desarrollo, el broker de compose.eventos.yaml, sus usuarios y ACLs
         working-directory: .
         run: |

@@ -1,0 +1,225 @@
+{
+  "consumer": {
+    "name": "estadisticas"
+  },
+  "interactions": [
+    {
+      "contents": {
+        "content": {
+          "categoria_id": 4,
+          "comercio_id": null,
+          "cuenta_id": 3,
+          "fecha": "2026-10-21",
+          "hogar_id": 1,
+          "importe": "-12.50",
+          "origen": "manual",
+          "revisado": true
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "un movimiento con su categoría",
+      "matchingRules": {
+        "body": {
+          "$.categoria_id": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.cuenta_id": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.fecha": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^\\d{4}-\\d{2}-\\d{2}$"
+              }
+            ]
+          },
+          "$.hogar_id": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.importe": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^-?[0-9]+(\\.[0-9]+)?$"
+              }
+            ]
+          },
+          "$.origen": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.revisado": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "boolean"
+              }
+            ]
+          }
+        },
+        "metadata": {
+          "clave": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9]+$"
+              }
+            ]
+          },
+          "version": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9]+$"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "clave": "42",
+        "contentType": "application/json",
+        "esquema": "1",
+        "version": "7"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "contents": {
+        "content": {
+          "categoria_id": null,
+          "comercio_id": null,
+          "cuenta_id": 3,
+          "fecha": "2026-10-21",
+          "hogar_id": 1,
+          "importe": "-12.50",
+          "origen": "manual",
+          "revisado": true
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "un movimiento sin categoría",
+      "matchingRules": {
+        "body": {
+          "$.cuenta_id": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.fecha": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^\\d{4}-\\d{2}-\\d{2}$"
+              }
+            ]
+          },
+          "$.hogar_id": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.importe": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^-?[0-9]+(\\.[0-9]+)?$"
+              }
+            ]
+          },
+          "$.origen": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.revisado": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "boolean"
+              }
+            ]
+          }
+        },
+        "metadata": {
+          "clave": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9]+$"
+              }
+            ]
+          },
+          "version": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9]+$"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "clave": "42",
+        "contentType": "application/json",
+        "esquema": "1",
+        "version": "7"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    }
+  ],
+  "metadata": {
+    "pactRust": {
+      "ffi": "0.5.13",
+      "models": "1.3.18"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "gastos-backend"
+  }
+}

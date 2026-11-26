@@ -59,6 +59,10 @@ class Ajustes:
     rutas: str = r"^/api/.*$"  # qué rutas de la API se pueden pedir por el BFF (ejercicio 1: solo una pantalla)
     vida_sesion: int = 8 * 3600  # s: sin actividad, la sesión se olvida aunque el refresh siguiera valiendo
     ruta_api: str = "/api"  # el prefijo de la API detrás de /bff (lo que sustituye a /bff/api)
+    # Las rutas del proveedor (ejercicio 1: las de django-oauth-toolkit llevan barra al final, revoke es revoke_token/)
+    ruta_authorize: str = "/authorize"
+    ruta_token: str = "/token"
+    ruta_revoke: str = "/revoke"
 
 
 @dataclass
@@ -100,7 +104,7 @@ def crear_app(a: Ajustes, *, transporte: httpx.AsyncBaseTransport | None = None)
             "response_type": "code", "client_id": a.client_id, "redirect_uri": a.redirect_uri, "state": state,
             "code_challenge": reto, "code_challenge_method": "S256", "scope": a.scope,
         }  # fmt: skip
-        respuesta = RedirectResponse(f"{a.proveedor_publico}/authorize?{urlencode(consulta)}", status_code=303)
+        respuesta = RedirectResponse(f"{a.proveedor_publico}{a.ruta_authorize}?{urlencode(consulta)}", status_code=303)
         # Lax y no Strict: tiene que volver en la redirección desde el proveedor (una navegación que viene de otro
         # sitio). Solo sirve para este login, dura 10 minutos y no da acceso a nada
         cookie(respuesta, COOKIE_LOGIN, clave, max_age=600, same_site="lax")
@@ -112,7 +116,7 @@ def crear_app(a: Ajustes, *, transporte: httpx.AsyncBaseTransport | None = None)
         if datos is None or datos["caduca"] < time.time() or not secrets.compare_digest(datos["state"], state):
             raise HTTPException(400, "Login caducado o de otro navegador")  # el state: CSRF del propio login
         async with http() as c:
-            r = await c.post(f"{a.proveedor}/token", auth=(a.client_id, a.secreto),
+            r = await c.post(f"{a.proveedor}{a.ruta_token}", auth=(a.client_id, a.secreto),
                              data={"grant_type": "authorization_code", "code": code, "redirect_uri": a.redirect_uri,
                                    "code_verifier": datos["verifier"]})  # fmt: skip
         if r.status_code != 200:
@@ -138,7 +142,7 @@ def crear_app(a: Ajustes, *, transporte: httpx.AsyncBaseTransport | None = None)
         s = sesiones.pop(_huella(request.cookies.get(COOKIE, "")), None)
         if s is not None:
             async with http() as c:  # que el refresh deje de valer también en el proveedor
-                await c.post(f"{a.proveedor}/revoke", auth=(a.client_id, a.secreto), data={"token": s.refresh})
+                await c.post(f"{a.proveedor}{a.ruta_revoke}", auth=(a.client_id, a.secreto), data={"token": s.refresh})
         respuesta = JSONResponse({})
         respuesta.delete_cookie(COOKIE, path="/", secure=True, httponly=True, samesite="strict")
         return respuesta
@@ -190,7 +194,7 @@ async function yo() {
             if s.caduca - time.time() > MARGEN:
                 return s.access
             async with http() as c:
-                r = await c.post(f"{a.proveedor}/token", auth=(a.client_id, a.secreto),
+                r = await c.post(f"{a.proveedor}{a.ruta_token}", auth=(a.client_id, a.secreto),
                                  data={"grant_type": "refresh_token", "refresh_token": s.refresh})  # fmt: skip
             if r.status_code != 200:
                 raise HTTPException(401, "La sesión ha caducado")

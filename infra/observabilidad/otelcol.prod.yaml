@@ -24,6 +24,17 @@ processors:
       - { name: el-resto, type: probabilistic, probabilistic: { sampling_percentage: 10 } }
   batch: {}
 
+connectors:
+  # Ejercicio 3 del 124: el service graph (quién llama a quién, cuántas veces, cuánto tarda, cuántas fallan), calculado
+  # AQUÍ con los pares de spans cliente/servidor y productor/consumidor, y ANTES del tail sampling: con el 10 % de las
+  # trazas, el grafo contaría una de cada diez llamadas. traces_service_graph_* a Grafana Cloud, que es lo que dibuja
+  # el «Service graph» de Tempo
+  service_graph:
+    latency_histogram_buckets: [10ms, 50ms, 100ms, 250ms, 500ms, 1s, 2.5s, 5s, 10s]
+    dimensions: [gastos.camino] # la arista lleva el camino (server_gastos_camino: rest-m2m o rest-obo, del interno)
+    store: { ttl: 30s, max_items: 1000 } # cuánto espera a la otra mitad de un par (el relay publica segundos después)
+    virtual_node_peer_attributes: [peer.service, db.system, messaging.system, server.address]
+
 exporters:
   otlp_http/grafana_cloud: # trazas, métricas y logs, todo al mismo endpoint OTLP de Grafana Cloud
     endpoint: ${env:GRAFANA_CLOUD_OTLP_ENDPOINT} # https://otlp-gateway-prod-<región>.grafana.net/otlp
@@ -37,8 +48,12 @@ service:
       receivers: [otlp]
       processors: [memory_limiter, tail_sampling, batch]
       exporters: [otlp_http/grafana_cloud]
-    metrics: # las métricas NO se muestrean: son agregados, ya son baratas
+    traces/grafo: # ejercicio 3 del 124: todas las trazas, sin muestrear, solo para el service graph
       receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [service_graph]
+    metrics: # las métricas NO se muestrean: son agregados, ya son baratas
+      receivers: [otlp, service_graph]
       processors: [memory_limiter, batch]
       exporters: [otlp_http/grafana_cloud]
     logs:

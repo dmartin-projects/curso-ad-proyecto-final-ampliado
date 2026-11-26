@@ -13,6 +13,16 @@ processors:
     limit_mib: 400
   batch: { timeout: 1s } # en el E2E, que no espere 200 ms × lotes llenos: cada segundo
 
+connectors:
+  # Ejercicio 3 del 124: el service graph (quién llama a quién, cuántas veces, cuánto tarda, cuántas fallan), calculado
+  # AQUÍ con los pares de spans cliente/servidor y productor/consumidor de cada traza: traces_service_graph_* a
+  # Prometheus, que es lo que dibuja el «Service graph» de Tempo en Grafana (serviceMap en datasources.yaml)
+  service_graph:
+    latency_histogram_buckets: [10ms, 50ms, 100ms, 250ms, 500ms, 1s, 2.5s, 5s, 10s]
+    dimensions: [gastos.camino] # la arista lleva el camino (server_gastos_camino: rest-m2m o rest-obo, del interno)
+    store: { ttl: 30s, max_items: 1000 } # cuánto espera a la otra mitad de un par (el relay publica segundos después)
+    virtual_node_peer_attributes: [peer.service, db.system, messaging.system, server.address]
+
 exporters:
   otlp_grpc/tempo:
     endpoint: tempo:4317
@@ -28,6 +38,6 @@ exporters:
 
 service:
   pipelines:
-    traces: { receivers: [otlp], processors: [memory_limiter, batch], exporters: [otlp_grpc/tempo, file/trazas] }
-    metrics: { receivers: [otlp], processors: [memory_limiter, batch], exporters: [otlp_http/prometheus] }
+    traces: { receivers: [otlp], processors: [memory_limiter, batch], exporters: [otlp_grpc/tempo, file/trazas, service_graph] }
+    metrics: { receivers: [otlp, service_graph], processors: [memory_limiter, batch], exporters: [otlp_http/prometheus] }
     logs: { receivers: [otlp], processors: [memory_limiter, batch], exporters: [otlp_http/loki] }

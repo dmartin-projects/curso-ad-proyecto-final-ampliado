@@ -24,6 +24,8 @@ datasources:
       tracesToMetrics:
         datasourceUid: prometheus
       nodeGraph: { enabled: true }
+      serviceMap: # ejercicio 3 del 124: el «Service graph», con las traces_service_graph_* del collector
+        datasourceUid: prometheus
   - name: Loki
     uid: loki
     type: loki

@@ -20,10 +20,12 @@ from informes.infrastructure.api.v1.serializers.generar_informe_serializer impor
 from informes.infrastructure.api.v1.serializers.informe_encolado_serializer import InformeEncoladoSerializer
 from informes.infrastructure.api.v1.serializers.informe_serializer import InformeSerializer
 from informes.infrastructure.database.models.informe_mensual_model import InformeMensual as InformeMensualModel
+from oauth.domain.enums.scope import Scope
 from oauth.infrastructure.api.authentication.credencial_de_persona import credencial_de_persona
+from oauth.infrastructure.api.views.acepta_oauth import AceptaOAuth
 
 
-class InformeViewSet(DelHogarViewSet):
+class InformeViewSet(AceptaOAuth, DelHogarViewSet):
     """Informes mensuales en PDF: /informes/ · /informes/2026-10/ · /informes/2026-10/pdf/"""
 
     modelo = InformeMensualModel
@@ -32,6 +34,9 @@ class InformeViewSet(DelHogarViewSet):
     pagination_class = None
     lookup_field = "mes"
     lookup_value_regex = r"\d{4}-\d{2}"
+    # Ejercicio 3 del 123: una aplicación (gastos-cli, con su gst_at_) puede ver la vista previa; su token se cambia
+    # por uno para estadísticas en nombre de la persona (subject_token_type access_token). Lo demás, no se delega
+    scopes_por_accion = {"vista_previa": Scope.GASTOS_LEER}
 
     def get_serializer_class(self):
         return GenerarInformeSerializer if self.action == "create" else InformeSerializer

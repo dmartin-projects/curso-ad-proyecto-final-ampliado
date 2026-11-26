@@ -3426,6 +3426,8 @@ paths:
       tags:
       - hogares
       security:
+      - oauth2:
+        - gastos:leer
       - jwtAuth: []
       - cookieAuth: []
       responses:

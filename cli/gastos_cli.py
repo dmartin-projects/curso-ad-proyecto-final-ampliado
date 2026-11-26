@@ -15,6 +15,8 @@ Es una app NATIVA (RFC 8252): un public client, sin secreto (cualquiera puede le
 Uso:  uv run cli/gastos_cli.py login | hogares | movimientos 3 | gasto 3 --cuenta 5 --importe -12.50 --concepto Pan
       | quien | logout          (GASTOS_EMISOR=https://gastos.tudominio.com/api/oauth para producción)
       login --dispositivo       sin navegador en esta máquina (por SSH): device authorization grant (ejercicio 3)
+      vista-previa 3 2026-10 [-o informe.pdf]   el PDF del mes al momento (ejercicio 3 del 123: el servidor cambia
+                                el token del CLI por uno para estadísticas en tu nombre; el CLI no se entera)
 """
 
 import argparse
@@ -386,6 +388,14 @@ def llamar(http: httpx.Client, almacen, metodo: str, ruta: str, *, emisor: str =
     return r.raise_for_status()
 
 
+def vista_previa(http: httpx.Client, almacen, hogar: int, mes: str, *, emisor: str = EMISOR) -> bytes:
+    """Ejercicio 3 del 123: la vista previa con el gst_at_ del CLI. La sección de estadísticas la pide Django EN NOMBRE
+    de la persona (token exchange con este mismo token, subject_token_type access_token): el token del CLI no sale de
+    Django ni llega a estadísticas, y estadísticas comprueba que la persona es del hogar."""
+    r = llamar(http, almacen, "GET", f"/hogares/{hogar}/informes/{mes}/vista-previa/", emisor=emisor)
+    return r.content
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="gastos-cli", description="Gastos desde la terminal (OAuth 2.1 + OIDC)")
     sub = p.add_subparsers(dest="orden", required=True)
@@ -403,6 +413,10 @@ def main(argv=None) -> int:
     g.add_argument("--importe", required=True, help="negativo para un gasto: -12.50")
     g.add_argument("--concepto", required=True)
     g.add_argument("--fecha", default=None, help="AAAA-MM-DD (hoy, si no)")
+    v = sub.add_parser("vista-previa")  # ejercicio 3 del 123
+    v.add_argument("hogar", type=int)
+    v.add_argument("mes", help="AAAA-MM")
+    v.add_argument("-o", "--salida", default=None, help="dónde guardar el PDF (gastos-<hogar>-<mes>.pdf, si no)")
     args = p.parse_args(argv)
 
     almacen = almacen_por_defecto()
@@ -440,6 +454,10 @@ def main(argv=None) -> int:
                     }
                     mov = llamar(http, almacen, "POST", f"/hogares/{args.hogar}/movimientos/", json=datos).json()
                     print(f"Apuntado: {mov['fecha']} {mov['importe']} {mov['concepto']} (id {mov['id']})")
+                case "vista-previa":
+                    destino = Path(args.salida or f"gastos-{args.hogar}-{args.mes}.pdf")
+                    destino.write_bytes(vista_previa(http, almacen, args.hogar, args.mes))
+                    print(f"Guardado en {destino}")
         except ErrorOAuth as e:
             print(f"Error: {e}", file=sys.stderr)
             return 1

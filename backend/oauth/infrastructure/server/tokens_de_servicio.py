@@ -49,7 +49,7 @@ def firmar(request) -> str:
 
 
 def firmar_en_nombre_de(
-    *, actor: str, persona: int, audiencia: str, scopes: list[str], vida: int, sid: str | None
+    *, actor: str, persona: int, audiencia: str, scopes: list[str], vida: int, sid: str | None, con_act: bool = True
 ) -> tuple[str, str]:
     """Módulo 123: el JWT de un token exchange (RFC 8693 §4.1) y su jti. El mismo formato que los de servicio (RFC
     9068: typ, iss, aud, exp, jti, client_id), pero el sujeto es la PERSONA y `act` dice quién actúa por ella:
@@ -74,4 +74,9 @@ def firmar_en_nombre_de(
     }
     if sid:
         claims["sid"] = sid
+    if not con_act:
+        # Ejercicio 1 (suplantación, RFC 8693 §1.1): sin `act`, quien lo recibe no puede saber que actúa otro. El
+        # client_id sigue diciéndolo (RFC 9068 lo exige), pero un resource server que mire `sub` y `scope` vería a la
+        # persona misma: ni su auditoría separaría lo que hizo ella de lo que hizo gastos-backend
+        del claims["act"]
     return jwt.encode(claims, pem, algorithm="RS256", headers={"typ": TYP, "kid": _kid(pem)}), jti

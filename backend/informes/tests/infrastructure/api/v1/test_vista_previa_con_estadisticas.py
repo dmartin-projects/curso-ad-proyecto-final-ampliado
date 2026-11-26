@@ -2,9 +2,6 @@
 NOMBRE (token exchange de su token: el authorization server de verdad, sin red) y estadísticas decide con ella. Si no
 se puede (sesión cerrada, la política no lo deja, estadísticas dice que no), la vista previa sale igual, con la nota."""
 
-import functools
-
-import httpx
 import jwt
 import pytest
 from django.core.cache import cache
@@ -20,38 +17,11 @@ from usuarios.infrastructure import container as cuentas
 pytestmark = pytest.mark.django_db
 SECCION = "Los últimos seis meses"
 NOTA = "Las estadísticas no estaban disponibles al generar este informe."
-RESUMEN = {
-    "hogar_id": 1,
-    "mes": "2026-10",
-    "ultimo_evento": None,
-    "tendencia": [
-        {"mes": m, "gastos": "10.00", "ingresos": "0", "ahorro": "-10.00"}
-        for m in ("2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10")
-    ],
-    "dia_de_mas_gasto": {"dia": 5, "gasto_medio": "18.00"},
-}
 
 
 @pytest.fixture(autouse=True)
 def cache_vacia():
     cache.clear()  # el circuito y los throttles
-
-
-@pytest.fixture
-def estadisticas(settings, monkeypatch, gastos_backend):
-    """Estadísticas detrás de un transporte de httpx: apunta lo que recibe y contesta lo que diga el test."""
-    settings.INFORMES_ESTADISTICAS_URL = "https://estadisticas-interno:8443"
-    servicio = type("Estadisticas", (), {"autorizaciones": [], "estado": 200})()
-
-    def contestar(peticion: httpx.Request) -> httpx.Response:
-        servicio.autorizaciones.append(peticion.headers["Authorization"].removeprefix("Bearer "))
-        return httpx.Response(servicio.estado, json=RESUMEN if servicio.estado == 200 else {"detail": "no"})
-
-    transporte = httpx.MockTransport(contestar)
-    monkeypatch.setattr(
-        container, "EstadisticasPorHttp", functools.partial(container.EstadisticasPorHttp, transporte=transporte)
-    )
-    return servicio
 
 
 def url(hogar, mes="2026-10"):

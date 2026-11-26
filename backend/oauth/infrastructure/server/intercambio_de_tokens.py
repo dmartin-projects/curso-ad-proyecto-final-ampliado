@@ -128,6 +128,8 @@ class IntercambioDeTokens(GrantTypeBase):
             scopes=request.scopes,
             vida=vida,
             sid=sujeto.sid,
+            # Ejercicio 1: suplantación en vez de delegación, solo para los clientes de este ajuste (ninguno)
+            con_act=request.client.client_id not in settings.OAUTH_INTERCAMBIO_SUPLANTACION,
         )
         return vida, jti, token
 

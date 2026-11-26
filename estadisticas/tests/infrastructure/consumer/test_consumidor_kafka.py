@@ -1,4 +1,5 @@
-"""El consumidor contra un Kafka de verdad (módulos 85 y 89): orden, offsets, fallos y reconstrucción."""
+"""El consumidor contra un Kafka de verdad (módulos 85, 89 y 121): orden, offsets, fallos y reconstrucción, con SASL_SSL
+y con las ACLs del usuario de estadísticas."""
 
 import json
 import threading
@@ -17,44 +18,13 @@ from estadisticas.infrastructure.database.repositories.movimiento_command_reposi
     MovimientoCommandRepositorySQL,
 )
 from estadisticas.infrastructure.database.sesiones import sesion
+from tests.infrastructure import broker_kafka
 
-KAFKA = {"bootstrap.servers": ajustes().kafka_bootstrap_servers}
+# Módulo 121: lo que hacen los tests "desde fuera" (publicar los eventos, leer la DLQ, mirar el grupo) va con el admin;
+# el servicio, con un usuario de usar y tirar con las ACLs de estadísticas (fixture topics). Sin broker, {}
+KAFKA = broker_kafka.config_admin() if broker_kafka.motivo_para_no_probar() is None else {}
 
-
-def kafka_disponible() -> bool:
-    from confluent_kafka.admin import AdminClient
-
-    try:
-        AdminClient(KAFKA).list_topics(timeout=2)
-        return True
-    except Exception:  # noqa: BLE001
-        return False
-
-
-pytestmark = [pytest.mark.kafka, pytest.mark.skipif(not kafka_disponible(), reason=f"sin Kafka en {KAFKA}")]
-
-
-@pytest.fixture
-def topics(monkeypatch):
-    """Topics y grupo de usar y tirar: un test NUNCA escribe en los topics de desarrollo (ver el módulo 85)."""
-    from confluent_kafka.admin import AdminClient, NewTopic
-
-    admin = AdminClient(KAFKA)
-    sufijo = uuid.uuid4().hex[:8]
-    movs, membs, ses = f"test.movimientos.{sufijo}", f"test.membresias.{sufijo}", f"test.sesiones.{sufijo}"
-    dlq = f"test.aparcados.{sufijo}"  # el consumidor no lo crea: solo comprueba que existe (como crear_topics)
-    nuevos = [NewTopic(movs, 3, 1), NewTopic(membs, 1, 1), NewTopic(ses, 1, 1), NewTopic(dlq, 1, 1)]
-    for f in admin.create_topics(nuevos).values():
-        f.result()
-    a = ajustes()
-    monkeypatch.setattr(a, "topic_movimientos", movs)
-    monkeypatch.setattr(a, "topic_membresias", membs)
-    monkeypatch.setattr(a, "topic_sesiones", ses)  # módulo 92: tampoco se lee el de desarrollo
-    monkeypatch.setattr(a, "kafka_grupo", f"test-{sufijo}")
-    monkeypatch.setattr(a, "topic_dlq", dlq)
-    yield movs
-    for f in admin.delete_topics([movs, membs, ses, dlq]).values():
-        f.result()
+pytestmark = pytest.mark.kafka
 
 
 def publicar(topic, eventos):

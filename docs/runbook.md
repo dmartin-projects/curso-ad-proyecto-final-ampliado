@@ -71,10 +71,10 @@ Luego, en `infra/entornos/<entorno>.env`, `DB_HOST` y `DATABASE_URL` al endpoint
 
 ```bash
 APP="web worker worker-ocr worker-asistente beat tasks-worker relay estadisticas-api estadisticas-consumidor"
-K="docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092"  # (un alias no vale dentro de una variable)
+K="docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9094 --command-config /opt/kafka/config/tls/operador.properties"  # (un alias no vale dentro de una variable; módulo 121: por BROKER, con el certificado del broker)
 for topic in gastos.movimientos gastos.membresias; do $K --delete --if-exists --topic "$topic"; done
 until ! $K --list | grep -qx 'gastos.movimientos\|gastos.membresias'; do sleep 1; done   # el borrado es asíncrono
-dc run --rm topics
+dc run --rm kafka-admin
 dc run --rm estadisticas-api python -m estadisticas.reconstruir --si
 dc up -d --no-deps $APP
 dc exec -T web python manage.py publicar_estado      # un evento por cada movimiento y membresía que hay ahora
@@ -140,6 +140,18 @@ Antes de que caduque la CA (5 años; la misma alerta, con `tipo=ca`), o si se fi
 3. **Retirar la vieja**, cuando todos los certificados sean de la nueva (`openssl x509 -in tls/<servicio>/tls.crt -noout -issuer` en la máquina): `infra/ca/produccion.crt` = solo la nueva. Borra la clave vieja.
 
 Lo prueba `maquetador/tests/infrastructure/grpc/test_ejercicio_120_rotacion.py`, paso a paso. Si la clave de la CA se filtró, no hay rotación tranquila: los tres pasos seguidos, y el paso 3 cuanto antes (mientras la vieja esté en el ca.crt, quien tenga su clave puede emitir certificados que los servicios aceptan).
+
+## Kafka: usuarios, ACLs y certificado (módulo 121)
+
+Kafka habla **solo SASL_SSL**: TLS 1.3 con el certificado `kafka` de la CA interna (en `tls/kafka/`, lo emite `subir-certificados.sh` con los demás) y SCRAM-SHA-512 con un usuario por servicio. Las ACLs y los usuarios son los de `infra/kafka/aprovisionar.py` (el catálogo): `gastos-relay` solo escribe los eventos, `estadisticas` los lee con su grupo y usa su DLQ, y `admin` (super user, como el propio broker) solo lo usa el contenedor `kafka-admin` de cada despliegue (`aprovisionar.py aplicar` + `crear_topics`). No hay `kafka-ui` en producción.
+
+- **Contraseñas** (SOPS): `KAFKA__ADMIN_CONTRASENA`, `RELAY__KAFKA_CONTRASENA` y `ESTADISTICAS__KAFKA_CONTRASENA` (`plantilla.env`). `desplegar-desde-ssm.sh` las reparte: cada una a su `.env.<servicio>` y todas a `.env.kafka-admin`.
+- **El primer despliegue** con el 121 empieza con el volumen de Kafka **vacío** (`docker compose down kafka && docker volume rm <proyecto>_kafkadata`): el broker formatea con el usuario `admin` (`infra/kafka/arrancar.sh`) y `kafka-admin` crea el resto. El relay vuelve a publicar todo lo pendiente del *outbox*; para lo ya publicado, lo de «Restaurar» de arriba (`publicar_estado` y `reconstruir`).
+- **Operar a mano**, desde dentro del broker y con su certificado (sin contraseñas): `dc exec kafka /opt/kafka/bin/kafka-acls.sh --bootstrap-server kafka:9094 --command-config /opt/kafka/config/tls/operador.properties --list` (igual con `kafka-topics.sh`, `kafka-consumer-groups.sh`, `kafka-configs.sh --describe --entity-type users`).
+- **¿Una ACL de más?** `dc run --rm kafka-admin python /opt/gastos/aprovisionar.py comprobar` la muestra (exit 1); el siguiente despliegue la quita. `--podar` borra también usuarios y ACLs que no son del catálogo.
+- **Un servicio no conecta**: en su log, `Kafka rechaza las credenciales` (contraseña o usuario: ¿se desplegó `kafka-admin` después de cambiarla?), `TOPIC_AUTHORIZATION_FAILED`/`GROUP_AUTHORIZATION_FAILED` (falta una ACL en el catálogo) o `certificate verify failed` (la CA o el nombre: `kafka`).
+- **El certificado del broker** caduca como los demás: lo mide Beat en el handshake (`gastos_tls_dias_restantes{certificado="kafka"}`, la misma alerta). Rotar = `subir-certificados.sh` y desplegar: cambia la huella de `.env.kafka` y el broker se recrea (unos segundos sin Kafka; el relay reintenta y el *outbox* no pierde nada).
+- **La contraseña del admin**: el broker solo la usa al formatear. Para cambiarla, desde dentro del broker: `dc exec kafka /opt/kafka/bin/kafka-configs.sh --bootstrap-server kafka:9094 --command-config /opt/kafka/config/tls/operador.properties --alter --entity-type users --entity-name admin --add-config 'SCRAM-SHA-512=[iterations=8192,password=…]'` (la contraseña queda en el historial del shell de la máquina: bórralo), y después SOPS, `subir-secretos.sh` y desplegar.
 
 ## Rotar la clave de los secretos TOTP (módulo 92)
 

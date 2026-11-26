@@ -4,3 +4,5 @@
 __pycache__/
 # Módulo 120: la CA de desarrollo y sus certificados (uv run infra/ca/crear.py desarrollo): claves, nunca en el repo
 infra/local/ca/
+# Módulo 121: las contraseñas de Kafka de desarrollo (uv run infra/kafka/aprovisionar.py desarrollo)
+infra/local/kafka/

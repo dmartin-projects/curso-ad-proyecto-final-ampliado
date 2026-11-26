@@ -8,7 +8,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Ajustes(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # Módulo 121: antes que .env, las credenciales de Kafka de desarrollo (uv run infra/kafka/aprovisionar.py
+    # desarrollo, fuera del repositorio). Manda lo último: .env, y por encima de los dos, el entorno
+    model_config = SettingsConfigDict(env_file=("../infra/local/kafka/estadisticas.env", ".env"), extra="ignore")
 
     # Su PROPIA base de datos: el servicio nunca lee la de Django (módulo 85, §1)
     database_url: str = "postgresql+psycopg://gastos:gastos@localhost:5432/estadisticas"
@@ -17,6 +19,13 @@ class Ajustes(BaseSettings):
     db_iam: bool = False
     aws_region: str = "eu-west-1"
     kafka_bootstrap_servers: str = "localhost:9092"
+    # Módulo 121: SASL_SSL con SCRAM-SHA-512 y SU usuario, `estadisticas`: leer los eventos, su grupo y su DLQ (las ACLs
+    # de infra/kafka/aprovisionar.py). Sin valores por defecto: sin ellos no arrancan el consumidor ni los comandos
+    # (infrastructure/messaging/conexion_kafka.py). Y la CA interna (módulo 120), para comprobar el certificado del
+    # broker: en desarrollo, ../infra/local/ca/estadisticas/ca.crt (.env.example); en producción, /run/kafka/ca.crt
+    kafka_usuario: str = ""
+    kafka_contrasena: SecretStr = SecretStr("")
+    kafka_ca: Path | None = None
     kafka_grupo: str = "estadisticas"  # el consumer group: Kafka guarda por él hasta dónde ha leído
     topic_movimientos: str = "gastos.movimientos"
     topic_membresias: str = "gastos.membresias"

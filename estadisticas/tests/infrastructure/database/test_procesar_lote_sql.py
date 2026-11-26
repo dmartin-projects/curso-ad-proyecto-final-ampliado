@@ -19,6 +19,7 @@ from tests.fakes.aparcados_fake import AparcadosFake
 def test_lo_que_postgresql_rechaza_se_aparca_y_el_resto_del_lote_se_aplica(monkeypatch):
     aparcados = AparcadosFake()
     monkeypatch.setattr(container, "AparcadosKafka", lambda *_: aparcados)
+    monkeypatch.setattr(container, "config_kafka", lambda _a: {})  # sin Kafka: ni su conexión
     mensajes = [
         mundo.movimiento(1, offset=0),
         mundo.movimiento(2, importe="99999999999.00", offset=1),  # Numeric(12, 2): PostgreSQL dice que no cabe

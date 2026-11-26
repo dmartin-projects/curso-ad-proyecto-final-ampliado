@@ -131,44 +131,24 @@ def test_el_sondeo_no_deja_trazas(telemetria):
     ] == []
 
 
-# ── Contra un Kafka de verdad (docker compose -f compose.yaml -f compose.eventos.yaml up -d kafka) ──
-def kafka_disponible() -> bool:
-    from confluent_kafka.admin import AdminClient
-    from django.conf import settings
-
-    try:
-        AdminClient({"bootstrap.servers": settings.KAFKA_BOOTSTRAP_SERVERS}).list_topics(timeout=2)
-        return True
-    except Exception:  # noqa: BLE001
-        return False
-
-
-@pytest.fixture
-def topic_temporal():
-    """Un topic de usar y tirar con 3 particiones, para no mezclarse con los datos de desarrollo."""
-    from confluent_kafka.admin import AdminClient, NewTopic
-
-    admin = AdminClient({"bootstrap.servers": "localhost:9092"})
-    nombre = f"test.movimientos.{uuid.uuid4().hex[:8]}"
-    admin.create_topics([NewTopic(nombre, num_partitions=3, replication_factor=1)])[nombre].result()
-    yield nombre
-    admin.delete_topics([nombre])[nombre].result()
-
-
-@pytest.mark.skipif(not kafka_disponible(), reason="sin Kafka en localhost:9092")
-def test_contra_kafka_de_verdad(tres_eventos, topic_temporal):
+# ── Contra un Kafka de verdad, con SASL_SSL y ACLs (compose.eventos.yaml; fixtures en ../conftest.py) ──
+def test_contra_kafka_de_verdad(tres_eventos, nombres, usuario_kafka, kafka, settings):
+    """El productor del relay (productor(), con su configuración de verdad) y un usuario con los permisos del relay."""
     import time
 
     from confluent_kafka import Consumer
 
     from eventos.infrastructure.messaging.kafka import productor
 
-    EventoPendiente.objects.update(topic=topic_temporal)
+    relay_ = usuario_kafka("relay")
+    settings.KAFKA_USUARIO, settings.KAFKA_CONTRASENA = relay_["sasl.username"], relay_["sasl.password"]
+    EventoPendiente.objects.update(topic=nombres.movimientos)
     assert relay.publicar_lote(productor()) == 3
 
-    consumidor = Consumer({"bootstrap.servers": "localhost:9092", "group.id": f"test-{uuid.uuid4()}",
-                           "auto.offset.reset": "earliest", "enable.auto.commit": False})  # fmt: skip
-    consumidor.subscribe([topic_temporal])
+    # Lo comprueba el admin: el relay no puede leer (test_seguridad_kafka.py)
+    consumidor = Consumer({**kafka["base"], "group.id": f"test-{uuid.uuid4()}", "auto.offset.reset": "earliest",
+                           "enable.auto.commit": False})  # fmt: skip
+    consumidor.subscribe([nombres.movimientos])
     leidos, limite = [], time.monotonic() + 30
     while len(leidos) < 3 and time.monotonic() < limite:
         msg = consumidor.poll(1)

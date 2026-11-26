@@ -10,8 +10,9 @@
   // la primera vez (y cada vez que reconstruyes): las dependencias de backend, estadisticas, maquetador (módulo 118) y
   // frontend, las que ya existan (al empezar el proyecto, ninguna: `uv init` y `ng new` se lanzan dentro). Los
   // volúmenes nacen de root: primero, que sean de dev. Módulo 120: la CA de desarrollo (si no existe) y certificados
-  // nuevos para cada servicio, en infra/local/ca/ (fuera del repositorio; las claves nunca se suben)
-  "postCreateCommand": "sudo chown dev:dev backend/.venv estadisticas/.venv maquetador/.venv frontend/node_modules /home/dev/.cache/uv /home/dev/.claude && if [ -f backend/uv.lock ]; then (cd backend && uv sync); fi && if [ -f estadisticas/uv.lock ]; then (cd estadisticas && uv sync); fi && if [ -f maquetador/uv.lock ]; then (cd maquetador && uv sync); fi && if [ -f frontend/package-lock.json ]; then (cd frontend && npm ci); fi && if [ -f infra/ca/crear.py ]; then uv run infra/ca/crear.py desarrollo; fi",
+  // nuevos para cada servicio, en infra/local/ca/ (fuera del repositorio; las claves nunca se suben). Módulo 121: las
+  // contraseñas de Kafka de desarrollo (las que falten; las que hay no cambian), en infra/local/kafka/
+  "postCreateCommand": "sudo chown dev:dev backend/.venv estadisticas/.venv maquetador/.venv frontend/node_modules /home/dev/.cache/uv /home/dev/.claude && if [ -f backend/uv.lock ]; then (cd backend && uv sync); fi && if [ -f estadisticas/uv.lock ]; then (cd estadisticas && uv sync); fi && if [ -f maquetador/uv.lock ]; then (cd maquetador && uv sync); fi && if [ -f frontend/package-lock.json ]; then (cd frontend && npm ci); fi && if [ -f infra/ca/crear.py ]; then uv run infra/ca/crear.py desarrollo; fi && if [ -f infra/kafka/aprovisionar.py ]; then uv run infra/kafka/aprovisionar.py desarrollo; fi",
   "customizations": {
     "vscode": {
       "extensions": [

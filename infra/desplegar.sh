@@ -50,7 +50,7 @@ $EDGE exec -T caddy caddy reload --config /etc/caddy/Caddyfile   # el sitio nuev
 $COMPOSE pull --quiet
 $COMPOSE up -d redis rabbitmq collector kafka  # collector: módulo 84; kafka: módulo 85. La BD es Aurora (fuera)
 $COMPOSE run --rm migrate                      # con el código NUEVO, mientras sirve el viejo
-$COMPOSE run --rm topics                       # módulo 85: los topics (si ya existen, no hace nada)
+$COMPOSE run --rm kafka-admin                  # módulos 85 y 121: usuarios SCRAM, ACLs y topics (idempotente)
 $COMPOSE run --rm estadisticas-migrate         # módulo 85: migraciones de Alembic (su BD: preparar-aurora.sh)
 # --no-deps: migrate ya se ejecutó. Y || : si algo no arranca, con set -e el script terminaría AQUÍ, sin
 # volver atrás; quien decide es la comprobación de salud de abajo.

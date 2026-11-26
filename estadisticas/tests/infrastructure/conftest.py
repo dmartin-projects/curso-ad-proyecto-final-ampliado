@@ -8,6 +8,7 @@ import io
 import json
 import os
 import time
+import uuid
 from types import SimpleNamespace
 from urllib.error import URLError
 
@@ -160,3 +161,45 @@ def token_de_servicio():
         return jwt.encode(datos, firma, algorithm=alg, headers={"kid": kid, "typ": typ})
 
     return _token
+
+
+# ── Módulo 121: Kafka de verdad, con SASL_SSL y las ACLs de estadísticas (tests/infrastructure/broker_kafka.py) ──
+@pytest.fixture
+def topics(monkeypatch):
+    """Topics, grupo y usuario de usar y tirar: un test NUNCA escribe en los topics de desarrollo (ver el módulo 85)
+    y el servicio se conecta con los permisos que tendrá en producción (módulo 121)."""
+    from confluent_kafka.admin import AdminClient, NewTopic
+    from pydantic import SecretStr
+
+    from estadisticas.ajustes import ajustes
+    from tests.infrastructure import broker_kafka
+
+    broker_kafka.exigir_broker()
+    admin = AdminClient(broker_kafka.config_admin())
+    sufijo = uuid.uuid4().hex[:8]
+    nombres = broker_kafka.script().Nombres(
+        movimientos=f"test.movimientos.{sufijo}",
+        membresias=f"test.membresias.{sufijo}",
+        sesiones=f"test.sesiones.{sufijo}",
+        aparcados=f"test.aparcados.{sufijo}",  # el consumidor no lo crea: solo comprueba que existe (como crear_topics)
+        grupo=f"test-{sufijo}",
+        grupo_reintentos=f"test-{sufijo}-reintentos",
+    )
+    nuevos = [NewTopic(nombres.movimientos, 3, 1), NewTopic(nombres.membresias, 1, 1)]
+    nuevos += [NewTopic(nombres.sesiones, 1, 1), NewTopic(nombres.aparcados, 1, 1)]
+    for f in admin.create_topics(nuevos).values():
+        f.result()
+    usuario, contrasena = broker_kafka.usuario_temporal(admin, "estadisticas", nombres)
+    a = ajustes()
+    monkeypatch.setattr(a, "topic_movimientos", nombres.movimientos)
+    monkeypatch.setattr(a, "topic_membresias", nombres.membresias)
+    monkeypatch.setattr(a, "topic_sesiones", nombres.sesiones)  # módulo 92: tampoco se lee el de desarrollo
+    monkeypatch.setattr(a, "kafka_grupo", nombres.grupo)
+    monkeypatch.setattr(a, "topic_dlq", nombres.aparcados)
+    monkeypatch.setattr(a, "kafka_usuario", usuario)
+    monkeypatch.setattr(a, "kafka_contrasena", SecretStr(contrasena))
+    monkeypatch.setattr(a, "kafka_ca", broker_kafka.ca())
+    yield nombres.movimientos
+    broker_kafka.borrar_usuario(admin, usuario)
+    for f in admin.delete_topics([t.topic for t in nuevos]).values():
+        f.result()

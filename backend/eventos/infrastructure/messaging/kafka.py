@@ -1,9 +1,20 @@
-# eventos/infrastructure/messaging/kafka.py — los clientes y los topics de Kafka (módulos 85 y 88)
+# eventos/infrastructure/messaging/kafka.py — los clientes y los topics de Kafka (módulos 85, 88 y 121)
 #
 # confluent-kafka envuelve librdkafka, el cliente en C de referencia.
+#
+# Módulo 121: SASL_SSL. El broker se identifica con su certificado de la CA interna (el cliente comprueba la CA y el
+# nombre) y el cliente, con SU usuario SCRAM: el relay escribe los eventos; crear_topics es el administrador. Nadie se
+# conecta sin credenciales ni en claro, tampoco en desarrollo.
+import logging
+from pathlib import Path
+
+from confluent_kafka import KafkaError
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 
 from eventos.domain.services.mensajes import MEMBRESIAS, MOVIMIENTOS, SESIONES
+
+logger = logging.getLogger(__name__)
 
 # ── Los topics (los crea `manage.py crear_topics`: el broker tiene desactivada la creación automática) ──
 # Topics COMPACTADOS: Kafka guarda, para cada clave, al menos el ÚLTIMO mensaje (y borra los anteriores
@@ -35,19 +46,48 @@ TOPICS = {
 }
 
 
-def config_base() -> dict:
+def config_base(usuario: str, contrasena: str, *, variables: str = "KAFKA_USUARIO y KAFKA_CONTRASENA") -> dict:
+    """La conexión de un cliente: SASL_SSL con SCRAM-SHA-512, solo nuestra CA y el nombre del broker comprobado. Sin
+    usuario, contraseña o CA no hay cliente: ImproperlyConfigured (el proceso no arranca)."""
+    if not usuario or not contrasena:
+        raise ImproperlyConfigured(
+            f"Kafka: faltan {variables} (en desarrollo, uv run infra/kafka/aprovisionar.py desarrollo)"
+        )
+    ca = Path(settings.KAFKA_CA)
+    if not ca.is_file():
+        raise ImproperlyConfigured(f"KAFKA_CA={ca}: no existe (el certificado de la CA interna, módulo 120)")
     return {
         "bootstrap.servers": settings.KAFKA_BOOTSTRAP_SERVERS,
-        "client.id": "gastos-django",
+        "security.protocol": "SASL_SSL",
+        "sasl.mechanism": "SCRAM-SHA-512",
+        "sasl.username": usuario,
+        "sasl.password": contrasena,
+        # Solo nuestra CA (no las del sistema): un certificado de una CA pública para "kafka" no vale
+        "ssl.ca.location": str(ca),
+        # El nombre al que se conecta tiene que estar en el SAN del certificado (es el valor por defecto de librdkafka
+        # desde la 2.0; aquí, explícito: quitarlo tiene que verse en una revisión)
+        "ssl.endpoint.identification.algorithm": "https",
+        "error_cb": _error,
     }
 
 
+def _error(error: KafkaError) -> None:
+    """Los errores del cliente que no van ligados a un mensaje. Una credencial rechazada no se arregla reintentando:
+    al log como error, con su texto (no lleva la contraseña)."""
+    if error.code() in (KafkaError._AUTHENTICATION, KafkaError.SASL_AUTHENTICATION_FAILED):
+        logger.error("Kafka rechaza las credenciales: %s", error.str())
+    else:
+        logger.warning("Kafka: %s", error.str())
+
+
 def productor():
+    """El del relay del outbox, con SU usuario (KAFKA_USUARIO): solo puede escribir en los topics de eventos."""
     from confluent_kafka import Producer
 
     return Producer(
         {
-            **config_base(),
+            **config_base(settings.KAFKA_USUARIO, settings.KAFKA_CONTRASENA),
+            "client.id": "gastos-relay",
             # Idempotente: si un envío se reintenta (se cortó la red tras llegar al broker), el broker
             # descarta la copia. Sin duplicados por reintentos y con el orden de la partición intacto.
             # Implica acks=all: el broker confirma cuando el mensaje está en todas las réplicas en sincronía.
@@ -61,6 +101,12 @@ def productor():
 
 
 def admin():
+    """El de crear_topics: el administrador de Kafka (KAFKA_ADMIN_USUARIO), solo en el contenedor kafka-admin."""
     from confluent_kafka.admin import AdminClient
 
-    return AdminClient(config_base())
+    config = config_base(
+        settings.KAFKA_ADMIN_USUARIO,
+        settings.KAFKA_ADMIN_CONTRASENA,
+        variables="KAFKA_ADMIN_USUARIO y KAFKA_ADMIN_CONTRASENA",
+    )
+    return AdminClient({**config, "client.id": "gastos-crear-topics"})

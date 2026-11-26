@@ -36,7 +36,7 @@ class ProductorQueFalla:
 
 
 def test_una_entrega_fallida_hace_que_confirmar_lance():
-    aparcados = AparcadosKafka("kafka:9092", "aparcados")
+    aparcados = AparcadosKafka({"bootstrap.servers": "kafka:9092"}, "aparcados")
     aparcados._productor = ProductorQueFalla(KafkaError(KafkaError.MSG_SIZE_TOO_LARGE))
     aparcados.aparcar(MENSAJE, ValueError("JSON roto"))
     with pytest.raises(RuntimeError):  # el use case deshace el lote y lo repite: mejor eso que perderlo
@@ -44,7 +44,7 @@ def test_una_entrega_fallida_hace_que_confirmar_lance():
 
 
 def test_si_se_entrega_confirmar_no_lanza():
-    aparcados = AparcadosKafka("kafka:9092", "aparcados")
+    aparcados = AparcadosKafka({"bootstrap.servers": "kafka:9092"}, "aparcados")
     aparcados._productor = ProductorQueFalla()
     aparcados.aparcar(MENSAJE, ValueError("JSON roto"))
     aparcados.confirmar()

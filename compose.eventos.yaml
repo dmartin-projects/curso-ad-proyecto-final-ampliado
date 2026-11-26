@@ -1,35 +1,36 @@
-# compose.eventos.yaml — Kafka EN LOCAL (módulo 85)
+# compose.eventos.yaml — Kafka EN LOCAL (módulos 85 y 121)
+#   uv run infra/ca/crear.py desarrollo && uv run infra/kafka/aprovisionar.py desarrollo   # (el postCreateCommand)
 #   docker compose -f compose.yaml -f compose.eventos.yaml up -d
-# Django, el relay del outbox y el servicio de estadísticas siguen en tu Mac y se conectan a localhost:9092.
-# Panel de Kafka: http://localhost:8090 (topics, particiones, mensajes y grupos de consumidores).
+#   uv run infra/kafka/aprovisionar.py aplicar --desde infra/local/kafka                    # usuarios y ACLs
+#   cd backend && uv run python manage.py crear_topics                                     # los topics (como admin)
+# Django, el relay del outbox y el servicio de estadísticas siguen en tu Mac y se conectan a localhost:9092, con
+# SASL_SSL como en producción: la CA de desarrollo (infra/local/ca/) y las contraseñas de desarrollo
+# (infra/local/kafka/), las dos fuera del repositorio. Panel: http://localhost:8090 (de solo lectura).
+# También lo arranca el CI (los tests de Kafka y los de ataque contra este mismo broker).
 services:
   kafka:
     image: apache/kafka:4.3.2
+    entrypoint: ["/opt/gastos/arrancar.sh"] # el keystore PEM y el usuario admin al formatear; luego, el de la imagen
     ports: ["127.0.0.1:9092:9092"] # solo desde este equipo, como todo lo de desarrollo
+    # La seguridad, la misma que en producción (infra/kafka/broker.env); la contraseña del admin, la de desarrollo
+    env_file: [infra/kafka/broker.env, infra/local/kafka/broker.env]
     environment:
-      # Un solo nodo que es a la vez broker y controller (KRaft: Kafka ya no usa ZooKeeper)
-      KAFKA_NODE_ID: 1
-      KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
-      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      # Dos puertas: INTERNA para los contenedores (kafka:19092) y EXTERNA para tu Mac (localhost:9092).
-      # El broker devuelve a cada cliente la dirección "anunciada" de la puerta por la que entró.
-      KAFKA_LISTENERS: INTERNA://:19092,EXTERNA://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: INTERNA://kafka:19092,EXTERNA://localhost:9092
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNA:PLAINTEXT,EXTERNA:PLAINTEXT,CONTROLLER:PLAINTEXT
-      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNA
-      # Con un solo nodo, los topics internos no pueden tener 3 réplicas (el valor por defecto)
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
-      # Los topics los crea `manage.py crear_topics` con su configuración: nada de topics "por accidente"
-      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
-      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      # INTERNA para los contenedores (kafka:19092: kafka-ui) y EXTERNA para tu Mac (localhost:9092). El broker devuelve
+      # a cada cliente la dirección "anunciada" de la puerta por la que entró. BROKER y CONTROLLER, solo dentro
+      KAFKA_LISTENERS: INTERNA://:19092,EXTERNA://:9092,BROKER://127.0.0.1:9094,CONTROLLER://127.0.0.1:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNA://kafka:19092,EXTERNA://localhost:9092,BROKER://kafka:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNA:SASL_SSL,EXTERNA:SASL_SSL,BROKER:SSL,CONTROLLER:SSL
+      KAFKA_LISTENER_NAME_EXTERNA_SCRAM___SHA___512_SASL_JAAS_CONFIG: org.apache.kafka.common.security.scram.ScramLoginModule required;
       KAFKA_HEAP_OPTS: -Xms512m -Xmx512m
-    volumes: [kafkadata:/var/lib/kafka/data]
+    # Dentro del contenedor, `kafka` es él mismo por 127.0.0.1: BROKER y CONTROLLER comprueban el nombre del certificado
+    extra_hosts: ["kafka:127.0.0.1"]
+    volumes:
+      - kafkadata:/var/lib/kafka/data
+      - ./infra/kafka/arrancar.sh:/opt/gastos/arrancar.sh:ro
+      - ./infra/local/ca/kafka:/run/tls:ro # su certificado (CN=kafka; SAN kafka, localhost y 127.0.0.1) y la CA
     healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null"]
+      # Metadatos por BROKER con el certificado del propio broker (operador.properties, de arrancar.sh): sin contraseña
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:9094 --command-config /opt/kafka/config/tls/operador.properties > /dev/null"]
       interval: 10s
       timeout: 10s
       retries: 12
@@ -37,9 +38,17 @@ services:
   kafka-ui:
     image: kafbat/kafka-ui:v1.5.0
     ports: ["127.0.0.1:8090:8080"]
+    env_file: [infra/local/kafka/kafka-ui.env] # su JAAS: el usuario kafka-ui (solo lectura, por ACLs) y su contraseña
     environment:
       KAFKA_CLUSTERS_0_NAME: gastos
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:19092
+      KAFKA_CLUSTERS_0_READONLY: "true" # la interfaz ni siquiera ofrece escribir; quien lo impide de verdad son las ACLs
+      KAFKA_CLUSTERS_0_PROPERTIES_SECURITY_PROTOCOL: SASL_SSL
+      KAFKA_CLUSTERS_0_PROPERTIES_SASL_MECHANISM: SCRAM-SHA-512
+      KAFKA_CLUSTERS_0_PROPERTIES_SSL_TRUSTSTORE_TYPE: PEM
+      KAFKA_CLUSTERS_0_PROPERTIES_SSL_TRUSTSTORE_LOCATION: /run/tls/ca.crt
+      KAFKA_CLUSTERS_0_PROPERTIES_SSL_ENDPOINT_IDENTIFICATION_ALGORITHM: https
+    volumes: ["./infra/local/ca/ca/ca.crt:/run/tls/ca.crt:ro"] # solo el certificado de la CA: no tiene clave propia
     depends_on:
       kafka: { condition: service_healthy }
 

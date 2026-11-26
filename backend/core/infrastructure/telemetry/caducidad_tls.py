@@ -4,7 +4,13 @@
 # certificado: el suyo (tipo=servicio) y cada CA de su ca.crt (tipo=ca). El mismo nombre en el maquetador y en
 # estadísticas: una sola alerta de Grafana (reglas.yaml), por debajo de 14 días. Lo exporta un solo proceso (Beat, en
 # producción: METRICAS_GLOBALES), porque todos los de Django tienen el mismo certificado.
+#
+# Módulo 121: y el del broker de Kafka (certificado=kafka). La JVM no exporta esta métrica, y su clave no está en los
+# contenedores de Django: se mide el certificado que SIRVE el broker, en un handshake TLS (sin SASL: no manda
+# credenciales) contra KAFKA_BOOTSTRAP_SERVERS. Así también se ve un broker que no se reinició tras una rotación.
 import logging
+import socket
+import ssl
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -31,12 +37,31 @@ def dias_restantes(directorio: Path, ahora: datetime | None = None) -> list[tupl
     return medidas
 
 
+def dias_del_broker(servidor: str, ca: Path, ahora: datetime | None = None, timeout: float = 3) -> tuple[float, dict]:
+    """(días, atributos) del certificado que presenta el broker en `servidor` (host:puerto), comprobado con nuestra CA y
+    su nombre: lo mismo que comprueba el relay."""
+    host, _, puerto = servidor.split(",")[0].rpartition(":")
+    contexto = ssl.create_default_context(cafile=str(ca))
+    with (
+        socket.create_connection((host, int(puerto)), timeout=timeout) as s,
+        contexto.wrap_socket(s, server_hostname=host) as t,
+    ):
+        c = x509.load_der_x509_certificate(t.getpeercert(binary_form=True))
+    dias = (c.not_valid_after_utc - (ahora or datetime.now(UTC))).total_seconds() / 86400
+    cn = c.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)
+    return round(dias, 2), {"certificado": cn[0].value if cn else "?", "tipo": "servicio"}
+
+
 def _observar(_opciones):
     try:
         for dias, atributos in dias_restantes(Path(settings.GASTOS_BACKEND_TLS_DIR)):
             yield Observation(dias, atributos)
     except (OSError, ValueError):  # sin certificado (no se llama a otros servicios): sin dato, no un 0 falso
         logger.debug("Sin certificado de gastos-backend en %s", settings.GASTOS_BACKEND_TLS_DIR)
+    try:
+        yield Observation(*dias_del_broker(settings.KAFKA_BOOTSTRAP_SERVERS, Path(settings.KAFKA_CA)))
+    except (OSError, ValueError) as e:  # Kafka caído o un certificado que no vale: sin dato (avisa outbox-atascado)
+        logger.warning("No se pudo medir el certificado de Kafka (%s): %s", settings.KAFKA_BOOTSTRAP_SERVERS, e)
 
 
 def registrar() -> None:

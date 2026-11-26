@@ -134,6 +134,9 @@ if INFORMES_MAQUETADOR != "local" or INFORMES_ESTADISTICAS_URL:
         )
 if INFORMES_ESTADISTICAS_URL and not INFORMES_ESTADISTICAS_URL.startswith("https://"):
     raise ImproperlyConfigured("INFORMES_ESTADISTICAS_URL: https:// (el listener interno de estadísticas, con mTLS)")
+# ── Kafka (módulo 121): el certificado del broker se comprueba con la misma CA ──
+# Las credenciales no se exigen aquí: solo las tienen el relay y kafka-admin, y sus clientes no arrancan sin ellas
+KAFKA_CA = env("KAFKA_CA", default=str(Path(GASTOS_BACKEND_TLS_DIR) / "ca.crt"))
 
 # ── Logs en JSON (módulo 30) ──
 LOGGING["handlers"]["consola"]["formatter"] = "json"

@@ -22,15 +22,15 @@ def comprobar_topic(consumidor: Consumer, topic: str) -> None:
 
 
 class AparcadosKafka(IAparcados):
-    def __init__(self, servidores: str, topic: str):
-        self.servidores = servidores
+    def __init__(self, conexion: dict, topic: str):
+        self.conexion = conexion  # módulo 121: config_kafka() (SASL_SSL, su usuario)
         self.topic = topic
         self._productor: Producer | None = None  # se crea al aparcar el primero: casi nunca hace falta
         self._fallos: list[KafkaError] = []  # las entregas que han fallado desde el último confirmar()
 
     def _producir(self) -> Producer:
         if self._productor is None:
-            self._productor = Producer({"bootstrap.servers": self.servidores, "enable.idempotence": True})
+            self._productor = Producer({**self.conexion, "enable.idempotence": True})
         return self._productor
 
     def aparcar(self, mensaje: MensajeInputDTO, error: Exception) -> None:

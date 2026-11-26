@@ -10,14 +10,16 @@ from confluent_kafka import ConsumerGroupTopicPartitions, TopicPartition
 from confluent_kafka.admin import AdminClient, OffsetSpec
 
 from estadisticas.ajustes import ajustes
+from estadisticas.infrastructure.kafka.conexion import config_kafka
 
 logger = logging.getLogger(__name__)
 
 
-def retraso(timeout: float = 5) -> dict[str, int]:
-    """{topic: mensajes pendientes de procesar por el grupo}, sumando sus particiones."""
+def retraso(timeout: float = 5, conexion: dict | None = None) -> dict[str, int]:
+    """{topic: mensajes pendientes de procesar por el grupo}, sumando sus particiones. Con el usuario de estadísticas
+    (módulo 121): DESCRIBE en el grupo y en los topics, que da su READ."""
     a = ajustes()
-    admin = AdminClient({"bootstrap.servers": a.kafka_bootstrap_servers})
+    admin = AdminClient(conexion or config_kafka(a))
     topics = [a.topic_movimientos, a.topic_membresias]
 
     grupo = ConsumerGroupTopicPartitions(a.kafka_grupo)
@@ -43,13 +45,16 @@ def retraso(timeout: float = 5) -> dict[str, int]:
 
 
 def registrar_metrica() -> None:
-    """Un gauge observable: el SDK lo lee al exportar (cada OTEL_METRIC_EXPORT_INTERVAL ms)."""
+    """Un gauge observable: el SDK lo lee al exportar (cada OTEL_METRIC_EXPORT_INTERVAL ms). La conexión se monta aquí,
+    al arrancar la API: sin credenciales de Kafka, la API con métricas no arranca (módulo 121)."""
     from opentelemetry import metrics
     from opentelemetry.metrics import Observation
 
+    conexion = config_kafka(ajustes())
+
     def observar(_opciones):
         try:
-            for topic, pendientes in retraso(timeout=3).items():
+            for topic, pendientes in retraso(timeout=3, conexion=conexion).items():
                 yield Observation(pendientes, {"topic": topic})
         except Exception:  # Kafka caído: sin dato, un hueco en la gráfica y no un 0 falso (ya avisa outbox-atascado)
             logger.warning("No se pudo medir el retraso del consumidor", exc_info=True)

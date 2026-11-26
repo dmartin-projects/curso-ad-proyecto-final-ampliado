@@ -8,14 +8,14 @@ from estadisticas.domain.exceptions.consumidor_activo_exception import Consumido
 
 
 class GrupoKafka(IGrupoDeConsumidores):
-    def __init__(self, servidores: str, grupo: str):
-        self.servidores = servidores
+    def __init__(self, conexion: dict, grupo: str):
+        self.conexion = conexion  # módulo 121: config_kafka(); borrar el grupo pide DELETE sobre él (su ACL)
         self.grupo = grupo
 
     def olvidar(self) -> None:
         """Borra el grupo en Kafka: sin offsets guardados, `auto.offset.reset=earliest` lo pondrá a leer desde
         el principio de los topics compactados, que guardan el último estado de cada movimiento."""
-        admin = AdminClient({"bootstrap.servers": self.servidores})
+        admin = AdminClient(self.conexion)
         try:
             admin.delete_consumer_groups([self.grupo], request_timeout=15)[self.grupo].result()
         except KafkaException as e:

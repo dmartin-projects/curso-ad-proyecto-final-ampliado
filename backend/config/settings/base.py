@@ -675,6 +675,34 @@ MAQUETADOR_SOMBRA_MUESTREO = env.float("MAQUETADOR_SOMBRA_MUESTREO", default=1.0
 
 # ── Eventos: outbox → Kafka (módulo 85) ──
 KAFKA_BOOTSTRAP_SERVERS = env("KAFKA_BOOTSTRAP_SERVERS", default="localhost:9092")
+
+
+def credenciales_kafka() -> tuple[str, str, str, str]:
+    """Módulo 121: SASL_SSL con SCRAM-SHA-512 y un usuario por proceso. El relay (KAFKA_USUARIO, KAFKA_CONTRASENA: en
+    producción, solo en su contenedor, .env.relay) y crear_topics, que es el administrador (KAFKA_ADMIN_*: solo en el
+    contenedor kafka-admin). La web y los workers no tienen ninguna. Sin valores por defecto: el relay y crear_topics no
+    arrancan sin las suyas (eventos/infrastructure/messaging/kafka.py). En desarrollo, las de infra/local/kafka/
+    (dev.py)."""
+    return (
+        env("KAFKA_USUARIO", default=""),
+        env("KAFKA_CONTRASENA", default=""),
+        env("KAFKA_ADMIN_USUARIO", default=""),
+        env("KAFKA_ADMIN_CONTRASENA", default=""),
+    )
+
+
+def leer_kafka_de_desarrollo(*archivos: str) -> None:
+    """Las credenciales de desarrollo (uv run infra/kafka/aprovisionar.py desarrollo), fuera del repositorio. Lo que ya
+    esté en el entorno (o en .env) manda."""
+    for archivo in archivos:
+        ruta = BASE_DIR.parent / "infra" / "local" / "kafka" / archivo
+        if ruta.is_file():
+            environ.Env.read_env(ruta)
+
+
+KAFKA_USUARIO, KAFKA_CONTRASENA, KAFKA_ADMIN_USUARIO, KAFKA_ADMIN_CONTRASENA = credenciales_kafka()
+# La CA con la que se comprueba el certificado del broker: la interna del 120 (el ca.crt de gastos-backend)
+KAFKA_CA = env("KAFKA_CA", default=str(Path(GASTOS_BACKEND_TLS_DIR) / "ca.crt"))
 # ¿Fallar si un evento se guarda fuera de transaction.atomic()? En dev y tests sí (dev.py, test.py);
 # en producción se registra el error y se sigue: perder el evento es malo, tirar la petición, peor.
 EVENTOS_EXIGIR_TRANSACCION = False

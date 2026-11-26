@@ -19,6 +19,7 @@ from estadisticas.ajustes import ajustes
 from estadisticas.application.procesar_lote_use_case.dtos.procesar_lote_input_dto import ProcesarLoteInputDTO
 from estadisticas.application.shared.dtos.mensaje_input_dto import MensajeInputDTO
 from estadisticas.infrastructure import container
+from estadisticas.infrastructure.kafka.conexion import config_kafka
 
 
 def a_mensaje_original(msg: Message) -> MensajeInputDTO:
@@ -42,7 +43,7 @@ def reintentar(espera_maxima: float = 30) -> int:
     a = ajustes()
     consumidor = Consumer(
         {
-            "bootstrap.servers": a.kafka_bootstrap_servers,
+            **config_kafka(a),  # módulo 121
             "group.id": f"{a.kafka_grupo}-reintentos",
             "enable.auto.commit": False,
         }

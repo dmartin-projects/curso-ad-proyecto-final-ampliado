@@ -28,4 +28,7 @@ STORAGES["default"] = {
 }
 
 EVENTOS_EXIGIR_TRANSACCION = True  # módulo 85: un evento fuera de atomic() falla en desarrollo
+# Módulo 121: el relay y crear_topics, con las credenciales de desarrollo de infra/local/kafka/
+leer_kafka_de_desarrollo("relay.env", "admin.env")
+KAFKA_USUARIO, KAFKA_CONTRASENA, KAFKA_ADMIN_USUARIO, KAFKA_ADMIN_CONTRASENA = credenciales_kafka()
 EXIGIR_CASOS_DE_USO = True  # módulo 88: una escritura sin use case (sin sus eventos) falla en desarrollo

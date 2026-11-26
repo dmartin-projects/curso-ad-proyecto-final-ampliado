@@ -41,7 +41,8 @@ def test_la_ca_solo_firma_certificados_finales():
         ("maquetador", {ExtendedKeyUsageOID.SERVER_AUTH}, ["maquetador"]),
         ("estadisticas-interno", {ExtendedKeyUsageOID.SERVER_AUTH}, ["estadisticas-interno"]),
         ("rabbitmq", {ExtendedKeyUsageOID.SERVER_AUTH}, ["rabbitmq"]),
-        ("kafka", {ExtendedKeyUsageOID.SERVER_AUTH}, ["kafka"]),
+        # Módulo 121: el broker también es cliente (de su controller, con mTLS)
+        ("kafka", {ExtendedKeyUsageOID.SERVER_AUTH, ExtendedKeyUsageOID.CLIENT_AUTH}, ["kafka"]),
     ],
 )
 def test_cada_servicio_con_su_nombre_y_sus_usos(identidad, usos, dns):
@@ -85,9 +86,10 @@ def test_cada_emision_lleva_una_clave_nueva():
     assert una.clave.private_numbers() != otra.clave.private_numbers()
 
 
-def test_los_brokers_solo_si_se_piden():
-    assert [p.identidad for p in ca.perfiles(None)] == ["gastos-backend", "maquetador", "estadisticas-interno"]
-    assert [p.identidad for p in ca.perfiles(["kafka"])] == ["kafka"]
+def test_rabbitmq_solo_si_se_pide():
+    por_defecto = ["gastos-backend", "maquetador", "estadisticas-interno", "kafka"]  # kafka desde el 121
+    assert [p.identidad for p in ca.perfiles(None)] == por_defecto
+    assert [p.identidad for p in ca.perfiles(["rabbitmq"])] == ["rabbitmq"]
     with pytest.raises(SystemExit, match="Servicio desconocido: otro"):
         ca.perfiles(["otro"])
 
@@ -106,7 +108,7 @@ def test_los_archivos_y_sus_permisos(tmp_path):
     )
     salida = tmp_path / "tls"
     ca.guardar([ca.emitir(autoridad, p) for p in ca.perfiles(None)], ca.pem_certificado(autoridad.certificado), salida)
-    assert sorted(d.name for d in salida.iterdir()) == ["backend", "estadisticas", "maquetador"]
+    assert sorted(d.name for d in salida.iterdir()) == ["backend", "estadisticas", "kafka", "maquetador"]
     assert _modo(salida) == 0o700  # en el equipo, nadie más llega a las claves…
     for d in salida.iterdir():  # …y dentro, legibles para el uid del contenedor que las monta
         assert _modo(d) == 0o755 and {_modo(d / n) for n in ("ca.crt", "tls.crt", "tls.key")} == {0o644}
@@ -139,6 +141,7 @@ def test_emitir_con_la_clave_por_la_entrada_estandar(tmp_path, monkeypatch, caps
     assert codigo == 0 and sorted(p.name for p in (tmp_path / "out").iterdir()) == [
         "backend",
         "estadisticas",
+        "kafka",
         "maquetador",
     ]
     c = x509.load_pem_x509_certificate((tmp_path / "out" / "maquetador" / "tls.crt").read_bytes())

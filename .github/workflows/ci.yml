@@ -74,7 +74,16 @@ jobs:
       - name: Migraciones al día
         run: uv run python manage.py makemigrations --check --dry-run
 
-      - name: Tests
+      - name: Kafka con SASL_SSL (módulo 121) — la CA y las contraseñas de desarrollo, el broker de compose.eventos.yaml, sus usuarios y ACLs
+        working-directory: .
+        run: |
+          uv run infra/ca/crear.py desarrollo
+          uv run infra/kafka/aprovisionar.py desarrollo
+          docker compose -f compose.eventos.yaml up -d --wait kafka
+          uv run infra/kafka/aprovisionar.py aplicar --desde infra/local/kafka
+
+      - name: Tests (con KAFKA_EXIGIR=1, los de Kafka y los de ataque no se pueden saltar)
+        env: { KAFKA_EXIGIR: "1" }
         run: uv run pytest -n auto --cov --cov-report=xml --cov-fail-under=85
 
       - name: Contrato de Pact con estadísticas al día (módulo 119; lo escribe el test del consumidor)
@@ -145,7 +154,7 @@ jobs:
       - name: Dominio y use cases, sin base de datos
         run: uv run pytest ./*/tests/domain ./*/tests/application ./*/tests/fakes # el shared kernel y todas las apps
 
-  estadisticas: # módulo 85: el microservicio, con PostgreSQL y Kafka de verdad
+  estadisticas: # módulo 85: el microservicio, con PostgreSQL y Kafka de verdad (módulo 121: el de compose.eventos.yaml)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -160,9 +169,6 @@ jobs:
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U gastos" --health-interval 5s --health-timeout 5s --health-retries 10
-      kafka: # la configuración por defecto de la imagen: un nodo KRaft escuchando en localhost:9092
-        image: apache/kafka:4.3.2
-        ports: ["9092:9092"]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -181,14 +187,16 @@ jobs:
           DATABASE_URL: postgresql+psycopg://nadie:nada@localhost:1/no_existe # si alguno la tocara, fallaría
           KAFKA_BOOTSTRAP_SERVERS: localhost:1
         run: uv run pytest tests/domain tests/application tests/fakes
-      - name: Esperar a Kafka
+      - name: Kafka con SASL_SSL (módulo 121) — la CA y las contraseñas de desarrollo, el broker de compose.eventos.yaml, sus usuarios y ACLs
+        working-directory: .
         run: |
-          for _ in $(seq 1 30); do
-            uv run python -c "from confluent_kafka.admin import AdminClient as A; A({'bootstrap.servers':'localhost:9092'}).list_topics(timeout=2)" && exit 0
-            sleep 2
-          done
-          exit 1
-      - name: Tests de infraestructura (también los de Kafka y, módulo 119, la verificación del contrato de Pact)
+          uv run infra/ca/crear.py desarrollo
+          uv run infra/kafka/aprovisionar.py desarrollo
+          docker compose -f compose.eventos.yaml up -d --wait kafka
+          uv run infra/kafka/aprovisionar.py aplicar --desde infra/local/kafka
+
+      - name: Tests de infraestructura (también los de Kafka con SASL_SSL y ACLs, y el contrato de Pact del 119)
+        env: { KAFKA_EXIGIR: "1" }
         run: uv run pytest tests/infrastructure
 
   maquetador: # módulo 118: el servicio de PDF por gRPC (sin base de datos ni broker: los tests arrancan su servidor)

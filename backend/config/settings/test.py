@@ -45,6 +45,13 @@ CLIENTE_DE_SERVICIO["token_url"] = "http://testserver/api/oauth/token/"
 # Módulo 120: el certificado de cliente de gastos-backend, de una CA nueva en cada ejecución (core/tests/pki.py, con
 # infra/ca/crear.py): los tests del maquetador y de estadísticas montan sus servidores con la misma CA
 GASTOS_BACKEND_TLS_DIR = str(pki.directorio() / "backend")
+# Módulo 121: los tests de Kafka van contra el broker de desarrollo (compose.eventos.yaml; en el CI, el mismo): su CA es
+# la de desarrollo y solo se conectan como admin, que crea para cada test sus topics, sus usuarios y sus ACLs. El relay
+# no tiene credenciales: cada test le da las de un usuario de usar y tirar (eventos/tests/infrastructure/kafka/)
+leer_kafka_de_desarrollo("admin.env")
+_, _, KAFKA_ADMIN_USUARIO, KAFKA_ADMIN_CONTRASENA = credenciales_kafka()
+KAFKA_USUARIO = KAFKA_CONTRASENA = ""
+KAFKA_CA = env("KAFKA_CA", default=str(BASE_DIR.parent / "infra" / "local" / "ca" / "ca" / "ca.crt"))
 # Módulo 85: una clave RSA nueva en cada ejecución (cada worker de xdist, la suya); nada que configurar
 SIMPLE_JWT["SIGNING_KEY"] = nueva_clave_privada()
 SIMPLE_JWT["VERIFYING_KEY"] = publica_de(SIMPLE_JWT["SIGNING_KEY"])

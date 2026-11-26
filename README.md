@@ -163,7 +163,9 @@ En producción, el servicio `collector` de `compose.prod.yaml` envía a Grafana 
 
 ```bash
 docker compose -f compose.yaml -f compose.eventos.yaml up -d   # en la terminal del Mac; Kafka en localhost:9092, panel en http://localhost:8090
-# y dentro del contenedor:
+# y dentro del contenedor (módulo 121: Kafka con SASL_SSL; la CA y las contraseñas de desarrollo las crea el
+# postCreateCommand en infra/local/): los usuarios SCRAM y las ACLs, y luego los topics como admin
+uv run infra/kafka/aprovisionar.py aplicar --desde infra/local/kafka
 cd backend
 uv run python manage.py crear_topics
 uv run python manage.py publicar_estado     # una vez: un event por cada movimiento que ya existía

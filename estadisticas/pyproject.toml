@@ -82,6 +82,7 @@ layers = [
     "infrastructure.container", # composition root: monta los use cases con los adapters de salida
     "infrastructure.telemetry", # adapter de salida (trazas) que instrumenta la base de datos
     "infrastructure.database | infrastructure.messaging | infrastructure.metrics | infrastructure.clock | infrastructure.security", # adapters de salida (security: el JWKS de Django, módulo 90)
+    "infrastructure.kafka", # módulo 121: la conexión a Kafka (SASL_SSL, su usuario), común a consumer, messaging y metrics
     "application", # use cases (con sus DTOs), ports y shared
     "domain", # bo, vo, enums, exceptions, events, services, read_models, repositories (interfaces)
 ]

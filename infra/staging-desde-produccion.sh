@@ -33,12 +33,13 @@ docker compose run --rm migrate                   # staging puede ir por delante
 docker compose run --rm web python manage.py rehacer_rol_sql
 docker compose run --rm web python manage.py anonimizar --si
 echo "▶ Kafka de staging: los topics viejos tienen movimientos que ya no existen"
-K="docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092"
+# Módulo 121: desde dentro del broker, por su listener BROKER y con su certificado (sin contraseñas: arrancar.sh)
+K="docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9094 --command-config /opt/kafka/config/tls/operador.properties"
 for topic in gastos.movimientos gastos.membresias; do
   $K --delete --if-exists --topic "$topic"
 done
 until ! $K --list | grep -qx 'gastos.movimientos\|gastos.membresias'; do sleep 1; done  # el borrado es asíncrono
-docker compose run --rm topics
+docker compose run --rm kafka-admin
 docker compose run --rm estadisticas-api python -m estadisticas.reconstruir --si
 echo "▶ Arriba, y los eventos de lo que ahora hay"
 # shellcheck disable=SC2086

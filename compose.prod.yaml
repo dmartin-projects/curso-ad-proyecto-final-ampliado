@@ -35,11 +35,16 @@ x-estadisticas: &estadisticas
   image: ghcr.io/${GHCR_OWNER}/gastos-estadisticas:${VERSION:-latest}
   restart: unless-stopped
   env_file: .env.estadisticas # módulo 120: sus secretos (de /gastos/<entorno>/estadisticas/), y solo los suyos
+  volumes: ["./tls/estadisticas/ca.crt:/run/kafka/ca.crt:ro"] # módulo 121: la CA, para Kafka
   environment: &estadisticas-entorno
     DATABASE_URL: postgresql+psycopg://${ESTADISTICAS_DB_USUARIO}@${DB_HOST}:5432/${ESTADISTICAS_DB_USUARIO}
     DB_IAM: "true" # módulo 86: un token de IAM por conexión, con el rol de la EC2
     AWS_REGION: ${AWS_REGION}
     KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    # Módulo 121: su usuario SCRAM (la contraseña, KAFKA_CONTRASENA, en .env.estadisticas) y la CA con la que comprueba
+    # el certificado del broker: solo el ca.crt (montado abajo), no su certificado de servidor ni su clave
+    KAFKA_USUARIO: estadisticas
+    KAFKA_CA: /run/kafka/ca.crt
     JWT_JWKS_URL: http://web:8000/api/v1/auth/jwks/ # las públicas de Django, por la red interna
     # Módulo 119: los endpoints internos (/v1/interno/), con el JWT de servicio de gastos-backend: el emisor exacto
     # (el público) y las claves del authorization server, por la red interna
@@ -149,22 +154,32 @@ services:
     depends_on: *tras-migrar
     command: ["python", "manage.py", "db_worker", "--queue-name", "*", "--no-reload"]
 
-  # ── Módulo 85: eventos con Kafka ──
-  topics: # crea los topics con su configuración (idempotente) y termina
+  # ── Módulo 85: eventos con Kafka (módulo 121: SASL_SSL, un usuario SCRAM por servicio y ACLs) ──
+  # Como el administrador de Kafka (super user): usuarios SCRAM y ACLs (infra/kafka/aprovisionar.py, idempotente) y
+  # los topics con su configuración (crear_topics); y termina. Es el ÚNICO contenedor con la contraseña del admin y las
+  # de los servicios (.env.kafka-admin, que monta desplegar-desde-ssm.sh): los de Django no ven ninguna
+  kafka-admin:
     <<: *backend
-    environment: { OTEL_SERVICE_NAME: gastos-topics }
-    command: ["python", "manage.py", "crear_topics"]
+    env_file: [.env, .env.kafka-admin]
+    environment: { OTEL_SERVICE_NAME: gastos-kafka-admin, KAFKA_CA: /run/tls/ca.crt }
+    command: ["sh", "-c", "python /opt/gastos/aprovisionar.py aplicar && python manage.py crear_topics"]
+    volumes:
+      - ./tls/backend:/run/tls:ro # la CA (KAFKA_CA=/run/tls/ca.crt, el valor por defecto de prod.py)
+      - ./infra/kafka/aprovisionar.py:/opt/gastos/aprovisionar.py:ro
     restart: "no"
     depends_on:
       kafka: { condition: service_healthy }
 
   relay: # outbox → Kafka. UNO solo: con dos, el orden de los eventos de un mismo movimiento no está garantizado
     <<: *backend
-    environment: { OTEL_SERVICE_NAME: gastos-relay }
+    # Módulo 121: el único proceso de Django con credenciales de Kafka (KAFKA_CONTRASENA, en .env.relay): el usuario
+    # gastos-relay solo puede escribir en los topics de eventos. La web y los workers no pueden ni conectarse
+    env_file: [.env, .env.relay]
+    environment: { OTEL_SERVICE_NAME: gastos-relay, KAFKA_USUARIO: gastos-relay }
     command: ["python", "manage.py", "publicar_eventos"]
     depends_on:
       migrate: { condition: service_completed_successfully }
-      topics: { condition: service_completed_successfully }
+      kafka-admin: { condition: service_completed_successfully }
     stop_grace_period: 40s # termina el lote en curso (el flush espera hasta 30 s a Kafka)
     deploy:
       resources:
@@ -173,27 +188,27 @@ services:
   kafka:
     image: apache/kafka:4.3.2
     restart: unless-stopped
+    entrypoint: ["/opt/gastos/arrancar.sh"] # el keystore PEM y el usuario admin al formatear; luego, el de la imagen
+    # La seguridad, la misma que en desarrollo y en el CI (infra/kafka/broker.env, en el paquete). .env.kafka: solo la
+    # contraseña del admin (ADMIN_CONTRASENA, para formatear el volumen la primera vez) y la huella de su certificado
+    env_file: [infra/kafka/broker.env, .env.kafka]
     environment:
-      KAFKA_NODE_ID: 1
-      KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
-      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      # En producción, una sola puerta: la red interna de Docker. Kafka no se publica a Internet.
-      KAFKA_LISTENERS: INTERNA://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: INTERNA://kafka:9092
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNA:PLAINTEXT,CONTROLLER:PLAINTEXT
-      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNA
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
-      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      # En producción, una sola puerta para los clientes: la red interna de Docker. Kafka no se publica a Internet.
+      # BROKER y CONTROLLER, solo en 127.0.0.1 del contenedor (mTLS del broker consigo mismo)
+      KAFKA_LISTENERS: INTERNA://:9092,BROKER://127.0.0.1:9094,CONTROLLER://127.0.0.1:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNA://kafka:9092,BROKER://kafka:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNA:SASL_SSL,BROKER:SSL,CONTROLLER:SSL
       # Memoria: la JVM, acotada. El resto lo usa Kafka a través de la caché de disco del sistema operativo
       KAFKA_HEAP_OPTS: ${KAFKA_HEAP_OPTS:--Xms384m -Xmx384m} # módulo 86: staging, menos (entornos/staging.env)
-    volumes: [kafkadata:/var/lib/kafka/data]
+    extra_hosts: ["kafka:127.0.0.1"] # dentro, `kafka` es él mismo: BROKER y CONTROLLER comprueban ese nombre
+    volumes:
+      - kafkadata:/var/lib/kafka/data
+      - ./infra/kafka/arrancar.sh:/opt/gastos/arrancar.sh:ro
+      - ./tls/kafka:/run/tls:ro # su certificado (CN=kafka, de SSM: subir-certificados.sh) y la CA
     expose: ["9092"]
     healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null"]
+      # Por BROKER, con el certificado del propio broker (operador.properties, de arrancar.sh): sin contraseñas
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:9094 --command-config /opt/kafka/config/tls/operador.properties > /dev/null"]
       interval: 30s
       timeout: 15s
       start_period: 30s
@@ -240,7 +255,7 @@ services:
       INTERNO_HOST: 0.0.0.0
       INTERNO_TLS_DIR: /run/tls
     command: ["python", "-m", "estadisticas.interno"]
-    volumes: ["./tls/estadisticas:/run/tls:ro"]
+    volumes: ["./tls/estadisticas:/run/tls:ro", "./tls/estadisticas/ca.crt:/run/kafka/ca.crt:ro"]
     expose: ["8443"]
     healthcheck:
       # El de la imagen es el de la API (http :8000). Aquí, que el puerto acepte conexiones: el handshake entero
@@ -293,7 +308,7 @@ services:
       disable: true # el de la imagen es el de la API
     depends_on:
       estadisticas-migrate: { condition: service_completed_successfully }
-      topics: { condition: service_completed_successfully }
+      kafka-admin: { condition: service_completed_successfully }
     deploy:
       resources:
         limits: { memory: 256m }

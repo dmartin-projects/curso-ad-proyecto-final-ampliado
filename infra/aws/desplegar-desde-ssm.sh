@@ -15,6 +15,10 @@ REGION="${REGION:-$(curl -fsS -m 2 -H "X-aws-ec2-metadata-token: $(curl -fsS -m 
 #   backend      → .env (con la configuración de infra/entornos/<entorno>.env) y tls/backend/
 #   maquetador   → .env.maquetador y tls/maquetador/
 #   estadisticas → .env.estadisticas y tls/estadisticas/
+#   relay        → .env.relay (módulo 121: su contraseña de Kafka; sin certificado propio: usa la CA de tls/backend/)
+#   kafka        → .env.kafka (la contraseña del admin, para formatear) y tls/kafka/ (módulo 121)
+# Y .env.kafka-admin (módulo 121), para el contenedor que crea usuarios, ACLs y topics: la contraseña del admin y la de
+# cada usuario SCRAM, copiadas de los suyos (una sola fuente por secreto: SOPS → SSM del servicio que la usa).
 # Los TLS_* (los PEM, de varias líneas) van a archivos; el resto, a su .env. Cada .env lleva además la huella de su
 # certificado (TLS_HUELLA): si el certificado cambia (una rotación), cambia el .env y `docker compose up -d` recrea esos
 # contenedores, que lo leen al arrancar. Permisos: tls/ 0700 (en la máquina solo llega este usuario); dentro, 0755 y
@@ -25,18 +29,41 @@ import hashlib, json, os, subprocess, sys
 from pathlib import Path
 
 entorno, region = sys.argv[1:]
-SERVICIOS = {"backend": ".env", "maquetador": ".env.maquetador", "estadisticas": ".env.estadisticas"}
+# servicio → (su .env, ¿tiene certificado propio?)
+SERVICIOS = {
+    "backend": (".env", True),
+    "maquetador": (".env.maquetador", True),
+    "estadisticas": (".env.estadisticas", True),
+    "relay": (".env.relay", False),
+    "kafka": (".env.kafka", True),
+}
+# El .env de kafka-admin: variable → (servicio, su parámetro). Los nombres, los de infra/kafka/aprovisionar.py
+KAFKA_ADMIN = {
+    "KAFKA_ADMIN_CONTRASENA": ("kafka", "ADMIN_CONTRASENA"),
+    "KAFKA_CONTRASENA_GASTOS_RELAY": ("relay", "KAFKA_CONTRASENA"),
+    "KAFKA_CONTRASENA_ESTADISTICAS": ("estadisticas", "KAFKA_CONTRASENA"),
+}
+leidos = {}
 ARCHIVOS = {"TLS_CA": "ca.crt", "TLS_CERTIFICADO": "tls.crt", "TLS_CLAVE": "tls.key"}
 tls = Path("tls")
 tls.mkdir(mode=0o700, exist_ok=True)
 os.chmod(tls, 0o700)
-for servicio, env in SERVICIOS.items():
+for servicio, (env, con_tls) in SERVICIOS.items():
     salida = subprocess.run(
         ["aws", "ssm", "get-parameters-by-path", "--region", region, "--path", f"/gastos/{entorno}/{servicio}/",
          "--with-decryption", "--output", "json"],
         check=True, capture_output=True, text=True,
     )
     parametros = {p["Name"].rsplit("/", 1)[1]: p["Value"] for p in json.loads(salida.stdout)["Parameters"]}
+    leidos[servicio] = dict(parametros)
+    lineas = []
+    if servicio == "backend":
+        lineas += [Path(f"infra/entornos/{entorno}.env").read_text(), "", f"# ── Secretos: de SSM (/gastos/{entorno}/backend/), al desplegar ──"]
+    if not con_tls:
+        lineas += [f"{k}={v}" for k, v in sorted(parametros.items())]
+        Path(f"{env}.nuevo").write_text("\n".join(lineas) + "\n")
+        os.replace(f"{env}.nuevo", env)
+        continue
     d = tls / servicio
     d.mkdir(exist_ok=True)
     os.chmod(d, 0o755)
@@ -50,13 +77,17 @@ for servicio, env in SERVICIOS.items():
         nuevo.write_text(valor)
         os.chmod(nuevo, 0o644)
         nuevo.replace(d / archivo)
-    lineas = []
-    if servicio == "backend":
-        lineas += [Path(f"infra/entornos/{entorno}.env").read_text(), "", f"# ── Secretos: de SSM (/gastos/{entorno}/backend/), al desplegar ──"]
     lineas += [f"{k}={v}" for k, v in sorted(parametros.items())]
     lineas.append(f"TLS_HUELLA={huella.hexdigest()[:16]}")  # no es un secreto: cambia cuando cambia el certificado
     Path(f"{env}.nuevo").write_text("\n".join(lineas) + "\n")
     os.replace(f"{env}.nuevo", env)
+lineas = ["KAFKA_ADMIN_USUARIO=admin"]
+for variable, (servicio, clave) in KAFKA_ADMIN.items():
+    if not leidos[servicio].get(clave):
+        sys.exit(f"❌ Falta /gastos/{entorno}/{servicio}/{clave} (infra/secretos/{entorno}.env: subir-secretos.sh)")
+    lineas.append(f"{variable}={leidos[servicio][clave]}")
+Path(".env.kafka-admin.nuevo").write_text("\n".join(lineas) + "\n")
+os.replace(".env.kafka-admin.nuevo", ".env.kafka-admin")
 PY
 # Las imágenes son privadas: un token de GitHub de SOLO lectura (read:packages), de SSM como los demás. La máquina
 # es nueva a menudo: el login no puede ser un paso a mano

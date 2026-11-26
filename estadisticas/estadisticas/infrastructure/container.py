@@ -83,6 +83,7 @@ from estadisticas.infrastructure.database.repositories.sesion_cerrada_query_serv
     SesionCerradaQueryServiceSQL,
 )
 from estadisticas.infrastructure.database.unidad_de_trabajo_sql import UnidadDeTrabajoSQL
+from estadisticas.infrastructure.kafka.conexion import config_kafka
 from estadisticas.infrastructure.messaging.aparcados_kafka import AparcadosKafka
 from estadisticas.infrastructure.messaging.grupo_kafka import GrupoKafka
 from estadisticas.infrastructure.security.claves_de_django import ClavesDeDjango
@@ -194,7 +195,7 @@ def procesar_lote() -> IProcesarLoteUseCase:
         membresias=MembresiaCommandRepositorySQL(s),
         progreso=ProgresoCommandRepositorySQL(s),
         sesiones=SesionCerradaCommandRepositorySQL(s),
-        aparcados=AparcadosKafka(a.kafka_bootstrap_servers, a.topic_dlq),
+        aparcados=AparcadosKafka(config_kafka(a), a.topic_dlq),  # módulo 121: su usuario, que puede escribir en su DLQ
         trazas=TrazasOTel(),
         topics={
             a.topic_movimientos: Topic.MOVIMIENTOS,
@@ -208,7 +209,7 @@ def reconstruir_proyeccion() -> IReconstruirProyeccionUseCase:
     a = ajustes()
     s = sesiones.sesion()
     return ReconstruirProyeccionUseCase(
-        grupo=GrupoKafka(a.kafka_bootstrap_servers, a.kafka_grupo),
+        grupo=GrupoKafka(config_kafka(a), a.kafka_grupo),
         uow=UnidadDeTrabajoSQL(s),
         movimientos=MovimientoCommandRepositorySQL(s),
         membresias=MembresiaCommandRepositorySQL(s),

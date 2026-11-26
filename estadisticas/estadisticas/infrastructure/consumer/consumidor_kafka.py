@@ -22,6 +22,7 @@ from estadisticas.application.shared.dtos.mensaje_input_dto import MensajeInputD
 from estadisticas.domain.exceptions.esquema_desconocido_exception import EsquemaDesconocidoException
 from estadisticas.domain.services.interpretacion import ILEGIBLE
 from estadisticas.infrastructure import container
+from estadisticas.infrastructure.kafka.conexion import config_kafka
 from estadisticas.infrastructure.messaging.aparcados_kafka import comprobar_topic
 from estadisticas.infrastructure.telemetry import telemetria
 
@@ -32,9 +33,8 @@ def crear_consumidor() -> Consumer:
     a = ajustes()
     return Consumer(
         {
-            "bootstrap.servers": a.kafka_bootstrap_servers,
+            **config_kafka(a),  # módulo 121: SASL_SSL con su usuario; sin credenciales, no arranca
             "group.id": a.kafka_grupo,
-            "client.id": "estadisticas",
             # Sin offset guardado para el grupo (la primera vez, o tras reconstruir): desde el principio
             "auto.offset.reset": "earliest",
             # Los offsets los confirmamos NOSOTROS, después de guardar en PostgreSQL. Con el autocommit,

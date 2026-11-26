@@ -314,7 +314,9 @@ services:
       gastos.imds: bloqueado # ejercicio 3 del 120: sin el IMDS (infra/aws/bloquear-imds.sh)
     deploy:
       resources:
-        limits: { memory: 384m }
+        # El servidor y sus dos procesos de PDF (MAQUETADOR_PROCESOS, 2 por defecto): unos 300 MiB con los dos
+        # maquetando a la vez y 360 con un mes de 500 movimientos (medido como docker stats)
+        limits: { memory: 512m }
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }

@@ -256,7 +256,7 @@ groups:
         for: 0s # no es un pico: el número solo baja
         annotations:
           summary: "Al certificado {{ $labels.certificado }} ({{ $labels.tipo }}) le quedan {{ $values.A }} días"
-          description: "Rotar: infra/aws/subir-certificados.sh <entorno> y desplegar (runbook, «Rotar los certificados de mTLS»). Si es la CA: ejercicio 2 del 120"
+          description: "Rotar: infra/aws/subir-certificados.sh <entorno> y desplegar (runbook, «Los certificados de mTLS», «Rotar»). Si es la CA: ejercicio 2 del 120"
         labels: { severidad: critica }
         noDataState: OK # sin dato: el servicio no está arrancado (ya avisan sus otras alertas)
         execErrState: Error

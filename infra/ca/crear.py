@@ -23,7 +23,7 @@ Rotar = volver a emitir y desplegar: los certificados duran 90 días (las alerta
 clave nueva. La CA dura 5 años; cambiarla sin cortes es el ejercicio 2 (dos CA en el ca.crt de confianza).
 
 Claves EC P-256 (ECDSA con SHA-256), también la de la CA: con la misma seguridad que RSA de 3072 bits, la clave ocupa
-unos 240 bytes y el certificado unos 600 (caben de sobra en un parámetro de SSM de 4 KB), la firma del handshake es más
+unos 240 bytes y el certificado unos 750 (caben de sobra en un parámetro de SSM de 4 KB), la firma del handshake es más
 rápida y la admiten todos los que la van a usar (gRPC con BoringSSL, Python con OpenSSL, httpx, y Erlang y Java para
 los brokers). RSA solo haría falta para un cliente antiguo que no tuviera ECDSA.
 

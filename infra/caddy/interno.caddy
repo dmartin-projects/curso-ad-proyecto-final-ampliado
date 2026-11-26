@@ -6,8 +6,8 @@
 #   OAUTH_TOKEN_URL_INTERNA=https://token-interno:8444/api/oauth/token/   (el .env de Django)
 #   OAUTH_CLIENT_CERT_DESDE=<la red de Docker en la que solo están este Caddy y web>
 #
-# header_up SUSTITUYE la cabecera: un Client-Cert que mande el cliente no llega nunca a Django (comprobado en
-# m120/salidas/caddy-client-cert.txt). Y como Django solo la acepta de la red del proxy, otro contenedor que hable
+# header_up SUSTITUYE la cabecera: un Client-Cert que mande el cliente no llega nunca a Django (comprobado con
+# Caddy 2.10). Y como Django solo la acepta de la red del proxy, otro contenedor que hable
 # directamente con web:8000 tampoco puede inventarla.
 {
 	auto_https off

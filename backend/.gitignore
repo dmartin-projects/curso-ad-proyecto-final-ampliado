@@ -12,3 +12,7 @@ media-e2e/
 staticfiles/
 # módulo 100: el modelo de embeddings (ASISTENTE_EMBEDDINGS_CACHE)
 .cache/
+# módulo 82: los datos de coverage
+.coverage
+.coverage.*
+htmlcov/

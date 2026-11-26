@@ -2,7 +2,7 @@
 # proyección de un hogar (ejercicio 1 del módulo 119)
 #
 # Sin anotar versiones borradas: es una purga (el hogar ya no existe en Gastos), no un evento más. Un evento antiguo
-# que llegara después lo volvería a crear; la saga de borrado del 125 lo cierra con un evento de Django.
+# que llegara después lo volvería a crear: en una empresa, una saga de borrado lo cierra con un evento de Django.
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 

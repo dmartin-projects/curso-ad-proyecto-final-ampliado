@@ -4,7 +4,7 @@
 # Para OTRO servicio (Django, al generar el informe del día 1), no para una persona: no hay usuario del que comprobar
 # que es miembro del hogar. Es un *trusted subsystem*: estadísticas se fía de que gastos-backend solo pide los hogares
 # que debe (por eso el scope es solo para él, y cada llamada queda en el log con quién la hizo). El riesgo, dicho: un
-# fallo en Django daría acceso a cualquier hogar (confused deputy); con una persona delante, el 124 usa token exchange.
+# fallo en Django daría acceso a cualquier hogar (confused deputy); con una persona delante, el 123 usa token exchange.
 import logging
 from typing import Annotated
 

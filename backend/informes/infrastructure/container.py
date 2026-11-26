@@ -93,7 +93,7 @@ def generar_informe() -> IGenerarInformeUseCase:
         eventos=PublicadorEventosDjango(),
         uow=UnidadDeTrabajoDjango(),
         reloj=RelojDjango(),
-        estadisticas=estadisticas(),  # módulo 119; la vista previa no la lleva (con una persona delante: el 124)
+        estadisticas=estadisticas(),  # módulo 119; la vista previa no la lleva (con una persona delante: el 123)
     )
 
 

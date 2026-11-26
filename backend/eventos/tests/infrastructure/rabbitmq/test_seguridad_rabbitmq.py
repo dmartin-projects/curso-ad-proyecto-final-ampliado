@@ -145,7 +145,7 @@ def test_el_monitor_del_panel_ve_pero_no_lee_ni_publica(vhost):
 
     def pedir(ruta, cuerpo=None):
         peticion = urllib.request.Request(
-            f"https://{rmq.HOST}:15671/api/{ruta}", data=cuerpo, method="POST" if cuerpo else "GET"
+            f"https://{rmq.HOST}:{rmq.PANEL_PUERTO}/api/{ruta}", data=cuerpo, method="POST" if cuerpo else "GET"
         )
         peticion.add_header(
             "Authorization", "Basic " + __import__("base64").b64encode(f"monitor:{contrasena}".encode()).decode()
@@ -157,7 +157,7 @@ def test_el_monitor_del_panel_ve_pero_no_lee_ni_publica(vhost):
     try:
         colas = {q["name"] for q in pedir(f"queues/{urllib.request.quote(vhost, safe='')}")}
     except urllib.error.URLError as e:
-        no_disponible(f"sin el panel de desarrollo en :15671 ({e})")
+        no_disponible(f"sin el panel de desarrollo en :{rmq.PANEL_PUERTO} ({e})")
     assert "maquetador.encargos" in colas  # lo ve…
     cuerpo = json.dumps({"count": 1, "ackmode": "ack_requeue_true", "encoding": "auto"}).encode()
     with pytest.raises(urllib.error.HTTPError) as e:  # …pero no lee mensajes

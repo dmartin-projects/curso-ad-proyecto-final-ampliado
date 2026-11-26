@@ -24,6 +24,7 @@ AQUI = Path(__file__).resolve().parent
 RAIZ = AQUI.parents[1]
 CA = RAIZ / "infra" / "local" / "ca" / "ca" / "ca.crt"
 HOST, PUERTO = os.environ.get("RABBITMQ_HOST", "localhost"), int(os.environ.get("RABBITMQ_PUERTO", "5671"))
+PANEL_PUERTO = int(os.environ.get("RABBITMQ_PANEL_PUERTO", "15671"))  # el panel de desarrollo, también con TLS
 
 
 def _definiciones():

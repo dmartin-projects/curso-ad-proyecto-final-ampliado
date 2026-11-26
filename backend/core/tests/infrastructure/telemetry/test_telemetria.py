@@ -117,13 +117,16 @@ def test_sentry_y_la_traza_comparten_trace_id_en_un_error_real(telemetria, setti
             capturados.extend(item.payload.json for item in envelope.items if item.type == "event")
 
     settings.ROOT_URLCONF = __name__
+    sin_sentry = sentry_sdk.get_client()
     sentry_sdk.init(dsn="https://clave@sentry.example/1", transport=EnMemoria, before_send=modulo.enlazar_sentry)
     try:
         client.raise_request_exception = False
         assert client.get("/falla/").status_code == 500
     finally:
         sentry_sdk.get_client().close()
-        sentry_sdk.init()  # deja Sentry apagado para el resto de tests
+        # Los parches de las integraciones se quedan en el proceso, y sentry_sdk.init() sin DSN crea un cliente
+        # que los mantiene activos; con el cliente de antes no hacen nada en el resto de tests
+        sentry_sdk.get_global_scope().set_client(sin_sentry)
 
     [evento] = capturados
     [servidor] = [s for s in telemetria.spans() if s.name.startswith("GET falla")]

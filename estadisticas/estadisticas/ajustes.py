@@ -47,6 +47,9 @@ class Ajustes(BaseSettings):
     interno_tls_dir: Path | None = None  # desarrollo: ../infra/local/ca/estadisticas; en la imagen, /run/tls
     # Quién puede conectar (el SAN de su certificado de cliente), además de su token
     interno_clientes: frozenset[str] = frozenset({"gastos-backend"})
+    # Módulo 123: qué servicios pueden leer el resumen del informe EN NOMBRE de una persona (el `act` de fuera de un
+    # token exchange). El authorization server ya decide quién puede pedir esos tokens; esto es la otra mitad
+    delegacion_actores: frozenset[str] = frozenset({"gastos-backend"})
     # Ejercicio 1 del 119: la introspección (RFC 7662) de las operaciones de alto riesgo. Sin URL, esas operaciones
     # no se hacen (503). Estadísticas pregunta como cliente `estadisticas` (scope introspection) con su secreto
     oauth_introspeccion_url: str = ""  # http://web:8000/api/oauth/introspect/

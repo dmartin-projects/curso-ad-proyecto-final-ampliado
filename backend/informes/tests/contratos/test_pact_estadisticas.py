@@ -16,7 +16,9 @@ from pact import Pact, match
 
 from core.domain.vo.mes import Mes
 from core.infrastructure.cache.circuit_breaker import CircuitBreaker
+from core.infrastructure.identidad.auth_de_servicio import AuthDeServicio
 from core.tests.fakes.tokens_de_servicio_fake import TokensDeServicioFake
+from informes.infrastructure.estadisticas.estadisticas_por_http import SCOPES_DE_SERVICIO as SCOPES
 from informes.infrastructure.estadisticas.estadisticas_por_http import EstadisticasPorHttp, Transitorio
 
 PACTS = Path(__file__).parents[4] / "contratos" / "pacts"  # la raíz del repo: backend/../contratos/pacts
@@ -30,9 +32,8 @@ def importe(ejemplo: str):
 
 def adapter(url: str) -> EstadisticasPorHttp:
     circuito = CircuitBreaker("estadisticas:pact", cuentan=(Transitorio,))
-    return EstadisticasPorHttp(
-        url, tokens=TokensDeServicioFake(), audiencia="https://estadisticas.gastos.internal", circuito=circuito
-    )
+    auth = AuthDeServicio(TokensDeServicioFake(), "https://estadisticas.gastos.internal", SCOPES)
+    return EstadisticasPorHttp(url, auth=auth, circuito=circuito)
 
 
 def interaccion(pact, descripcion, estado, hogar_id, cuerpo):

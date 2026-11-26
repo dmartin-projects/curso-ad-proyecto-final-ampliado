@@ -1,4 +1,4 @@
-# core/infrastructure/identidad/fabrica.py — la identidad de gastos-backend, una por proceso (módulos 119 y 120)
+# core/infrastructure/identidad/fabrica.py — la identidad de gastos-backend, una por proceso (módulos 119, 120 y 123)
 #
 # Uno por proceso y no uno por adapter: la caché de tokens vive en él, y el maquetador y estadísticas comparten cliente
 # (gastos-backend) aunque cada uno tenga su audiencia. Lo mismo su certificado de mTLS (el contexto TLS, ya cargado).
@@ -10,6 +10,7 @@ from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
 from core.application.ports.i_token_de_servicio import ITokenDeServicio
+from core.application.ports.i_token_delegado import ITokenDelegado
 from core.infrastructure.identidad.tls_de_servicio import TlsDeServicio
 from core.infrastructure.identidad.tokens_de_servicio_oauth import TokensDeServicioOAuth
 
@@ -43,6 +44,12 @@ def tokens_de_servicio() -> ITokenDeServicio:
             ajustes,
         )
     return _tokens
+
+
+def tokens_delegados() -> ITokenDelegado:
+    """Módulo 123: el mismo cliente (gastos-backend, su clave, su aserción), para el token exchange. Sin caché: un
+    token por petición (tokens_de_servicio_oauth.py, el porqué)."""
+    return tokens_de_servicio()
 
 
 def tls_de_servicio() -> TlsDeServicio:

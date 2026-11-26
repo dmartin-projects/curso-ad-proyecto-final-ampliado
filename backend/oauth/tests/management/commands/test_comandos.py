@@ -77,6 +77,7 @@ def test_generar_la_clave_y_registrar_gastos_backend(tmp_path):
         "--scopes", "maquetador:maquetar estadisticas:informes",
         "--audiencia", "https://maquetador.gastos.internal=maquetador:maquetar",
         "--audiencia", "https://estadisticas.gastos.internal=estadisticas:informes",
+        "--intercambio", "https://estadisticas.gastos.internal=gastos:leer",  # módulo 123: la vista previa
         "--jwks", str(publica), stdout=salida,
     )  # fmt: skip
     assert salida.getvalue() == "client_id: gastos-backend\n"  # con claves, ni secreto que enseñar
@@ -86,9 +87,39 @@ def test_generar_la_clave_y_registrar_gastos_backend(tmp_path):
         "https://estadisticas.gastos.internal": ["estadisticas:informes"],
     }
     assert cliente.jwks == {"keys": [clave]}
+    assert cliente.intercambios == {"https://estadisticas.gastos.internal": ["gastos:leer"]}
 
 
 def test_una_audiencia_mal_escrita():
     with pytest.raises(CommandError, match="URL=scope"):
         call_command("crear_cliente_oauth", "X", "--tipo", "servicio", "--scopes", "maquetador:maquetar",
                      "--audiencia", "https://maquetador.gastos.internal")  # fmt: skip
+
+
+def test_un_intercambio_mal_escrito_o_con_un_scope_de_servicio():
+    with pytest.raises(CommandError, match="--intercambio"):
+        call_command("crear_cliente_oauth", "X", "--tipo", "servicio", "--scopes", "estadisticas:informes",
+                     "--intercambio", "https://estadisticas.gastos.internal")  # fmt: skip
+    with pytest.raises(CommandError, match="solo scopes de la API"):
+        call_command("crear_cliente_oauth", "X", "--tipo", "servicio", "--scopes", "estadisticas:informes",
+                     "--intercambio", "https://estadisticas.gastos.internal=estadisticas:informes")  # fmt: skip
+
+
+def test_dar_y_quitar_la_politica_a_un_cliente_ya_registrado():
+    from oauth.tests.infrastructure.servicio import registrar_backend
+
+    registrar_backend(intercambios={})  # como quedó registrado en el 119: sin política
+    salida = StringIO()
+    call_command("intercambios_de_cliente", "gastos-backend", stdout=salida)
+    assert salida.getvalue() == ""
+    salida = StringIO()
+    call_command(
+        "intercambios_de_cliente", "gastos-backend", "--poner",
+        "HTTPS://estadisticas.gastos.internal/=gastos:leer", stdout=salida,
+    )  # fmt: skip
+    assert salida.getvalue() == "https://estadisticas.gastos.internal=gastos:leer\n"
+    assert ClienteOAuth.objects.get().intercambios == {"https://estadisticas.gastos.internal": ["gastos:leer"]}
+    call_command("intercambios_de_cliente", "gastos-backend", "--quitar", "https://estadisticas.gastos.internal")
+    assert ClienteOAuth.objects.get().intercambios == {}
+    with pytest.raises(CommandError):
+        call_command("intercambios_de_cliente", "no-existe")

@@ -324,6 +324,8 @@ SESSION_COOKIE_PATH = CSRF_COOKIE_PATH = "/api/oauth/"
 # El modelo Application de django-oauth-toolkit es "swappable": la migración de oauth (ClienteOAuth) lo referencia
 # por este ajuste, que tiene que existir aunque usemos el de serie
 OAUTH2_PROVIDER_APPLICATION_MODEL = "oauth2_provider.Application"
+# Módulo 123: y el AccessToken, por la auditoría del token exchange (IntercambioDeToken.token)
+OAUTH2_PROVIDER_ACCESS_TOKEN_MODEL = "oauth2_provider.AccessToken"
 
 
 def urls_del_emisor(emisor: str) -> dict:
@@ -358,6 +360,7 @@ OAUTH2_PROVIDER = {
         "refresh_token",
         "client_credentials",
         "urn:ietf:params:oauth:grant-type:device_code",  # ejercicio 3
+        "urn:ietf:params:oauth:grant-type:token-exchange",  # módulo 123 (RFC 8693): ServidorGastos lo registra
     ],
     "DEVICE_FLOW_INTERVAL": 5,  # segundos entre consultas del dispositivo (más deprisa: slow_down)
     "OAUTH2_RESPONSE_TYPES_SUPPORTED": ["code"],

@@ -2,6 +2,10 @@
 
 import pytest
 
+from core.domain.enums.tipo_de_token import TipoDeToken
+from core.domain.vo.credencial_de_persona import CredencialDePersona
+from core.infrastructure.identidad.auth_de_servicio import AuthDeServicio
+from core.infrastructure.identidad.auth_delegada import AuthDelegada
 from informes.domain.exceptions.maquetador_no_disponible_exception import MaquetadorNoDisponibleException
 from informes.infrastructure import container
 from informes.infrastructure.grpc.maquetador_grpc import MaquetadorGrpc
@@ -66,6 +70,10 @@ def test_con_url_las_pide_por_http_con_su_audiencia_su_timeout_y_su_circuito(set
     assert isinstance(e, EstadisticasPorHttp) and e.timeout == 2.0
     assert e.auth.audiencia == "https://estadisticas.gastos.internal"
     assert e.circuito.clave_abierto == "cb:estadisticas:http://estadisticas-api:8000:abierto"
-    assert container.ver_vista_previa().maquetador is not None and not hasattr(
-        container.ver_vista_previa(), "estadisticas"
-    )
+    assert isinstance(e.auth, AuthDeServicio)  # el día 1: en su propio nombre
+    # Módulo 123: la vista previa, solo en nombre de una persona (con su token); sin él, sin la sección
+    assert container.ver_vista_previa().estadisticas is None
+    delegada = container.ver_vista_previa(CredencialDePersona("eyJ…", TipoDeToken.JWT)).estadisticas
+    assert isinstance(delegada.auth, AuthDelegada) and delegada.auth.scopes == {"gastos:leer"}
+    assert delegada.auth.audiencia == "https://estadisticas.gastos.internal"
+    assert delegada.circuito.clave_abierto == e.circuito.clave_abierto  # el mismo destino, el mismo circuito

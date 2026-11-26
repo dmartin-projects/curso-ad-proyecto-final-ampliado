@@ -29,9 +29,17 @@ def registrar(
     nombre=None,
     audiencias=None,  # módulo 119: los de servicio (servicio.py)
     jwks=None,
+    intercambios=None,  # módulo 123: la política de token exchange
 ):
     cmd = RegistrarClienteInputDTO(
-        nombre or client_id, tipo, frozenset(scopes.split()), tuple(redirect_uris), client_id, audiencias or {}, jwks
+        nombre or client_id,
+        tipo,
+        frozenset(scopes.split()),
+        tuple(redirect_uris),
+        client_id,
+        audiencias or {},
+        jwks,
+        intercambios or {},
     )
     return container.registrar_cliente().ejecutar(cmd)
 

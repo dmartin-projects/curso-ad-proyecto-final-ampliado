@@ -1,5 +1,6 @@
 # oauth/infrastructure/web/views/token_view.py — el token endpoint, con la consulta del dispositivo del RFC 8628 (ejercicio 3 del módulo 90)
 # y, desde el 104, los errores de recurso (RFC 8707) en JSON; desde el 119, sin parámetros de autenticación repetidos
+# (y, desde el 123, tampoco los del token exchange)
 from django.db import transaction
 from django.http import JsonResponse
 from django.utils import timezone
@@ -8,7 +9,12 @@ from oauth2_provider.models import get_device_grant_model
 from oauthlib.oauth2.rfc8628 import errors as rfc8628
 
 DeviceGrant = get_device_grant_model()
-REPETIBLES_NO = ("client_assertion", "client_assertion_type", "client_id", "client_secret", "grant_type", "scope")
+REPETIBLES_NO = (
+    *("client_assertion", "client_assertion_type", "client_id", "client_secret", "grant_type", "scope"),
+    # Módulo 123 (RFC 8693 §2.1): el token de la persona y los tipos. resource y audience sí se pueden repetir (el
+    # grant exige uno solo, y lo dice con invalid_target)
+    *("subject_token", "subject_token_type", "requested_token_type", "actor_token", "actor_token_type"),
+)
 
 
 def _error(error) -> JsonResponse:

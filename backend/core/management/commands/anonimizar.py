@@ -43,7 +43,7 @@ from finanzas.models import Cuenta, Movimiento
 from hogares.models import Hogar, Invitacion
 from importaciones.models import Importacion
 from notificaciones.models import Notificacion
-from oauth.models import AutenticacionDeConcesion
+from oauth.models import AutenticacionDeConcesion, IntercambioDeToken
 from tickets.models import Ticket
 from usuarios.models import (
     CodigoRecuperacion,
@@ -76,6 +76,7 @@ TRATADOS = {
     "notificaciones.Notificacion",
     "eventos.EventoPendiente",
     "oauth.AutenticacionDeConcesion",
+    "oauth.IntercambioDeToken",
     "asistente.Carpeta",
     "asistente.Conversacion",
     "asistente.Mensaje",
@@ -158,6 +159,8 @@ class Command(BaseCommand):
                 "passkeys": Passkey.objects.all().delete()[0] + ManijaWebAuthn.objects.all().delete()[0],
                 "sesiones de Gastos": Sesion.objects.all().delete()[0],
                 "autenticaciones OAuth": AutenticacionDeConcesion.objects.all().delete()[0],
+                # Módulo 123: la auditoría del token exchange dice quién vio qué y desde qué sesión
+                "intercambios de tokens": IntercambioDeToken.objects.all().delete()[0],
                 # Módulo 29: los intentos de login de django-axes guardan el email y la IP de quien lo intentó
                 "intentos de login": AccessAttempt.objects.all().delete()[0]
                 + AccessFailureLog.objects.all().delete()[0]

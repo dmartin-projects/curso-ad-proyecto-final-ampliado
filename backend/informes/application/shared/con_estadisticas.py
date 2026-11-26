@@ -1,4 +1,5 @@
-# informes/application/shared/con_estadisticas.py — los datos del informe con su sección de estadísticas (módulos 119 y 122)
+# informes/application/shared/con_estadisticas.py — los datos del informe con su sección de estadísticas (módulos 119, 122
+# y 123)
 import logging
 from dataclasses import replace
 
@@ -16,7 +17,8 @@ def datos_del_mes(
 ) -> DatosDelInforme:
     """Lo que lleva el PDF (de finanzas y hogares) y, si hay servicio de estadísticas, su sección. Degradación: si
     estadísticas no contesta, el informe sale igual, sin la sección y con una nota. Una sección secundaria no tumba lo
-    principal (el PDF del mes). Lo usan el informe síncrono y el encargo por la cola: el mismo informe."""
+    principal (el PDF del mes). Lo usan el informe síncrono y el encargo por la cola (el mismo informe) y, desde el
+    123, la vista previa: con su adapter en nombre de la persona, la misma degradación."""
     del_mes = datos.del_mes(hogar_id, mes)
     if estadisticas is None:
         return del_mes

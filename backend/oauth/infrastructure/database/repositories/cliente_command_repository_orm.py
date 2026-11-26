@@ -1,4 +1,4 @@
-# oauth/infrastructure/database/repositories/cliente_command_repository_orm.py — IClienteCommandRepository con las Application de django-oauth-toolkit (módulos 90 y 119)
+# oauth/infrastructure/database/repositories/cliente_command_repository_orm.py — IClienteCommandRepository con las Application de django-oauth-toolkit (módulos 90, 119 y 123)
 from django.db import IntegrityError, transaction
 from oauth2_provider.generators import generate_client_secret
 from oauth2_provider.models import get_application_model
@@ -58,6 +58,7 @@ class ClienteCommandRepositoryORM(IClienteCommandRepository):
             scopes=sorted(cliente.scopes),
             audiencias={a: sorted(s) for a, s in cliente.audiencias.items()},
             jwks=cliente.jwks,
+            intercambios={a: sorted(s) for a, s in cliente.intercambios.items()},
         )
         return Credenciales(client_id=aplicacion.client_id, client_secret=visible or None)
 
@@ -70,3 +71,14 @@ class ClienteCommandRepositoryORM(IClienteCommandRepository):
 
     def guardar_jwks(self, client_id, jwks):
         ClienteOAuthModel.objects.filter(aplicacion__client_id=client_id).update(jwks=jwks)
+
+    # ── Módulo 123 ──
+    def intercambios(self, client_id):
+        cliente = ClienteOAuthModel.objects.select_for_update().filter(aplicacion__client_id=client_id).first()
+        if cliente is None:
+            raise ClienteNoEncontradoException()
+        return TipoCliente(cliente.tipo), {a: frozenset(s) for a, s in (cliente.intercambios or {}).items()}
+
+    def guardar_intercambios(self, client_id, intercambios):
+        datos = {a: sorted(s) for a, s in intercambios.items()}
+        ClienteOAuthModel.objects.filter(aplicacion__client_id=client_id).update(intercambios=datos)

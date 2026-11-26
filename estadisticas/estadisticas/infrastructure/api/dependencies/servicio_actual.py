@@ -1,6 +1,8 @@
 # estadisticas/infrastructure/api/dependencies/servicio_actual.py — quién llama a los endpoints internos: un SERVICIO,
 # con su JWT de client credentials (módulo 119)
 #
+# Módulo 123: un token en nombre de una persona (token exchange, con `act`) tampoco vale en los endpoints que son de un
+# servicio en su propio nombre: es otra identidad. Solo el resumen del informe acepta los dos (acceso_al_resumen.py).
 # Los endpoints de /v1/interno/ no son para personas: el JWT de la SPA no vale (otro emisor, otra audiencia y sin
 # `typ: at+jwt`), ni el de un servicio para otra audiencia. Un fallo de autenticación es 401 con `invalid_token` (RFC
 # 6750 §3.1: el cliente sabe que debe pedir otro), y la falta de scope, 403 con `insufficient_scope`.
@@ -14,7 +16,12 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from estadisticas.infrastructure import container
 from estadisticas.infrastructure.security.introspeccion import Introspeccion, IntrospeccionNoDisponible
-from estadisticas.infrastructure.security.token_de_servicio import Servicio, TokenNoValido, ValidadorDeServicio
+from estadisticas.infrastructure.security.token_de_servicio import (
+    EnNombreDe,
+    Servicio,
+    TokenNoValido,
+    ValidadorDeServicio,
+)
 
 bearer = HTTPBearer(auto_error=False)
 logger = logging.getLogger(__name__)
@@ -27,27 +34,39 @@ def servicio_con(scope: str) -> Callable[..., Servicio]:
         credenciales: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
         validador: Annotated[ValidadorDeServicio, Depends(container.validador_de_servicio)],
     ) -> Servicio:
-        if credenciales is None:
-            raise HTTPException(
-                status.HTTP_401_UNAUTHORIZED, "Falta el token de servicio", {"WWW-Authenticate": "Bearer"}
-            )
-        try:
-            servicio = validador.validar(credenciales.credentials)
-        except TokenNoValido as e:
-            logger.info("Token de servicio rechazado: %s", e.motivo)
-            cabecera = {"WWW-Authenticate": 'Bearer error="invalid_token"'}
-            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "El token de servicio no vale", cabecera) from e
-        except jwt.PyJWKClientConnectionError as e:
-            raise HTTPException(
-                status.HTTP_503_SERVICE_UNAVAILABLE, "No se pueden comprobar las credenciales ahora"
-            ) from e
-        if scope not in servicio.scopes:
-            logger.info("%s sin el scope %s", servicio.client_id, scope)
-            cabecera = {"WWW-Authenticate": f'Bearer error="insufficient_scope", scope="{scope}"'}
-            raise HTTPException(status.HTTP_403_FORBIDDEN, f"Falta el scope {scope}", cabecera)
+        servicio = quien_llama(credenciales, validador)
+        if isinstance(servicio, EnNombreDe):
+            logger.info("%s en nombre de %s en un endpoint de servicio", servicio.cadena, servicio.persona)
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Aquí solo vale un servicio en su propio nombre")
+        exigir_scope(servicio.client_id, servicio.scopes, scope)
         return servicio
 
     return servicio_actual
+
+
+def quien_llama(credenciales: HTTPAuthorizationCredentials | None, validador: ValidadorDeServicio):
+    """El servicio (o el servicio en nombre de alguien) del token, o el 401/503 que toca."""
+    if credenciales is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Falta el token de servicio", {"WWW-Authenticate": "Bearer"})
+    try:
+        return validador.validar(credenciales.credentials)
+    except TokenNoValido as e:
+        logger.info("Token de servicio rechazado: %s", e.motivo)
+        raise token_no_vale() from e
+    except jwt.PyJWKClientConnectionError as e:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "No se pueden comprobar las credenciales ahora") from e
+
+
+def token_no_vale() -> HTTPException:
+    cabecera = {"WWW-Authenticate": 'Bearer error="invalid_token"'}
+    return HTTPException(status.HTTP_401_UNAUTHORIZED, "El token de servicio no vale", cabecera)
+
+
+def exigir_scope(quien: str, scopes: frozenset[str], scope: str) -> None:
+    if scope not in scopes:
+        logger.info("%s sin el scope %s", quien, scope)
+        cabecera = {"WWW-Authenticate": f'Bearer error="insufficient_scope", scope="{scope}"'}
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"Falta el scope {scope}", cabecera)
 
 
 def servicio_con_introspeccion(scope: str) -> Callable[..., Servicio]:

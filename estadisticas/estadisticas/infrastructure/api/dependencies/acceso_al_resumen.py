@@ -1,0 +1,71 @@
+# estadisticas/infrastructure/api/dependencies/acceso_al_resumen.py — quién puede leer el resumen del informe de un
+# hogar, con cuál de sus dos identidades (módulos 119 y 123)
+#
+#   Servicio (client credentials)   gastos-backend en su propio nombre, sin persona detrás (el informe del día 1). Es
+#                                   el trusted subsystem del 119: estadísticas se fía de que solo pide los hogares
+#                                   que debe. Scope estadisticas:informes.
+#   EnNombreDe (token exchange)     gastos-backend en nombre de la persona que espera la vista previa. Estadísticas no
+#                                   se fía de Django: aplica la regla de siempre (la persona es miembro del hogar, si no
+#                                   404, como hogar_permitido) y la sesión de la que salió no se ha cerrado. Scope
+#                                   gastos:leer (el de leer sus datos), y el actor, de los permitidos.
+#
+# El control de acceso mira el actor ACTUAL (el `act` de fuera) y la persona; los `act` de dentro (quién actuó antes)
+# solo van a la auditoría. RFC 8693 §4.1: los actores anteriores son informativos, no cuentan para decidir.
+import logging
+from dataclasses import dataclass
+from typing import Annotated
+
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials
+
+from estadisticas.ajustes import Ajustes, ajustes
+from estadisticas.domain.repositories.i_membresia_query_service import IMembresiaQueryService
+from estadisticas.domain.repositories.i_sesion_cerrada_query_service import ISesionCerradaQueryService
+from estadisticas.infrastructure import container
+from estadisticas.infrastructure.api.dependencies.servicio_actual import (
+    bearer,
+    exigir_scope,
+    quien_llama,
+    token_no_vale,
+)
+from estadisticas.infrastructure.security.token_de_servicio import EnNombreDe, ValidadorDeServicio
+
+logger = logging.getLogger(__name__)
+SCOPE_DE_SERVICIO = "estadisticas:informes"
+SCOPE_EN_NOMBRE_DE = "gastos:leer"
+
+
+@dataclass(frozen=True, slots=True)
+class Acceso:
+    """Quién lee, para la auditoría: «gastos-backend» o «gastos-backend por el usuario 7 (act …)»."""
+
+    descripcion: str
+    jti: str
+    client_id: str
+    persona: int | None = None
+
+
+def acceso_al_resumen(
+    hogar_id: int,
+    credenciales: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    validador: Annotated[ValidadorDeServicio, Depends(container.validador_de_servicio)],
+    a: Annotated[Ajustes, Depends(ajustes)],
+    membresias: Annotated[IMembresiaQueryService, Depends(container.membresia_query_service)],
+    sesiones: Annotated[ISesionCerradaQueryService, Depends(container.sesion_cerrada_query_service)],
+) -> Acceso:
+    llamante = quien_llama(credenciales, validador)
+    if not isinstance(llamante, EnNombreDe):
+        exigir_scope(llamante.client_id, llamante.scopes, SCOPE_DE_SERVICIO)
+        return Acceso(llamante.client_id, llamante.jti, llamante.client_id)
+    # En nombre de una persona: el actor de ahora, y solo él
+    if llamante.actor not in a.delegacion_actores:
+        logger.warning("Actor %s no permitido (cadena %s)", llamante.actor, llamante.cadena)
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Ese servicio no puede pedir esto en nombre de nadie")
+    exigir_scope(llamante.cadena, llamante.scopes, SCOPE_EN_NOMBRE_DE)
+    if llamante.sid and sesiones.cerrada(llamante.sid):  # 92b: cerrada en Gastos, llega por gastos.sesiones
+        logger.info("Token de %s en nombre de %s: su sesión se ha cerrado", llamante.actor, llamante.persona)
+        raise token_no_vale()
+    if not membresias.es_miembro(hogar_id, llamante.persona):  # 404 y no 403: no revelar que el hogar existe
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No encontrado")
+    descripcion = f"{llamante.actor} por el usuario {llamante.persona} (act {llamante.cadena})"
+    return Acceso(descripcion, llamante.jti, llamante.client_id, llamante.persona)

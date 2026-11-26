@@ -1,6 +1,7 @@
-# oauth/infrastructure/web/views/descubrimiento_view.py — /.well-known/openid-configuration (módulos 90, 92 y 119)
+# oauth/infrastructure/web/views/descubrimiento_view.py — /.well-known/openid-configuration (módulos 90, 92, 119 y 123)
 import json
 
+from oauth2_provider.settings import oauth2_settings
 from oauth2_provider.views import ConnectDiscoveryInfoView
 
 from oauth.infrastructure.server.asercion_de_cliente import ALGORITMOS
@@ -30,5 +31,8 @@ class DescubrimientoView(ConnectDiscoveryInfoView):
         datos["token_endpoint_auth_signing_alg_values_supported"] = list(ALGORITMOS)
         # Ejercicio 1 del 119: dónde pregunta un resource server si un token sigue vivo (RFC 7662, RFC 8414 §2)
         datos["introspection_endpoint"] = self._get_endpoint_url(request, "introspect", required=True)
+        # Módulo 123: los grants que admite el token endpoint (RFC 8414 §2), con el token exchange (RFC 8693). Sin
+        # esto, un cliente no sabría que existe (el discovery de OIDC de DOT no lo publica)
+        datos["grant_types_supported"] = list(oauth2_settings.OAUTH2_GRANT_TYPES_SUPPORTED)
         respuesta.content = json.dumps(datos)
         return respuesta

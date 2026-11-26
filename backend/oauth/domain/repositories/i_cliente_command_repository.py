@@ -1,7 +1,8 @@
-# oauth/domain/repositories/i_cliente_command_repository.py — las aplicaciones registradas (módulos 90 y 119)
+# oauth/domain/repositories/i_cliente_command_repository.py — las aplicaciones registradas (módulos 90, 119 y 123)
 from abc import ABC, abstractmethod
 
 from oauth.domain.bo.cliente_nuevo import ClienteNuevo
+from oauth.domain.enums.tipo_cliente import TipoCliente
 from oauth.domain.vo.credenciales import Credenciales
 
 
@@ -22,3 +23,11 @@ class IClienteCommandRepository(ABC):
 
     @abstractmethod
     def guardar_jwks(self, client_id: str, jwks: dict) -> None: ...
+
+    # Módulo 123: la política de token exchange de un cliente
+    @abstractmethod
+    def intercambios(self, client_id: str) -> tuple[TipoCliente, dict[str, frozenset[str]]]:
+        """Su tipo y su política (vacía: ninguna). ClienteNoEncontradoException si no existe."""
+
+    @abstractmethod
+    def guardar_intercambios(self, client_id: str, intercambios: dict[str, frozenset[str]]) -> None: ...

@@ -1,5 +1,6 @@
 # core/infrastructure/identidad/tokens_de_servicio_oauth.py — ITokenDeServicio con client credentials y
-# private_key_jwt contra el authorization server de Gastos (módulo 119)
+# private_key_jwt contra el authorization server de Gastos (módulo 119); desde el 123, también ITokenDelegado (token
+# exchange: en nombre de una persona)
 #
 # Django es aquí un CLIENTE de su propio authorization server (el del módulo 90), como lo sería cualquier otro servicio:
 # pide el token por HTTP al token endpoint. Lo que añade a una petición de token sin más:
@@ -9,6 +10,13 @@
 #   la vez no lo piden todos en el mismo segundo);
 # - single flight: diez peticiones a la vez que se encuentran sin token piden UNO (las demás esperan a ese);
 # - si el servidor de autorización no contesta y el token que se tiene aún no ha caducado, se sigue usando.
+#
+# Los tokens en nombre de una persona (en_nombre_de), en cambio, NO se guardan: uno por petición. Una caché por
+# (persona, audiencia, scope) tendría que saber de qué token de partida salió cada uno (de qué sesión: cerrada, el
+# suyo tiene que dejar de usarse; con qué scopes: el de un gst_at_ de solo lectura no puede servir a la SPA ni al
+# revés), así que la clave sería ese token, que solo vive 10 minutos y una petición. Y lo que se ahorra es poco: la
+# vista previa es de una persona esperando (como mucho 30 por hora, su throttle) y el intercambio, una petición por
+# la red interna (unos milisegundos). Sin caché, el token delegado no sobrevive a la petición que lo pidió.
 import os
 import random
 import ssl
@@ -21,11 +29,14 @@ import httpx
 import jwt
 
 from core.application.ports.i_token_de_servicio import ITokenDeServicio
+from core.application.ports.i_token_delegado import ITokenDelegado
 from core.domain.exceptions.token_de_servicio_no_disponible_exception import TokenDeServicioNoDisponibleException
 from core.domain.exceptions.token_de_servicio_rechazado_exception import TokenDeServicioRechazadoException
+from core.domain.vo.credencial_de_persona import CredencialDePersona
 from core.infrastructure.identidad.claves_de_servicio import jwk_publica
 
 TIPO_ASERCION = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
+TOKEN_EXCHANGE = "urn:ietf:params:oauth:grant-type:token-exchange"  # RFC 8693
 VIDA_ASERCION = 60  # segundos: el máximo que acepta el servidor (oauth/infrastructure/server/asercion_de_cliente.py)
 RENOVAR = 0.8  # al 80 % de la vida del token
 
@@ -37,7 +48,7 @@ class _Guardado:
     caduca: float  # time.monotonic(): cuándo deja de valer
 
 
-class TokensDeServicioOAuth(ITokenDeServicio):
+class TokensDeServicioOAuth(ITokenDeServicio, ITokenDelegado):
     def __init__(
         self,
         *,
@@ -83,6 +94,21 @@ class TokensDeServicioOAuth(ITokenDeServicio):
             if guardado is not None and guardado.token == token:  # si otro ya lo ha renovado, el nuevo se queda
                 del self._guardados[clave]
 
+    def en_nombre_de(self, persona: CredencialDePersona, audiencia: str, scopes: frozenset[str]) -> str:
+        """Módulo 123: token exchange. El actor es gastos-backend (su aserción, como en client credentials); el
+        sujeto, la persona (su token, tal cual llegó). Sin caché (arriba, el porqué)."""
+        datos = {
+            "grant_type": TOKEN_EXCHANGE,
+            "subject_token": persona.token,
+            "subject_token_type": persona.tipo.value,
+            "requested_token_type": "urn:ietf:params:oauth:token-type:access_token",
+            "resource": audiencia,
+            "scope": " ".join(sorted(scopes)),
+            "client_assertion_type": TIPO_ASERCION,
+            "client_assertion": self._asercion(),
+        }
+        return self._post(datos)["access_token"]
+
     # ── Lo de dentro ──
     def _vigente(self, clave) -> _Guardado | None:
         self._por_proceso()
@@ -122,6 +148,13 @@ class TokensDeServicioOAuth(ITokenDeServicio):
         }
         if audiencia:  # RFC 8707: el servicio al que se va a llamar (el `aud` del token)
             datos["resource"] = audiencia
+        cuerpo = self._post(datos)
+        vida = float(cuerpo["expires_in"])
+        ahora = self._reloj()
+        # Al 80 %, menos hasta un 10 % al azar (jitter): con 300 s, entre los 210 y los 240
+        return _Guardado(cuerpo["access_token"], ahora + vida * RENOVAR - self._azar(0, vida * 0.1), ahora + vida)
+
+    def _post(self, datos: dict) -> dict:
         try:
             with httpx.Client(transport=self._transporte, timeout=self.timeout, verify=self._verify) as http:
                 respuesta = http.post(self.token_url, data=datos)
@@ -132,11 +165,7 @@ class TokensDeServicioOAuth(ITokenDeServicio):
         if respuesta.status_code != 200:
             error = _campo(respuesta, "error")
             raise TokenDeServicioRechazadoException(f"Token endpoint: {respuesta.status_code} {error}")
-        cuerpo = respuesta.json()
-        vida = float(cuerpo["expires_in"])
-        ahora = self._reloj()
-        # Al 80 %, menos hasta un 10 % al azar (jitter): con 300 s, entre los 210 y los 240
-        return _Guardado(cuerpo["access_token"], ahora + vida * RENOVAR - self._azar(0, vida * 0.1), ahora + vida)
+        return respuesta.json()
 
 
 def _campo(respuesta: httpx.Response, nombre: str) -> str:

@@ -1,4 +1,5 @@
-# oauth/domain/bo/cliente_nuevo.py — una aplicación cliente que se registra en el authorization server (módulos 90 y 119)
+# oauth/domain/bo/cliente_nuevo.py — una aplicación cliente que se registra en el authorization server (módulos 90, 119 y
+# 123)
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -10,6 +11,7 @@ from oauth.domain.exceptions.nombre_obligatorio_exception import NombreObligator
 from oauth.domain.exceptions.redirect_uri_no_valida_exception import RedirectUriNoValidaException
 from oauth.domain.exceptions.scopes_no_validos_exception import ScopesNoValidosException
 from oauth.domain.services.audiencias import validar_audiencia
+from oauth.domain.services.intercambio import validar_politica
 from oauth.domain.services.jwks import validar_jwks
 from oauth.domain.services.redirect_uris import validar_redirect_uri
 
@@ -30,6 +32,9 @@ class ClienteNuevo:
     audiencias: Mapping[str, frozenset[str]] = field(default_factory=dict)
     # Módulo 119, solo los de SERVICIO: sus claves PÚBLICAS (private_key_jwt, RFC 7523). Con ellas, ni secreto
     jwks: dict | None = None
+    # Módulo 123, solo los de SERVICIO: para qué servicios puede pedir un token EN NOMBRE de una persona (token
+    # exchange) y con qué scopes de la API. Vacío: ninguno (denegado por defecto)
+    intercambios: Mapping[str, frozenset[str]] = field(default_factory=dict)
 
     def __post_init__(self):
         if not self.nombre.strip():
@@ -47,8 +52,8 @@ class ClienteNuevo:
             raise RedirectUriNoValidaException("Hace falta al menos una redirect URI.")
         for uri in self.redirect_uris:
             validar_redirect_uri(uri)
-        if (self.audiencias or self.jwks is not None) and self.tipo is not TipoCliente.SERVICIO:
-            raise ScopesNoValidosException("Solo un cliente de servicio tiene audiencias y claves propias.")
+        if (self.audiencias or self.jwks is not None or self.intercambios) and self.tipo is not TipoCliente.SERVICIO:
+            raise ScopesNoValidosException("Solo un cliente de servicio tiene audiencias, claves e intercambios.")
         canonicas = {}
         for audiencia, scopes in self.audiencias.items():
             if not scopes or not scopes <= self.scopes:  # los de cada audiencia, de entre los del cliente
@@ -59,6 +64,7 @@ class ClienteNuevo:
         object.__setattr__(self, "audiencias", canonicas)  # frozen: se guardan ya en su forma canónica
         if self.jwks is not None:
             object.__setattr__(self, "jwks", validar_jwks(self.jwks))
+        object.__setattr__(self, "intercambios", validar_politica(self.intercambios))
 
     @property
     def con_claves(self) -> bool:

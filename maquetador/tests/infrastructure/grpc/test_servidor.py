@@ -161,6 +161,8 @@ def hs256_con_la_publica() -> str:
         (("authorization", f"Bearer {hs256_con_la_publica()}"),),
         autorizado(typ="JWT"),  # un ID token: firmado con la misma clave, pero no es un access token
         autorizado(aud="https://estadisticas.gastos.internal"),  # un token para otro servicio
+        # Módulo 123: uno de token exchange (en nombre de una persona) para estadísticas, usado contra el maquetador
+        autorizado(aud="https://estadisticas.gastos.internal", sub="7", act={"sub": "gastos-backend"}),
         autorizado(iss="https://otro.example.com/oauth"),
         autorizado(vida=-60),  # caducado (más allá del margen)
         autorizado(clave=nueva_clave()),  # firmado con otra clave, con el kid de la buena
@@ -175,6 +177,7 @@ def hs256_con_la_publica() -> str:
         "hs256-con-la-publica",
         "id-token-typ",
         "otra-audiencia",
+        "delegado-para-estadisticas",
         "otro-emisor",
         "caducado",
         "otra-clave",

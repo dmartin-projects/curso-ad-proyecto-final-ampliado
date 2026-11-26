@@ -1,4 +1,4 @@
-# oauth/infrastructure/database/models/cliente_oauth_model.py — lo que Gastos añade a cada Application de django-oauth-toolkit (módulos 90 y 119)
+# oauth/infrastructure/database/models/cliente_oauth_model.py — lo que Gastos añade a cada Application de django-oauth-toolkit (módulos 90, 119 y 123)
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
 from django.utils import timezone
@@ -25,6 +25,9 @@ class ClienteOAuth(models.Model):
     # Módulo 119: sus claves PÚBLICAS (un JWKS, RFC 7517) para private_key_jwt. Varias a la vez, cada una con su kid:
     # así se rota sin cortes (se añade la nueva, el cliente pasa a firmar con ella y se retira la vieja)
     jwks = models.JSONField(_("claves públicas (JWKS)"), null=True, blank=True)
+    # Módulo 123, los de servicio: la política de token exchange (RFC 8693). {"https://estadisticas.gastos.internal":
+    # ["gastos:leer"]}: para qué servicio puede pedir un token EN NOMBRE de una persona y con qué scopes. Vacío: nada
+    intercambios = models.JSONField(_("intercambios de tokens"), default=dict, blank=True)
     creado = models.DateTimeField(default=timezone.now)
 
     class Meta:

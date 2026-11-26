@@ -1,10 +1,16 @@
-# oauth/infrastructure/container.py — composition root del authorization server (módulo 90)
+# oauth/infrastructure/container.py — composition root del authorization server (módulos 90, 119 y 123)
 from core.infrastructure.database.unidad_de_trabajo_django import UnidadDeTrabajoDjango
 from oauth.application.cambiar_claves_de_cliente_use_case.cambiar_claves_de_cliente_use_case import (
     CambiarClavesDeClienteUseCase,
 )
 from oauth.application.cambiar_claves_de_cliente_use_case.i_cambiar_claves_de_cliente_use_case import (
     ICambiarClavesDeClienteUseCase,
+)
+from oauth.application.cambiar_intercambios_de_cliente_use_case.cambiar_intercambios_de_cliente_use_case import (
+    CambiarIntercambiosDeClienteUseCase,
+)
+from oauth.application.cambiar_intercambios_de_cliente_use_case.i_cambiar_intercambios_de_cliente_use_case import (
+    ICambiarIntercambiosDeClienteUseCase,
 )
 from oauth.application.listar_aplicaciones_conectadas_use_case.i_listar_aplicaciones_conectadas_use_case import (
     IListarAplicacionesConectadasUseCase,
@@ -37,3 +43,7 @@ def listar_aplicaciones_conectadas() -> IListarAplicacionesConectadasUseCase:  #
 
 def cambiar_claves_de_cliente() -> ICambiarClavesDeClienteUseCase:  # ejercicio 2 del 119
     return CambiarClavesDeClienteUseCase(clientes=ClienteCommandRepositoryORM(), uow=UnidadDeTrabajoDjango())
+
+
+def cambiar_intercambios_de_cliente() -> ICambiarIntercambiosDeClienteUseCase:  # módulo 123
+    return CambiarIntercambiosDeClienteUseCase(clientes=ClienteCommandRepositoryORM(), uow=UnidadDeTrabajoDjango())

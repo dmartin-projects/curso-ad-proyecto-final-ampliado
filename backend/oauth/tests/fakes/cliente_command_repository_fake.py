@@ -1,4 +1,4 @@
-# oauth/tests/fakes/cliente_command_repository_fake.py — IClienteCommandRepository en memoria (módulos 90 y 119)
+# oauth/tests/fakes/cliente_command_repository_fake.py — IClienteCommandRepository en memoria (módulos 90, 119 y 123)
 import secrets
 from dataclasses import replace
 
@@ -29,3 +29,12 @@ class ClienteCommandRepositoryFake(IClienteCommandRepository):
 
     def guardar_jwks(self, client_id, jwks):
         self.clientes[client_id] = replace(self.clientes[client_id], jwks=jwks)
+
+    def intercambios(self, client_id):
+        if client_id not in self.clientes:
+            raise ClienteNoEncontradoException()
+        cliente = self.clientes[client_id]
+        return cliente.tipo, dict(cliente.intercambios)
+
+    def guardar_intercambios(self, client_id, intercambios):
+        self.clientes[client_id] = replace(self.clientes[client_id], intercambios=intercambios)

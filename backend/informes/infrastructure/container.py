@@ -1,10 +1,13 @@
-# informes/infrastructure/container.py — composition root de los informes (módulos 88, 118, 119, 120 y 122)
+# informes/infrastructure/container.py — composition root de los informes (módulos 88, 118, 119, 120, 122 y 123)
 from django.conf import settings
 
+from core.domain.vo.credencial_de_persona import CredencialDePersona
 from core.infrastructure.cache.circuit_breaker import CircuitBreaker
 from core.infrastructure.clock.reloj_django import RelojDjango
 from core.infrastructure.database.unidad_de_trabajo_django import UnidadDeTrabajoDjango
-from core.infrastructure.identidad.fabrica import tls_de_servicio, tokens_de_servicio
+from core.infrastructure.identidad.auth_de_servicio import AuthDeServicio
+from core.infrastructure.identidad.auth_delegada import AuthDelegada
+from core.infrastructure.identidad.fabrica import tls_de_servicio, tokens_de_servicio, tokens_delegados
 from eventos.infrastructure import container as eventos
 from informes.application.barrer_encargos_use_case.barrer_encargos_use_case import BarrerEncargosUseCase
 from informes.application.barrer_encargos_use_case.i_barrer_encargos_use_case import IBarrerEncargosUseCase
@@ -39,7 +42,12 @@ from informes.domain.exceptions.maquetador_no_disponible_exception import Maquet
 from informes.infrastructure.cola.encargos_por_outbox import EncargosPorOutbox
 from informes.infrastructure.database.repositories.informe_command_repository_orm import InformeCommandRepositoryORM
 from informes.infrastructure.database.repositories.informe_query_service_orm import InformeQueryServiceORM
-from informes.infrastructure.estadisticas.estadisticas_por_http import EstadisticasPorHttp, Transitorio
+from informes.infrastructure.estadisticas.estadisticas_por_http import (
+    SCOPES_DE_SERVICIO,
+    SCOPES_EN_NOMBRE_DE,
+    EstadisticasPorHttp,
+    Transitorio,
+)
 from informes.infrastructure.finanzas.datos_del_informe_en_finanzas import DatosDelInformeEnFinanzas
 from informes.infrastructure.grpc.maquetador_grpc import MaquetadorGrpc
 from informes.infrastructure.messaging.publicador_eventos_django import PublicadorEventosDjango
@@ -84,15 +92,23 @@ def _grpc(timeout: float | None) -> MaquetadorGrpc:
 
 
 # ── La sección de estadísticas (módulo 119): INFORMES_ESTADISTICAS_URL ──
-def estadisticas() -> IEstadisticasDelInforme | None:
-    """El servicio de estadísticas por REST, o None si no está configurado (el informe sale sin la sección)."""
+def estadisticas(en_nombre_de: CredencialDePersona | None = None) -> IEstadisticasDelInforme | None:
+    """El servicio de estadísticas por REST, o None si no está configurado (el informe sale sin la sección).
+
+    Sin persona (el informe del día 1, una tarea): gastos-backend en su propio nombre, con client credentials.
+    Módulo 123, con persona (la vista previa): en su nombre, con un token exchange de su token; estadísticas
+    comprueba que es miembro del hogar. La identidad la elige el composition root; el adapter es el mismo."""
     url = settings.INFORMES_ESTADISTICAS_URL
     if not url:
         return None
+    audiencia = settings.ESTADISTICAS_AUDIENCIA
+    if en_nombre_de is None:
+        auth = AuthDeServicio(tokens_de_servicio(), audiencia, SCOPES_DE_SERVICIO)
+    else:
+        auth = AuthDelegada(tokens_delegados(), en_nombre_de, audiencia, SCOPES_EN_NOMBRE_DE)
     return EstadisticasPorHttp(
         url,
-        tokens=tokens_de_servicio(),
-        audiencia=settings.ESTADISTICAS_AUDIENCIA,
+        auth=auth,
         tls=tls_de_servicio(),  # módulo 120: el endpoint interno solo se sirve con mTLS
         # Uno por destino: 5 fallos seguidos → 30 s sin llamarlo (los informes salen sin la sección, sin esperar)
         circuito=CircuitBreaker(f"estadisticas:{url}", umbral=5, enfriamiento=30, cuentan=(Transitorio,)),
@@ -112,7 +128,7 @@ def generar_informe() -> IGenerarInformeUseCase:
         eventos=PublicadorEventosDjango(),
         uow=UnidadDeTrabajoDjango(),
         reloj=RelojDjango(),
-        estadisticas=estadisticas(),  # módulo 119; la vista previa no la lleva (con una persona delante: el 123)
+        estadisticas=estadisticas(),  # módulo 119: en su propio nombre (no hay persona: lo pide una tarea)
     )
 
 
@@ -182,11 +198,15 @@ def barrer_encargos() -> IBarrerEncargosUseCase:
     )
 
 
-def ver_vista_previa() -> IVerVistaPreviaUseCase:
+def ver_vista_previa(persona: CredencialDePersona | None = None) -> IVerVistaPreviaUseCase:
+    """`persona`: el token con el que ha llamado (la view lo saca de la petición). Sin él (una sesión de Django, sin
+    token que cambiar), la vista previa no lleva la sección de estadísticas: nunca en nombre propio con una persona
+    delante (gastos-backend podría pedir cualquier hogar; así, estadísticas decide con la persona)."""
     return VerVistaPreviaUseCase(
         datos=DatosDelInformeEnFinanzas(),
         maquetador=maquetador(timeout=settings.MAQUETADOR_GRPC_TIMEOUT_VISTA_PREVIA, sombra=False),
         reloj=RelojDjango(),
+        estadisticas=estadisticas(en_nombre_de=persona) if persona is not None else None,  # módulo 123
     )
 
 

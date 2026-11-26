@@ -14,10 +14,12 @@ from django.core.cache import cache
 
 from core.domain.vo.mes import Mes
 from core.infrastructure.cache.circuit_breaker import CircuitBreaker
+from core.infrastructure.identidad.auth_de_servicio import AuthDeServicio
 from core.infrastructure.identidad.tls_de_servicio import TlsDeServicio
 from core.tests import pki
 from core.tests.fakes.tokens_de_servicio_fake import TokensDeServicioFake
 from informes.domain.exceptions.estadisticas_no_disponibles_exception import EstadisticasNoDisponiblesException
+from informes.infrastructure.estadisticas.estadisticas_por_http import SCOPES_DE_SERVICIO as SCOPES
 from informes.infrastructure.estadisticas.estadisticas_por_http import EstadisticasPorHttp, Transitorio
 from informes.tests.infrastructure.estadisticas.test_estadisticas_por_http import RESUMEN
 
@@ -78,8 +80,7 @@ def interno(tmp_path):
 def adapter(url: str, tls: TlsDeServicio | None = None) -> EstadisticasPorHttp:
     return EstadisticasPorHttp(
         url,
-        tokens=TokensDeServicioFake(),
-        audiencia="https://estadisticas.gastos.internal",
+        auth=AuthDeServicio(TokensDeServicioFake(), "https://estadisticas.gastos.internal", SCOPES),
         circuito=CircuitBreaker(f"estadisticas:{url}", umbral=5, enfriamiento=30, cuentan=(Transitorio,)),
         tls=tls or TlsDeServicio(pki.directorio() / "backend"),
         dormir=lambda s: None,

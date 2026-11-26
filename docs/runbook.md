@@ -117,6 +117,19 @@ Django llama al maquetador y a estadísticas como el cliente `gastos-backend`, c
 
 Los tokens ya emitidos no cambian: los firma el servidor (con la clave de OIDC), no el cliente. **Si la privada se filtró**, añade la nueva y retira la vieja en el acto (paso 3 justo después del 1, y despliega): mientras, quien la tenga podría pedir tokens de servicio (de 5 minutos).
 
+## La vista previa en nombre de la persona: token exchange (módulo 123)
+
+La vista previa del informe pide la sección de estadísticas **en nombre de la persona que la mira**: Django cambia su token (el JWT de la SPA o el `gst_at_` de una aplicación) por uno para estadísticas (RFC 8693). El *authorization server* solo lo hace para los clientes con política, y `gastos-backend` se registró en el 119 sin ella (denegado por defecto). Una vez por entorno, después de desplegar:
+
+```bash
+docker compose exec web python manage.py intercambios_de_cliente gastos-backend \
+  --poner https://estadisticas.gastos.internal=gastos:leer
+```
+
+Sin ese paso, la vista previa sale igual, sin la sección y con la nota («no estaban disponibles»), y la auditoría lo dice: `docker compose exec web python manage.py shell -c "from oauth.models import IntercambioDeToken as I; print(list(I.objects.order_by('-id').values('creado', 'actor', 'usuario_id', 'resultado', 'motivo')[:20]))"` (resultado `unauthorized_client`). En los logs de `web`, cada decisión sale en `oauth.auditoria` (`token-exchange gastos-backend por usuario=7 → …: concedido`), y en los de `estadisticas-interno`, cada lectura con la cadena de `act`. Para cortarlo (un fallo en la vista previa, un incidente): `--quitar https://estadisticas.gastos.internal`; el informe del día 1 no cambia (sigue con *client credentials*).
+
+**Nunca** un token de persona en una cola (Celery, RabbitMQ, Kafka): caducaría antes de procesarse y quedaría guardado en el *broker*. Lo que se encola lleva la identidad como datos (el hogar, quién lo pidió), y el trabajo se hace en nombre del servicio.
+
 ## Los certificados de mTLS (módulo 120)
 
 Cada servicio tiene su certificado de la CA interna del entorno (`gastos-backend`, `maquetador`, `estadisticas-interno`), de 90 días. La clave de la CA está cifrada con SOPS en `infra/secretos/ca-<entorno>.key` (solo con tu clave de age) y su certificado, público, en `infra/ca/<entorno>.crt`. La EC2 nunca tiene la clave de la CA.

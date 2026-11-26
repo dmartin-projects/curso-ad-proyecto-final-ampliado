@@ -1,4 +1,5 @@
-# informes/infrastructure/tasks/generar_informe_task.py — adapter de entrada de Celery (módulos 26, 78, 88, 118 y 122)
+# informes/infrastructure/tasks/generar_informe_task.py — adapter de entrada de Celery (módulos 26, 78, 88, 118, 122
+# y 123)
 from datetime import date
 
 from celery import shared_task
@@ -22,6 +23,11 @@ from informes.infrastructure.messaging.publicador_eventos_django import GENERAR
     max_retries=3,
 )
 def generar_informe(hogar_id: int, mes: str, usuario_id: int | None = None, enviar: bool = True) -> int:
+    # Módulo 123, la regla de las colas: quién lo pidió viaja como DATOS del encargo (`usuario_id`), nunca como su
+    # token. Un bearer token de persona en un mensaje caducaría antes de procesarse (10 minutos; una cola con retraso
+    # o un reintento a la hora) y quedaría guardado en el broker, legible para quien lo lea. Aquí la confianza la da
+    # el broker (quién puede encolar), y por eso la sección de estadísticas se pide en nombre de gastos-backend (y
+    # el encargo al maquetador, del 122, tampoco lleva token de nadie)
     mes_ = Mes.de(date.fromisoformat(mes))
     if settings.INFORMES_MAQUETADOR == "cola":
         # Módulo 122: el PDF lo hace el maquetador cuando le llegue el encargo; esta tarea solo lo encarga (y termina)

@@ -8,3 +8,4 @@ class OauthConfig(AppConfig):
     def ready(self):
         # La extensión de drf-spectacular que documenta el security scheme oauth2 se registra al importarla
         from .infrastructure.api.schema import esquema_oauth  # noqa: F401
+        from .infrastructure.signals import receivers  # noqa: F401 — módulo 123: las sesiones cerradas

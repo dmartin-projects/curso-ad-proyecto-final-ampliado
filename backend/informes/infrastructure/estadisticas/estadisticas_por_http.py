@@ -1,14 +1,19 @@
-# informes/infrastructure/estadisticas/estadisticas_por_http.py — IEstadisticasDelInforme por REST, con el token de
-# servicio de Django (módulo 119)
+# informes/infrastructure/estadisticas/estadisticas_por_http.py — IEstadisticasDelInforme por REST (módulos 119 y 123)
 #
-# REST SÍNCRONO entre dos servicios propios: Django (gastos-backend) en su propio nombre (client credentials), sin
-# persona detrás (el informe del día 1). El contrato es el endpoint interno de estadísticas
+# REST SÍNCRONO entre dos servicios propios, con una de las dos identidades de Django (el httpx.Auth que le da el
+# container):
+# - en su propio nombre (client credentials, AuthDeServicio), sin persona detrás: el informe del día 1. Estadísticas
+#   se fía de gastos-backend (trusted subsystem);
+# - en nombre de la persona que espera (token exchange, AuthDelegada, módulo 123): la vista previa. Estadísticas
+#   comprueba que ESA persona es miembro del hogar.
+# El adapter no sabe cuál lleva: la misma llamada, el mismo contrato. Es el endpoint interno de estadísticas
 # GET /estadisticas/v1/interno/hogares/{id}/resumen-informe?mes=AAAA-MM, y lo fija Pact (tests/contratos/).
 #
 # Lo que añade una llamada por la red:
 # - mTLS (módulo 120): el certificado de cliente de gastos-backend, y el de estadísticas comprobado con nuestras CA (y
 #   su nombre); el endpoint interno solo se sirve así, en su propio puerto;
-# - el token, en cada petición, con AuthDeServicio (httpx.Auth, de core): un 401 invalid_token lo tira y repite UNA vez;
+# - el token, en cada petición, con el httpx.Auth (de core): el de servicio, ante un 401 invalid_token, lo tira y
+#   repite UNA vez;
 # - un timeout corto (2 s): es una sección del informe, no el informe;
 # - reintentos SOLO de lo transitorio (no se pudo conectar, se agotó el tiempo, 502/503/504), con backoff exponencial y
 #   jitter (full jitter: un tiempo al azar entre 0 y el máximo de ese intento). Un 4xx no se reintenta: repetirlo da lo
@@ -24,13 +29,11 @@ from decimal import Decimal
 
 import httpx
 
-from core.application.ports.i_token_de_servicio import ITokenDeServicio
 from core.domain.exceptions.token_de_servicio_no_disponible_exception import TokenDeServicioNoDisponibleException
 from core.domain.exceptions.token_de_servicio_rechazado_exception import TokenDeServicioRechazadoException
 from core.domain.vo.mes import Mes
 from core.infrastructure.cache.circuit_breaker import CircuitBreaker
 from core.infrastructure.cache.circuito_abierto_exception import CircuitoAbiertoException
-from core.infrastructure.identidad.auth_de_servicio import AuthDeServicio
 from core.infrastructure.identidad.tls_de_servicio import TlsDeServicio
 from informes.application.ports.i_estadisticas_del_informe import IEstadisticasDelInforme
 from informes.domain.exceptions.estadisticas_no_disponibles_exception import EstadisticasNoDisponiblesException
@@ -41,7 +44,10 @@ from informes.domain.read_models.datos_del_informe import (
 )
 
 logger = logging.getLogger(__name__)
-SCOPES = frozenset({"estadisticas:informes"})
+# Los scopes de cada identidad ante el endpoint interno: el de servicio (trusted subsystem) y, en nombre de una
+# persona (módulo 123), leer sus datos, como el resto de su API
+SCOPES_DE_SERVICIO = frozenset({"estadisticas:informes"})
+SCOPES_EN_NOMBRE_DE = frozenset({"gastos:leer"})
 TRANSITORIOS = {502, 503, 504}
 RUTA = "/estadisticas/v1/interno/hogares/{hogar_id}/resumen-informe"
 
@@ -55,8 +61,7 @@ class EstadisticasPorHttp(IEstadisticasDelInforme):
         self,
         url: str,
         *,
-        tokens: ITokenDeServicio,
-        audiencia: str,
+        auth: httpx.Auth,  # quién llama: AuthDeServicio (en su nombre) o AuthDelegada (en el de una persona)
         circuito: CircuitBreaker,
         tls: TlsDeServicio | None = None,  # None: sin certificado de cliente (solo los tests con un transporte propio)
         timeout: float = 2.0,
@@ -67,7 +72,7 @@ class EstadisticasPorHttp(IEstadisticasDelInforme):
         azar=random.uniform,
     ):
         self.url, self.circuito, self.timeout, self.intentos, self.espera = url, circuito, timeout, intentos, espera
-        self.auth = AuthDeServicio(tokens, audiencia, SCOPES)
+        self.auth = auth
         self._verify = tls.contexto_ssl if tls else True
         self._transporte, self._dormir, self._azar = transporte, dormir, azar
 

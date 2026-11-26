@@ -12,8 +12,10 @@ from django.core.cache import cache
 from core.domain.exceptions.token_de_servicio_rechazado_exception import TokenDeServicioRechazadoException
 from core.domain.vo.mes import Mes
 from core.infrastructure.cache.circuit_breaker import CircuitBreaker
+from core.infrastructure.identidad.auth_de_servicio import AuthDeServicio
 from core.tests.fakes.tokens_de_servicio_fake import TokensDeServicioFake
 from informes.domain.exceptions.estadisticas_no_disponibles_exception import EstadisticasNoDisponiblesException
+from informes.infrastructure.estadisticas.estadisticas_por_http import SCOPES_DE_SERVICIO as SCOPES
 from informes.infrastructure.estadisticas.estadisticas_por_http import EstadisticasPorHttp, Transitorio
 
 OCT = Mes(2026, 10)
@@ -55,8 +57,7 @@ def adapter(servidor, *, tokens=None, umbral=5, esperas=None):
     circuito = CircuitBreaker(f"estadisticas:{URL}", umbral=umbral, enfriamiento=30, cuentan=(Transitorio,))
     return EstadisticasPorHttp(
         URL,
-        tokens=tokens or TokensDeServicioFake(),
-        audiencia="https://estadisticas.gastos.internal",
+        auth=AuthDeServicio(tokens or TokensDeServicioFake(), "https://estadisticas.gastos.internal", SCOPES),
         circuito=circuito,
         transporte=httpx.MockTransport(servidor),
         dormir=(esperas.append if esperas is not None else lambda s: None),

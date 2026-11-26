@@ -1,4 +1,4 @@
-# informes/infrastructure/api/v1/views/informe_viewset.py — adapter de entrada HTTP (módulos 78, 88 y 118)
+# informes/infrastructure/api/v1/views/informe_viewset.py — adapter de entrada HTTP (módulos 78, 88, 118 y 123)
 import io
 
 from django.core.files.storage import default_storage
@@ -20,6 +20,7 @@ from informes.infrastructure.api.v1.serializers.generar_informe_serializer impor
 from informes.infrastructure.api.v1.serializers.informe_encolado_serializer import InformeEncoladoSerializer
 from informes.infrastructure.api.v1.serializers.informe_serializer import InformeSerializer
 from informes.infrastructure.database.models.informe_mensual_model import InformeMensual as InformeMensualModel
+from oauth.infrastructure.api.authentication.credencial_de_persona import credencial_de_persona
 
 
 class InformeViewSet(DelHogarViewSet):
@@ -102,8 +103,12 @@ class InformeViewSet(DelHogarViewSet):
         """El PDF del mes al momento, para verlo en el navegador: no se guarda ni se envía. Si ahora no se puede
         generar, 503 con Retry-After; pedir el informe (POST a la lista) sigue funcionando y avisa cuando está."""
         # Módulo 118: síncrono de punta a punta (con INFORMES_MAQUETADOR=grpc, un deadline de 6 s). El 503 lo pone
-        # MaquetadorNoDisponibleException en el exception handler, como cualquier error de dominio
-        pdf = container.ver_vista_previa().ejecutar(VerVistaPreviaInputDTO(self.hogar.pk, self.actor, self._mes()))
+        # MaquetadorNoDisponibleException en el exception handler, como cualquier error de dominio.
+        # Módulo 123: con la sección de estadísticas, pedida EN NOMBRE de la persona (su token, cambiado por uno para
+        # estadísticas). El token se queda en esta petición: nunca va a una tarea ni a una cola
+        persona = credencial_de_persona(request)
+        caso = container.ver_vista_previa(persona)
+        pdf = caso.ejecutar(VerVistaPreviaInputDTO(self.hogar.pk, self.actor, self._mes()))
         respuesta = FileResponse(  # inline: el navegador lo abre en vez de descargarlo; filename, bien escapado
             io.BytesIO(pdf),
             filename=f"gastos-{self.hogar.nombre}-{self.kwargs['mes']}.pdf",

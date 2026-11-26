@@ -173,6 +173,19 @@ def test_el_mensaje_de_una_excepcion_no_sale_en_los_logs(telemetria):
     assert pila.splitlines()[-1] == "django.db.utils.IntegrityError"  # qué tipo, sí
 
 
+def test_un_log_de_django_request_sale_sin_la_request(telemetria, client, caplog):
+    """Django pone la request en el extra de django.request: un objeto, que OTLP no admite y cuyo texto lleva la URL
+    con su query string. Fuera, sin el aviso del SDK; lo demás del extra (status_code), sí."""
+    with caplog.at_level(logging.WARNING):
+        assert client.get("/no-existe/?search=farmacia").status_code == 404
+    [enviado] = [log for log in telemetria.logs() if log.body == "Not Found: /no-existe/"]
+
+    assert enviado.attributes["status_code"] == 404
+    assert "request" not in enviado.attributes
+    assert "farmacia" not in str(dict(enviado.attributes))
+    assert not [r for r in caplog.records if r.name.startswith("opentelemetry")]  # «Invalid type ASGIRequest…»
+
+
 def test_la_pila_de_excepciones_encadenadas_tampoco_lleva_mensajes():
     try:
         try:

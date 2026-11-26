@@ -229,16 +229,34 @@ except ImportError:  # OpenTelemetry no instalado: la clase no se usa
     _BaseManejador = object
 
 
+def _admitido(valor) -> bool:
+    """¿Puede ir en un atributo de un log OTLP? Texto, número, booleano, bytes o None, y listas y dicts de ellos."""
+    if valor is None or isinstance(valor, (str, bool, int, float, bytes)):
+        return True
+    if isinstance(valor, (list, tuple)):
+        return all(_admitido(v) for v in valor)
+    if isinstance(valor, dict):
+        return all(isinstance(k, str) and _admitido(v) for k, v in valor.items())
+    return False
+
+
 class ManejadorSinDatos(_BaseManejador):
-    """El LoggingHandler de OpenTelemetry, sin el mensaje de las excepciones (como SinDatosPersonales en los spans).
+    """El LoggingHandler de OpenTelemetry, sin el mensaje de las excepciones (como SinDatosPersonales en los spans)
+    y sin los atributos que OTLP no admite.
 
     El original añade a cada logger.exception() exception.message y exception.stacktrace con el mensaje
     dentro. Aquí sale el tipo y la pila (pila_sin_mensajes): para depurar basta saber qué y dónde; el
     detalle está en Sentry, con su propio filtrado (send_default_pii=False).
+
+    Y copia como atributo todo lo que lleva el registro, también los objetos del `extra`: Django pone la request
+    en cada log de django.request (un 404, un 500). Un objeto no cabe en OTLP, y el SDK avisa en cada línea y lo
+    convierte en texto, y el texto de la request es la URL con su query string (`?search=farmacia`). Por eso se
+    quitan, no se convierten.
     """
 
     def _get_attributes(self, record: logging.LogRecord):
         atributos, evento = super()._get_attributes(record)
+        atributos = {clave: valor for clave, valor in atributos.items() if _admitido(valor)}
         if record.exc_info and record.exc_info[1] is not None:
             atributos.pop("exception.message", None)
             atributos["exception.stacktrace"] = pila_sin_mensajes(record.exc_info[1])

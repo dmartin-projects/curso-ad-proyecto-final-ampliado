@@ -21,7 +21,7 @@ class Ajustes(BaseSettings):
     kafka_bootstrap_servers: str = "localhost:9092"
     # Módulo 121: SASL_SSL con SCRAM-SHA-512 y SU usuario, `estadisticas`: leer los eventos, su grupo y su DLQ (las ACLs
     # de infra/kafka/aprovisionar.py). Sin valores por defecto: sin ellos no arrancan el consumidor ni los comandos
-    # (infrastructure/messaging/conexion_kafka.py). Y la CA interna (módulo 120), para comprobar el certificado del
+    # (infrastructure/kafka/conexion.py). Y la CA interna (módulo 120), para comprobar el certificado del
     # broker: en desarrollo, ../infra/local/ca/estadisticas/ca.crt (.env.example); en producción, /run/kafka/ca.crt
     kafka_usuario: str = ""
     kafka_contrasena: SecretStr = SecretStr("")

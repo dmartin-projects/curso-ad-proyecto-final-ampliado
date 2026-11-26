@@ -186,7 +186,9 @@ services:
     stop_grace_period: 40s # termina el lote en curso (el flush espera hasta 30 s a Kafka)
     deploy:
       resources:
-        limits: { memory: 256m }
+        # Es Django entero: con todas sus apps (el asistente incluido), solo cargarlo ya son unos 260 MB de RSS
+        # (medido: manage.py con prod.py, tras django.setup()), y en marcha, algo más. 512 MB deja margen
+        limits: { memory: 512m }
 
   # Módulo 122: las respuestas del maquetador (gastos.informes.respuestas) con gastos-respuestas, que solo puede leer
   # esa cola (.env.respuestas). Se pueden poner varias réplicas: el inbox (el estado del informe) evita duplicados

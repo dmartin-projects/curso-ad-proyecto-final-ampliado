@@ -34,7 +34,11 @@ SIN_ESTADISTICAS = "Las estadísticas no estaban disponibles"
 def spans_de(traza: str) -> list[dict]:
     """Los spans de una traza, del archivo del collector: [{servicio, nombre, id, padre, kind, atributos}]."""
     encontrados = []
-    for linea in Path(CONTEXTO["trazas"]).read_text().splitlines():
+    contenido = Path(CONTEXTO["trazas"]).read_text()
+    lineas = contenido.splitlines()
+    if lineas and not contenido.endswith("\n"):
+        lineas.pop()  # la última, sin su salto de línea: el collector aún la está escribiendo
+    for linea in lineas:
         for rs in json.loads(linea).get("resourceSpans", []):
             recurso = {a["key"]: _valor(a["value"]) for a in rs["resource"].get("attributes", [])}
             for ss in rs.get("scopeSpans", []):
@@ -52,21 +56,39 @@ def _valor(v: dict):
     return next(iter(v.values())) if v else None
 
 
-def esperar_traza(traza: str, servicios: set[str], *, segundos: float = 60) -> list[dict]:
-    """La traza, cuando ya tiene spans de todos esos servicios (cada uno exporta por lotes, cada medio segundo)."""
+def cortes(spans: list[dict]) -> tuple[list, list]:
+    """Las raíces (sin padre) y los huérfanos (su padre no está en la traza): [(servicio, nombre)]."""
+    ids = {s["id"] for s in spans}
+    raices = [(s["servicio"], s["nombre"]) for s in spans if not s["padre"]]
+    huerfanos = [(s["servicio"], s["nombre"]) for s in spans if s["padre"] and s["padre"] not in ids]
+    return raices, huerfanos
+
+
+def esperar_traza(
+    traza: str, servicios: set[str], *, nombres: frozenset[str] = frozenset(), segundos: float = 60
+) -> list[dict]:
+    """La traza, cuando ya está entera: spans de todos esos servicios, alguno con cada nombre de `nombres`, una sola
+    raíz y ningún huérfano. Cada proceso exporta sus spans por lotes (cada medio segundo) y por su cuenta, y un span
+    sale cuando termina: el de un hijo puede llegar al archivo antes que el de su padre, que termina después. Si al
+    cabo de `segundos` no está entera, devuelve lo que haya, y las comprobaciones del test dicen qué falta."""
     fin = time.monotonic() + segundos
     while True:
         spans = spans_de(traza) if Path(CONTEXTO["trazas"]).exists() else []
-        if servicios <= {s["servicio"] for s in spans} or time.monotonic() > fin:
+        raices, huerfanos = cortes(spans)
+        entera = (
+            servicios <= {s["servicio"] for s in spans}
+            and nombres <= {s["nombre"] for s in spans}
+            and len(raices) == 1
+            and not huerfanos
+        )
+        if entera or time.monotonic() > fin:
             return spans
-        time.sleep(1)
+        time.sleep(0.5)
 
 
 def arbol_entero(spans: list[dict]) -> None:
     """Cada span cuelga de otro de la MISMA traza, salvo la raíz: nada se ha cortado por el camino."""
-    ids = {s["id"] for s in spans}
-    raices = [s for s in spans if not s["padre"]]
-    huerfanos = [(s["servicio"], s["nombre"]) for s in spans if s["padre"] and s["padre"] not in ids]
+    raices, huerfanos = cortes(spans)
     assert len(raices) == 1 and not huerfanos, (raices, huerfanos)
 
 
@@ -135,7 +157,11 @@ def test_kafka_un_movimiento_llega_a_estadisticas_en_la_misma_traza(spa, hogar):
     else:
         pytest.fail(f"El movimiento no llega a estadísticas: {antes} → {despues}")
 
-    spans = esperar_traza(traza_de(r), {"gastos-web", "gastos-relay", "estadisticas-consumidor"})
+    spans = esperar_traza(
+        traza_de(r),
+        {"gastos-web", "gastos-relay", "estadisticas-consumidor"},
+        nombres=frozenset({"publish gastos.movimientos", "process gastos.movimientos"}),
+    )
     arbol_entero(spans)
     [publicar] = [s for s in spans if s["nombre"] == "publish gastos.movimientos"]
     [procesar] = [s for s in spans if s["nombre"] == "process gastos.movimientos"]
@@ -180,7 +206,13 @@ def test_informe_por_la_cola_con_las_estadisticas_en_nombre_de_gastos_backend(sp
     traza = traza_de(r)
     esperados = {"gastos-web", "gastos-worker", "estadisticas-interno", "gastos-relay", "maquetador-cola",
                  "gastos-informes-respuestas"}  # fmt: skip
-    spans = esperar_traza(traza, esperados)
+    spans = esperar_traza(
+        traza,
+        esperados,
+        nombres=frozenset(
+            {"publish maquetador.encargos", "process maquetador.encargos", "process gastos.informes.respuestas"}
+        ),
+    )
     assert esperados <= {s["servicio"] for s in spans}
     arbol_entero(spans)
     [interno] = [s for s in spans if s["servicio"] == "estadisticas-interno" and s["kind"] == 2]

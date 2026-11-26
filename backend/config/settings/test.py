@@ -1,6 +1,7 @@
 from cryptography.fernet import Fernet
 
 from core.infrastructure.security.claves_jwt import nueva_clave_privada, publica_de
+from core.tests import pki
 from oauth.infrastructure.crypto.claves import nueva_clave_pem
 
 from .base import *  # noqa: F403
@@ -41,6 +42,9 @@ ASISTENTE_TOKENS_POR_VUELTA = None
 # oauth/tests/infrastructure/servicio.py), y su token endpoint en el host del cliente de pruebas
 CLIENTE_DE_SERVICIO["clave"] = nueva_clave_pem()
 CLIENTE_DE_SERVICIO["token_url"] = "http://testserver/api/oauth/token/"
+# Módulo 120: el certificado de cliente de gastos-backend, de una CA nueva en cada ejecución (core/tests/pki.py, con
+# infra/ca/crear.py): los tests del maquetador y de estadísticas montan sus servidores con la misma CA
+GASTOS_BACKEND_TLS_DIR = str(pki.directorio() / "backend")
 # Módulo 85: una clave RSA nueva en cada ejecución (cada worker de xdist, la suya); nada que configurar
 SIMPLE_JWT["SIGNING_KEY"] = nueva_clave_privada()
 SIMPLE_JWT["VERIFYING_KEY"] = publica_de(SIMPLE_JWT["SIGNING_KEY"])

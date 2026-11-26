@@ -681,6 +681,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "babel" },
+    { name = "cryptography" },
     { name = "grpcio" },
     { name = "grpcio-health-checking" },
     { name = "grpcio-reflection" },
@@ -708,6 +709,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "babel", specifier = ">=2.18.0" },
+    { name = "cryptography", specifier = ">=46" },
     { name = "grpcio", specifier = ">=1.85.4" },
     { name = "grpcio-health-checking", specifier = ">=1.85.4" },
     { name = "grpcio-reflection", specifier = ">=1.85.4" },

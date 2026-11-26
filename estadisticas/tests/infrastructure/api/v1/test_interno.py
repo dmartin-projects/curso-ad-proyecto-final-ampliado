@@ -9,13 +9,24 @@ from decimal import Decimal
 import pytest
 from fastapi.testclient import TestClient
 
-from estadisticas.api import app
 from estadisticas.infrastructure import container
+from estadisticas.infrastructure.api.dependencies.cliente_con_certificado import cliente_con_certificado
+from estadisticas.interno import app
 from tests.fakes.reloj_fake import RelojFake
 from tests.infrastructure.api.v1.test_api import movimiento
 from tests.infrastructure.conftest import _par_de_claves
 
 cliente = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def conectado_con_el_certificado_de_gastos_backend():
+    """El listener interno (módulo 120), sin su TLS: el TestClient no hace handshake. El mTLS, en test_mtls.py."""
+    app.dependency_overrides[cliente_con_certificado] = lambda: "gastos-backend"
+    yield
+    app.dependency_overrides.pop(cliente_con_certificado, None)
+
+
 URL = "/estadisticas/v1/interno/hogares/1/resumen-informe"
 
 
@@ -111,5 +122,9 @@ def test_503_si_no_se_puede_comprobar(token_de_servicio, jwks):
 
 
 def test_el_token_de_servicio_no_abre_los_endpoints_de_las_personas(token_de_servicio):
-    r = cliente.get("/estadisticas/v1/hogares/1/tendencia", headers={"Authorization": f"Bearer {token_de_servicio()}"})
+    from estadisticas.api import app as publica
+
+    r = TestClient(publica).get(
+        "/estadisticas/v1/hogares/1/tendencia", headers={"Authorization": f"Bearer {token_de_servicio()}"}
+    )
     assert r.status_code == 401

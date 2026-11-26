@@ -47,7 +47,10 @@ data "aws_iam_policy_document" "ec2" {
     resources = [for c in aws_sqs_queue.tickets : c.arn]
   }
   statement {
-    sid     = "SecretosDeSusEntornos" # SecureString con la clave aws/ssm: no hace falta permiso de KMS aparte
+    # SecureString con la clave aws/ssm: no hace falta permiso de KMS aparte. Módulo 120: debajo, uno por servicio
+    # (/gastos/<entorno>/<servicio>/). La máquina los lee TODOS (desplegar-desde-ssm.sh reparte a cada contenedor lo
+    # suyo): con un solo rol para la EC2 (y hop limit 2), separar de verdad por servicio pediría un rol por tarea
+    sid     = "SecretosDeSusEntornos"
     actions = ["ssm:GetParametersByPath", "ssm:GetParameters"]
     resources = flatten([for e in local.entornos : [
       "arn:aws:ssm:${var.region}:${local.cuenta}:parameter/gastos/${e}",

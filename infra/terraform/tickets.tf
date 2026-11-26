@@ -127,8 +127,9 @@ data "aws_iam_policy_document" "tickets" {
   statement {
     sid     = "SusDosSecretos"
     actions = ["ssm:GetParameters"]
+    # Módulo 120: los secretos van por servicio (/gastos/<entorno>/<servicio>/); estos dos son los de Django (backend)
     resources = [for n in ["IA_API_KEY", "TICKETS_LAMBDA_SECRETO"] :
-    "arn:aws:ssm:${var.region}:${local.cuenta}:parameter/gastos/${each.key}/${n}"]
+    "arn:aws:ssm:${var.region}:${local.cuenta}:parameter/gastos/${each.key}/backend/${n}"]
   }
 }
 
@@ -155,7 +156,7 @@ resource "aws_lambda_function" "tickets" {
   environment {
     variables = {
       TICKETS_API_URL = "https://api.${each.key == "staging" ? "staging." : ""}gastos.${var.dominio}"
-      SSM_PREFIJO     = "/gastos/${each.key}" # los secretos, de SSM al arrancar: no en estas variables
+      SSM_PREFIJO     = "/gastos/${each.key}/backend" # los secretos, de SSM al arrancar: no en estas variables
     }
   }
   lifecycle {

@@ -1,11 +1,17 @@
+import datetime as dt
+import importlib.util
 import json
+import sys
 import threading
 import time
 import uuid
+from dataclasses import dataclass
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import grpc
 import jwt
 import pypdfium2 as pdfium
 import pytest
@@ -124,3 +130,66 @@ def emisor():
     e = Emisor()
     yield e
     e.servidor.shutdown()
+
+
+# ── Módulo 120: la PKI de los tests, con el MISMO script que en desarrollo y en producción (infra/ca/crear.py) ──
+def _script_de_la_ca():
+    ruta = Path(__file__).resolve().parents[3] / "infra" / "ca" / "crear.py"
+    spec = importlib.util.spec_from_file_location("infra_ca_crear", ruta)
+    modulo = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = modulo  # dataclasses lo busca ahí
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+ca = _script_de_la_ca()
+
+
+@dataclass(frozen=True)
+class Cliente:
+    """Lo que tendría un cliente: las CA en las que confía y, si lo tiene, su certificado y su clave."""
+
+    confianza: bytes
+    certificado: bytes | None = None
+    clave: bytes | None = None
+
+    def credenciales(self) -> grpc.ChannelCredentials:
+        return grpc.ssl_channel_credentials(self.confianza, self.clave, self.certificado)
+
+
+@dataclass(frozen=True)
+class Pki:
+    directorio: Path  # <directorio>/maquetador/{ca.crt,tls.crt,tls.key}: el MAQUETADOR_TLS_DIR de los tests
+    clientes: dict[str, Cliente]
+
+    @property
+    def maquetador(self) -> Path:
+        return self.directorio / "maquetador"
+
+
+def _cliente(emitido, confianza: bytes) -> Cliente:
+    return Cliente(confianza, ca.pem_certificado(emitido.certificado), ca.pem_clave(emitido.clave))
+
+
+@pytest.fixture(scope="session")
+def pki(tmp_path_factory) -> Pki:
+    """La CA de los tests y los clientes de los ataques. El servidor, con localhost (como en desarrollo)."""
+    directorio = tmp_path_factory.mktemp("pki")
+    buena, otra = ca.crear_ca("Gastos CA interna (tests)"), ca.crear_ca("Otra CA (un atacante)")
+    confianza = ca.pem_certificado(buena.certificado)
+    servidor = ca.emitir(buena, ca.SERVICIOS["maquetador"], desarrollo=True)
+    ca.guardar([servidor], confianza, directorio)
+    backend = ca.SERVICIOS["gastos-backend"]
+    hace_cien_dias = datetime.now(dt.UTC) - dt.timedelta(days=100)
+    otro_servicio = ca.Perfil(
+        "estadisticas-consumidor", "estadisticas", ("estadisticas-consumidor",), frozenset({ca.CLIENTE})
+    )
+    clientes = {
+        "gastos-backend": _cliente(ca.emitir(buena, backend), confianza),
+        "sin-certificado": Cliente(confianza),
+        "otra-ca": _cliente(ca.emitir(otra, backend), confianza),  # mismo nombre, otra CA
+        "otro-servicio": _cliente(ca.emitir(buena, otro_servicio), confianza),  # de la CA, pero no el permitido
+        "caducado": _cliente(ca.emitir(buena, backend, ahora=hace_cien_dias), confianza),  # venció hace 10 días
+        "el-del-servidor": _cliente(servidor, confianza),  # el del maquetador: solo serverAuth
+    }
+    return Pki(directorio, clientes)

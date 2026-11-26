@@ -417,6 +417,12 @@ def cliente_de_servicio(emisor: str) -> dict:
 
 
 CLIENTE_DE_SERVICIO = cliente_de_servicio(OAUTH_ISSUER)
+# Módulo 120: y su certificado de cliente para mTLS (ca.crt, tls.crt y tls.key, de infra/ca/crear.py). En desarrollo,
+# el de la CA de desarrollo (infra/local/ca/, fuera del repositorio: uv run infra/ca/crear.py desarrollo); en
+# producción, /run/tls (compose.prod.yaml lo monta desde SSM)
+GASTOS_BACKEND_TLS_DIR = env(
+    "GASTOS_BACKEND_TLS_DIR", default=str(BASE_DIR.parent / "infra" / "local" / "ca" / "backend")
+)
 
 # Módulo 119: lo que vive un token de servicio (un JWT: el resource server no pregunta, así que no se puede revocar; con
 # 5 minutos, uno robado sirve poco). Los demás, ACCESS_TOKEN_EXPIRE_SECONDS
@@ -652,7 +658,8 @@ MAQUETADOR_AUDIENCIA = env("MAQUETADOR_AUDIENCIA", default="https://maquetador.g
 # ── Informes: la sección de estadísticas (módulo 119) ──
 # El servicio de estadísticas, por REST y con el token de gastos-backend (el endpoint interno, no el de la SPA). Sin URL,
 # el informe no lleva la sección; con ella y el servicio caído, la lleva como una nota («no estaban disponibles»).
-# En desarrollo, http://localhost:8100 (uvicorn en dev); en producción, por la red interna (http://estadisticas-api:8000)
+# El endpoint interno solo se sirve con mTLS (módulo 120), en su propio proceso: en desarrollo, https://localhost:8443
+# (python -m estadisticas.interno en dev); en producción, por la red interna (https://estadisticas-interno:8443)
 INFORMES_ESTADISTICAS_URL = env("INFORMES_ESTADISTICAS_URL", default="")
 ESTADISTICAS_AUDIENCIA = env("ESTADISTICAS_AUDIENCIA", default="https://estadisticas.gastos.internal")
 INFORMES_ESTADISTICAS_TIMEOUT = env.float("INFORMES_ESTADISTICAS_TIMEOUT", default=2.0)  # una sección, no el informe

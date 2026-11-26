@@ -4,7 +4,8 @@ Es la red de seguridad del strangler fig: mientras los dos adapters existen, cam
 cambiar el informe. Se compara el TEXTO (pypdfium2, como en el 78), no los bytes: cada PDF lleva su fecha de creación.
 La hora del pie («Generado el …»), fija en los dos procesos. Desde el 119, con la identidad de verdad: el token
 de gastos-backend lo emite el authorization server de Django y el maquetador lo comprueba con su JWKS (que este test
-sirve por HTTP: el mismo documento que /api/oauth/.well-known/jwks.json)."""
+sirve por HTTP: el mismo documento que /api/oauth/.well-known/jwks.json). Desde el 120, con mTLS: el maquetador, con
+su certificado de la PKI de los tests, y Django con el de gastos-backend."""
 
 import json
 import os
@@ -27,9 +28,13 @@ from oauth2_provider.utils import jwk_from_pem
 
 from core.domain.vo.mes import Mes
 from core.infrastructure.cache.circuit_breaker import CircuitBreaker
+from core.infrastructure.identidad.fabrica import tls_de_servicio
+from core.infrastructure.identidad.tls_de_servicio import TlsDeServicio
+from core.tests import pki
 from informes.domain.exceptions.maquetador_no_disponible_exception import MaquetadorNoDisponibleException
 from informes.infrastructure import container
 from informes.infrastructure.finanzas.datos_del_informe_en_finanzas import DatosDelInformeEnFinanzas
+from informes.infrastructure.grpc import credenciales
 from informes.infrastructure.grpc.generado.gastos.maquetador.v1 import maquetador_pb2_grpc as pb_grpc
 from informes.infrastructure.grpc.maquetador_grpc import MaquetadorGrpc
 from informes.infrastructure.grpc.mensajes import a_peticion
@@ -86,11 +91,16 @@ def maquetador_real(jwks_de_django):
     uv = shutil.which("uv")
     if uv is None or not (MAQUETADOR / "uv.lock").exists():
         pytest.skip("Hace falta uv y el proyecto maquetador/ (en el CI, su uv sync)")
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        destino = f"127.0.0.1:{s.getsockname()[1]}"
+    puertos = []
+    for _ in range(2):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            puertos.append(s.getsockname()[1])
+    destino = f"localhost:{puertos[0]}"  # el nombre de su certificado
     entorno = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"} | {
-        "MAQUETADOR_DIRECCION": destino,
+        "MAQUETADOR_DIRECCION": f"127.0.0.1:{puertos[0]}",
+        "MAQUETADOR_DIRECCION_SALUD": f"127.0.0.1:{puertos[1]}",
+        "MAQUETADOR_TLS_DIR": str(pki.directorio() / "maquetador"),
         "MAQUETADOR_PROCESOS": "1",
         "MAQUETADOR_EMISOR": settings.OAUTH2_PROVIDER["OIDC_ISS_ENDPOINT"],  # el `iss` de los tokens de servicio
         "MAQUETADOR_JWKS_URL": jwks_de_django,
@@ -101,7 +111,7 @@ def maquetador_real(jwks_de_django):
         env=entorno,  # sus logs, con los de pytest
     )
     try:
-        with grpc.insecure_channel(destino) as canal:
+        with grpc.secure_channel(destino, credenciales.del_canal(tls_de_servicio())) as canal:
             grpc.channel_ready_future(canal).result(timeout=60)  # hasta que escucha (uv sync y el pool, la 1.ª vez)
         yield destino
     finally:
@@ -124,6 +134,7 @@ def test_el_pdf_por_grpc_dice_lo_mismo_que_el_local(hogar_con_datos, maquetador_
         circuito=circuito,
         tokens=gastos_backend,  # el token, del authorization server de Django (private_key_jwt)
         audiencia=settings.MAQUETADOR_AUDIENCIA,
+        tls=tls_de_servicio(),  # y el certificado de gastos-backend (módulo 120)
     ).pdf(datos, "es")
 
     assert texto_pdf(remoto) == texto_pdf(local)
@@ -150,7 +161,12 @@ def test_la_seccion_de_estadisticas_dice_lo_mismo_por_los_dos_caminos(
     with time_machine.travel(AHORA, tick=False):
         local = texto_pdf(MaquetadorWeasyPrint().pdf(datos, "es"))
     remoto = MaquetadorGrpc(
-        maquetador_real, timeout=20, circuito=circuito, tokens=gastos_backend, audiencia=settings.MAQUETADOR_AUDIENCIA
+        maquetador_real,
+        timeout=20,
+        circuito=circuito,
+        tokens=gastos_backend,
+        audiencia=settings.MAQUETADOR_AUDIENCIA,
+        tls=tls_de_servicio(),
     ).pdf(datos, "es")
 
     assert texto_pdf(remoto) == local
@@ -186,10 +202,31 @@ def test_el_maquetador_de_verdad_no_acepta_un_token_de_otra_audiencia(hogar_con_
     datos = DatosDelInformeEnFinanzas().del_mes(hogar.pk, Mes.de(OCT))
     de_estadisticas = gastos_backend.token("https://estadisticas.gastos.internal", frozenset({"estadisticas:informes"}))
 
-    with grpc.insecure_channel(maquetador_real) as canal, pytest.raises(grpc.RpcError) as e:
+    canal = grpc.secure_channel(maquetador_real, credenciales.del_canal(tls_de_servicio()))
+    with canal, pytest.raises(grpc.RpcError) as e:
         llamada = pb_grpc.MaquetadorServiceStub(canal).MaquetarInforme(
             a_peticion(datos, "es"), metadata=[("authorization", f"Bearer {de_estadisticas}")], timeout=20
         )
         list(llamada)
 
     assert e.value.code() is grpc.StatusCode.UNAUTHENTICATED
+
+
+@pytest.mark.django_db
+def test_el_maquetador_de_verdad_no_acepta_otro_certificado_aunque_el_token_valga(
+    hogar_con_datos, maquetador_real, gastos_backend, tmp_path
+):
+    """Módulo 120: un token bueno (robado, digamos) desde una conexión con el certificado válido de OTRO servicio de la
+    CA: el maquetador mira quién se conecta, PERMISSION_DENIED."""
+    hogar, _ = hogar_con_datos
+    datos = DatosDelInformeEnFinanzas().del_mes(hogar.pk, Mes.de(OCT))
+    token = gastos_backend.token(settings.MAQUETADOR_AUDIENCIA, frozenset({"maquetador:maquetar"}))
+    otro = TlsDeServicio(pki.emitir_en(tmp_path, "estadisticas-consumidor"))
+
+    with grpc.secure_channel(maquetador_real, credenciales.del_canal(otro)) as canal, pytest.raises(grpc.RpcError) as e:
+        llamada = pb_grpc.MaquetadorServiceStub(canal).MaquetarInforme(
+            a_peticion(datos, "es"), metadata=[("authorization", f"Bearer {token}")], timeout=20
+        )
+        list(llamada)
+
+    assert e.value.code() is grpc.StatusCode.PERMISSION_DENIED

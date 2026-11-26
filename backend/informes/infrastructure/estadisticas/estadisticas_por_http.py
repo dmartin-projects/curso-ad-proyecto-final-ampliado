@@ -6,6 +6,8 @@
 # GET /estadisticas/v1/interno/hogares/{id}/resumen-informe?mes=AAAA-MM, y lo fija Pact (tests/contratos/).
 #
 # Lo que añade una llamada por la red:
+# - mTLS (módulo 120): el certificado de cliente de gastos-backend, y el de estadísticas comprobado con nuestras CA (y
+#   su nombre); el endpoint interno solo se sirve así, en su propio puerto;
 # - el token, en cada petición, con AuthDeServicio (httpx.Auth, de core): un 401 invalid_token lo tira y repite UNA vez;
 # - un timeout corto (2 s): es una sección del informe, no el informe;
 # - reintentos SOLO de lo transitorio (no se pudo conectar, se agotó el tiempo, 502/503/504), con backoff exponencial y
@@ -29,6 +31,7 @@ from core.domain.vo.mes import Mes
 from core.infrastructure.cache.circuit_breaker import CircuitBreaker
 from core.infrastructure.cache.circuito_abierto_exception import CircuitoAbiertoException
 from core.infrastructure.identidad.auth_de_servicio import AuthDeServicio
+from core.infrastructure.identidad.tls_de_servicio import TlsDeServicio
 from informes.application.ports.i_estadisticas_del_informe import IEstadisticasDelInforme
 from informes.domain.exceptions.estadisticas_no_disponibles_exception import EstadisticasNoDisponiblesException
 from informes.domain.read_models.datos_del_informe import (
@@ -55,6 +58,7 @@ class EstadisticasPorHttp(IEstadisticasDelInforme):
         tokens: ITokenDeServicio,
         audiencia: str,
         circuito: CircuitBreaker,
+        tls: TlsDeServicio | None = None,  # None: sin certificado de cliente (solo los tests con un transporte propio)
         timeout: float = 2.0,
         intentos: int = 3,
         espera: float = 0.2,  # el máximo del primer reintento; se dobla en cada uno
@@ -64,6 +68,7 @@ class EstadisticasPorHttp(IEstadisticasDelInforme):
     ):
         self.url, self.circuito, self.timeout, self.intentos, self.espera = url, circuito, timeout, intentos, espera
         self.auth = AuthDeServicio(tokens, audiencia, SCOPES)
+        self._verify = tls.contexto_ssl if tls else True
         self._transporte, self._dormir, self._azar = transporte, dormir, azar
 
     def del_mes(self, hogar_id: int, mes: Mes) -> EstadisticasDelInforme:
@@ -80,10 +85,15 @@ class EstadisticasPorHttp(IEstadisticasDelInforme):
             raise EstadisticasNoDisponiblesException(f"{self.url}: respuesta inesperada") from e
 
     def _pedir(self, hogar_id: int, mes: Mes) -> dict:
+        detalle = ""
         for intento in range(1, self.intentos + 1):
             try:
                 with httpx.Client(
-                    base_url=self.url, auth=self.auth, timeout=self.timeout, transport=self._transporte
+                    base_url=self.url,
+                    auth=self.auth,
+                    timeout=self.timeout,
+                    verify=self._verify,
+                    transport=self._transporte,
                 ) as http:
                     r = http.get(RUTA.format(hogar_id=hogar_id), params={"mes": str(mes)})
                 motivo = f"HTTP {r.status_code}"
@@ -95,7 +105,8 @@ class EstadisticasPorHttp(IEstadisticasDelInforme):
                     logger.error("Estadísticas %s: %s %s", self.url, r.status_code, r.text[:200])
                     raise EstadisticasNoDisponiblesException(f"{self.url}: {motivo}")
             except httpx.TransportError as e:  # no se pudo conectar, se agotó el tiempo, se cortó…
-                motivo = type(e).__name__
+                # (también un handshake de TLS que no termina: un certificado que el otro lado no acepta)
+                motivo, detalle = type(e).__name__, str(e)
             except TokenDeServicioNoDisponibleException:  # sin token tampoco se puede llamar: transitorio
                 motivo = "sin token de servicio"
             except TokenDeServicioRechazadoException as e:
@@ -103,7 +114,7 @@ class EstadisticasPorHttp(IEstadisticasDelInforme):
                 raise EstadisticasNoDisponiblesException(f"{self.url}: token rechazado") from e
             if intento < self.intentos:
                 self._dormir(self._azar(0, self.espera * 2 ** (intento - 1)))  # full jitter
-        logger.warning("Estadísticas %s: %s tras %s intentos", self.url, motivo, self.intentos)
+        logger.warning("Estadísticas %s: %s tras %s intentos %s", self.url, motivo, self.intentos, detalle)
         raise Transitorio(motivo)
 
 

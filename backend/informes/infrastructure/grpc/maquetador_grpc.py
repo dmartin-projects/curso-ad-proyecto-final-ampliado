@@ -8,10 +8,13 @@
 #   maquetador caído en vez de esperar su deadline en cada petición;
 # - y los fallos traducidos a MaquetadorNoDisponibleException, que el resto de Django entiende.
 #
-# Quién llama (módulo 119): `authorization: Bearer <JWT de servicio>` en cada llamada (autorizacion.py). El token es de
-# gastos-backend para la audiencia del maquetador, con el scope maquetador:maquetar (ITokenDeServicio, de core: caché y
-# renovación). Si el maquetador lo rechaza (UNAUTHENTICATED: caducado, de una clave que ya no se publica…), se tira y
-# se repite UNA vez con uno nuevo. Sin TLS, el token va en claro por la red interna hasta el mTLS del 120.
+# Quién llama, en dos capas (credenciales.py):
+# - la conexión (120): mTLS, con el certificado de cliente de gastos-backend, y el del maquetador comprobado con
+#   nuestras CA. Si el maquetador no lo acepta (otra CA, caducado), el handshake no termina: UNAVAILABLE;
+# - la llamada (119): `authorization: Bearer <JWT de servicio>`, como call credentials. El token es de gastos-backend
+#   para la audiencia del maquetador, con el scope maquetador:maquetar (ITokenDeServicio, de core: caché y
+#   renovación). Si el maquetador lo rechaza (UNAUTHENTICATED: caducado, de una clave que ya no se publica…), se tira
+#   y se repite UNA vez con uno nuevo.
 import json
 import logging
 import os
@@ -24,10 +27,11 @@ from core.application.ports.i_token_de_servicio import ITokenDeServicio
 from core.domain.exceptions.token_de_servicio_no_disponible_exception import TokenDeServicioNoDisponibleException
 from core.infrastructure.cache.circuit_breaker import CircuitBreaker
 from core.infrastructure.cache.circuito_abierto_exception import CircuitoAbiertoException
+from core.infrastructure.identidad.tls_de_servicio import TlsDeServicio
 from informes.application.ports.i_maquetador import IMaquetador
 from informes.domain.exceptions.maquetador_no_disponible_exception import MaquetadorNoDisponibleException
 from informes.domain.read_models.datos_del_informe import DatosDelInforme
-from informes.infrastructure.grpc.autorizacion import Autorizacion
+from informes.infrastructure.grpc import credenciales
 from informes.infrastructure.grpc.generado.gastos.maquetador.v1 import maquetador_pb2 as pb
 from informes.infrastructure.grpc.generado.gastos.maquetador.v1 import maquetador_pb2_grpc as pb_grpc
 from informes.infrastructure.grpc.mensajes import a_peticion
@@ -59,29 +63,32 @@ SCOPES = frozenset({"maquetador:maquetar"})
 
 
 class Canales:
-    """Un canal por destino y POR PROCESO, creado al primer uso.
+    """Un canal por destino (y certificado) y POR PROCESO, creado al primer uso.
 
     gRPC no admite fork (doc/fork_support.md): un canal abierto en un proceso no vale en sus hijos, y Celery prefork y
     gunicorn crean los suyos con fork. Por eso nada de canales al importar: cada worker crea el suyo después del fork,
-    y si el proceso cambia (os.getpid()), los heredados se olvidan sin tocarlos (ni close(): son del padre)."""
+    y si el proceso cambia (os.getpid()), los heredados se olvidan sin tocarlos (ni close(): son del padre).
+
+    Lo caro (el canal: la conexión HTTP/2 y su handshake de TLS) se guarda; el token va en cada llamada (call
+    credentials), no en el canal. Con grpc.composite_channel_credentials el token quedaría atado al canal compartido, y
+    cada adapter no podría mandar el suyo."""
 
     def __init__(self):
         self._pid, self._canales, self._lock = None, {}, threading.Lock()
 
-    def stub(self, destino: str, cabecera) -> pb_grpc.MaquetadorServiceStub:
-        """El stub sobre el canal de este proceso, con `cabecera` en cada llamada. Lo caro (el canal: la conexión
-        HTTP/2) se guarda por destino; envolverlo con el interceptor de la cabecera no cuesta nada, y así cada adapter
-        manda la suya (también en los reintentos de la retryPolicy, que repite la llamada ya con su metadata)."""
+    def stub(self, destino: str, tls: TlsDeServicio) -> pb_grpc.MaquetadorServiceStub:
         with self._lock:
             if self._pid != os.getpid():
                 self._pid, self._canales = os.getpid(), {}
-            if destino not in self._canales:
-                self._canales[destino] = grpc.insecure_channel(
-                    destino,
+            clave = (destino, tls.directorio)
+            if clave not in self._canales:
+                self._canales[clave] = grpc.secure_channel(
+                    destino,  # el host del destino es el nombre que tiene que traer el certificado del maquetador
+                    credenciales.del_canal(tls),
                     options=[("grpc.service_config", json.dumps(CONFIGURACION)), ("grpc.enable_retries", 1)],
                 )
-            canal = self._canales[destino]
-        return pb_grpc.MaquetadorServiceStub(grpc.intercept_channel(canal, Autorizacion(cabecera)))
+            canal = self._canales[clave]
+        return pb_grpc.MaquetadorServiceStub(canal)
 
 
 canales = Canales()  # el objeto sí al importar: vacío, no abre nada
@@ -96,9 +103,10 @@ class MaquetadorGrpc(IMaquetador):
         circuito: CircuitBreaker,
         tokens: ITokenDeServicio,
         audiencia: str,
+        tls: TlsDeServicio,
         zona_horaria: str = "",
     ):
-        self.destino, self.timeout, self.circuito = destino, timeout, circuito
+        self.destino, self.timeout, self.circuito, self.tls = destino, timeout, circuito, tls
         self.tokens, self.audiencia = tokens, audiencia  # el token, nunca en un log ni en una excepción
         self.zona_horaria = zona_horaria  # ejercicio 2: la del «Generado el …» (TIME_ZONE, como el local)
 
@@ -115,8 +123,11 @@ class MaquetadorGrpc(IMaquetador):
             token = self._token()
             try:
                 # timeout: el deadline de la llamada entera, reintentos incluidos. Los trozos se juntan según llegan
-                stub = canales.stub(self.destino, lambda token=token: f"Bearer {token}")
-                trozos = stub.MaquetarInforme(peticion, timeout=max(0.0, limite - time.monotonic()))
+                trozos = canales.stub(self.destino, self.tls).MaquetarInforme(
+                    peticion,
+                    timeout=max(0.0, limite - time.monotonic()),
+                    credentials=credenciales.de_la_llamada(lambda token=token: f"Bearer {token}"),
+                )
                 return b"".join(t.trozo for t in trozos)
             except grpc.RpcError as e:
                 if e.code() is grpc.StatusCode.UNAUTHENTICATED and intento == 1:
@@ -124,8 +135,9 @@ class MaquetadorGrpc(IMaquetador):
                     continue
                 if e.code() not in TRANSITORIOS:
                     # INVALID_ARGUMENT, UNAUTHENTICATED dos veces (otro emisor u otra audiencia en los dos lados),
-                    # PERMISSION_DENIED (falta el scope), INTERNAL…: un error de configuración o de código, no de
-                    # disponibilidad. Ni se reintenta ni abre el circuito: un 500
+                    # PERMISSION_DENIED (falta el scope, o el certificado no es de un cliente permitido), INTERNAL…: un
+                    # error de configuración o de código, no de disponibilidad. Ni se reintenta ni abre el circuito: un
+                    # 500. (Un certificado que el otro lado no acepta no llega aquí: el handshake falla, UNAVAILABLE)
                     raise
                 logger.warning("Maquetador %s: %s (%s)", self.destino, e.code().name, e.details())
                 raise MaquetadorNoDisponibleException(f"{self.destino}: {e.code().name}") from e

@@ -13,6 +13,8 @@ import pytest
 from django.core.cache import cache
 
 from core.infrastructure.cache.circuit_breaker import CircuitBreaker
+from core.infrastructure.identidad.tls_de_servicio import TlsDeServicio
+from core.tests import pki
 from core.tests.fakes.tokens_de_servicio_fake import TokensDeServicioFake
 from informes.domain.exceptions.maquetador_no_disponible_exception import MaquetadorNoDisponibleException
 from informes.domain.read_models.datos_del_informe import (
@@ -42,12 +44,13 @@ def servidor():
     s.stop(None)
 
 
-def adapter(destino, *, timeout=5.0, umbral=5, tokens=None) -> MaquetadorGrpc:
+def adapter(destino, *, timeout=5.0, umbral=5, tokens=None, tls=None) -> MaquetadorGrpc:
     circuito = CircuitBreaker(
         f"maquetador:{destino}", umbral=umbral, enfriamiento=30, cuentan=(MaquetadorNoDisponibleException,)
     )
     tokens = tokens or TokensDeServicioFake()
-    return MaquetadorGrpc(destino, timeout=timeout, circuito=circuito, tokens=tokens, audiencia=MAQUETADOR)
+    tls = tls or TlsDeServicio(pki.directorio() / "backend")
+    return MaquetadorGrpc(destino, timeout=timeout, circuito=circuito, tokens=tokens, audiencia=MAQUETADOR, tls=tls)
 
 
 def datos() -> DatosDelInforme:
@@ -212,7 +215,9 @@ if __name__ == "__main__":
 
 def test_los_canales_se_crean_despues_del_fork(servidor):
     _, destino = servidor
-    r = subprocess.run([sys.executable, "-c", PREFORK, destino], capture_output=True, text=True, timeout=60)
+    r = subprocess.run(
+        [sys.executable, "-c", PREFORK, destino], capture_output=True, text=True, timeout=60, env=pki.entorno()
+    )
     assert r.stdout.strip() == "[b'%PDF-1.7 de prueba', b'%PDF-1.7 de prueba', b'%PDF-1.7 de prueba'] [0, 0, 0]", (
         r.stderr
     )
@@ -220,14 +225,15 @@ def test_los_canales_se_crean_despues_del_fork(servidor):
 
 def test_un_proceso_nuevo_no_usa_los_canales_del_padre(servidor, monkeypatch):
     _, destino = servidor
+    tls = TlsDeServicio(pki.directorio() / "backend")
     canales = maquetador_grpc.Canales()
-    canales.stub(destino, lambda: "Bearer x")
-    canal = canales._canales[destino]
-    canales.stub(destino, lambda: "Bearer y")
-    assert canales._canales[destino] is canal  # el mismo proceso: el mismo canal (con la cabecera de cada uno)
+    canales.stub(destino, tls)
+    canal = canales._canales[(destino, tls.directorio)]
+    canales.stub(destino, tls)
+    assert canales._canales[(destino, tls.directorio)] is canal  # el mismo proceso: el mismo canal
     monkeypatch.setattr(maquetador_grpc.os, "getpid", lambda: -1)  # como si fuera el hijo de un fork
-    canales.stub(destino, lambda: "Bearer x")
-    assert canales._canales[destino] is not canal
+    canales.stub(destino, tls)
+    assert canales._canales[(destino, tls.directorio)] is not canal
 
 
 # ── Quién llama (módulo 119): el token de servicio ──
@@ -270,3 +276,100 @@ def test_sin_token_de_servicio_el_maquetador_no_esta_disponible(servidor):
         adapter(destino, tokens=tokens).pdf(datos())
     assert e.value.motivo.endswith("sin token de servicio")
     assert servicer.peticiones == []  # ni se llama
+
+
+def test_dos_adapters_al_mismo_destino_cada_uno_con_su_token(servidor):
+    """El canal (la conexión TLS) se comparte; el token va en cada llamada (call credentials), no en el canal."""
+    servicer, destino = servidor
+    uno, otro = TokensDeServicioFake(), TokensDeServicioFake()
+    otro.prefijo = "otro"
+    adapter(destino, tokens=uno).pdf(datos())
+    adapter(destino, tokens=otro).pdf(datos())
+    assert servicer.autorizaciones == ["Bearer token-1", "Bearer otro-1"]
+
+
+# ── Con qué se conecta (módulo 120): mTLS ──
+def test_se_conecta_con_el_certificado_de_gastos_backend(servidor):
+    servicer, destino = servidor
+    adapter(destino).pdf(datos())
+    assert servicer.identidades == [["gastos-backend"]]  # lo que ve el servidor en el handshake
+
+
+@pytest.fixture
+def impostor(tmp_path):
+    """Un servidor gRPC con el certificado que diga cada test (el cliente lo tiene que rechazar)."""
+    abiertos = []
+
+    def _arrancar(**como):
+        s, servicer, destino = arrancar(pki.emitir_en(tmp_path / str(len(abiertos)), **como))
+        abiertos.append(s)
+        return servicer, destino
+
+    yield _arrancar
+    for s in abiertos:
+        s.stop(None)
+
+
+@pytest.mark.parametrize(
+    "como",
+    [
+        {"identidad": "maquetador", "de": "otra"},  # su nombre, pero de otra CA
+        {"identidad": "maquetador", "caducado": True},  # de la CA, pero vencido
+        {"identidad": "estadisticas-interno", "desarrollo": False},  # válido, pero de otro servicio (otro nombre)
+    ],
+    ids=["otra-ca", "caducado", "otro-nombre"],
+)
+def test_no_habla_con_un_servidor_que_no_es_el_maquetador(impostor, como):
+    """El cliente también comprueba al servidor: el token no sale hacia un impostor. Para el adapter es «no está»
+    (UNAVAILABLE: el handshake no termina), y el impostor no recibe ninguna llamada."""
+    if como.get("de") == "otra":
+        como["de"] = pki.script().crear_ca("Otra CA (un atacante)")
+    servicer, destino = impostor(**como)
+
+    with pytest.raises(MaquetadorNoDisponibleException) as e:
+        adapter(destino).pdf(datos())
+
+    assert e.value.motivo.endswith("UNAVAILABLE") and servicer.peticiones == []
+
+
+def test_no_habla_con_un_servidor_sin_tls():
+    s, servicer, destino = arrancar(sin_tls=True)
+    try:
+        with pytest.raises(MaquetadorNoDisponibleException):
+            adapter(destino).pdf(datos())
+    finally:
+        s.stop(None)
+    assert servicer.peticiones == []
+
+
+def test_grpc_no_manda_el_token_por_un_canal_sin_tls():
+    """Lo que hace imposible un descuido: call credentials sobre un canal sin TLS, y la llamada ni sale."""
+    from informes.infrastructure.grpc import credenciales
+    from informes.infrastructure.grpc.generado.gastos.maquetador.v1 import maquetador_pb2 as pb
+    from informes.infrastructure.grpc.generado.gastos.maquetador.v1 import maquetador_pb2_grpc as pb_grpc
+
+    s, servicer, destino = arrancar(sin_tls=True)
+    try:
+        with grpc.insecure_channel(destino) as canal, pytest.raises(grpc.RpcError) as e:
+            llamada = pb_grpc.MaquetadorServiceStub(canal).MaquetarInforme(
+                pb.MaquetarInformeRequest(), timeout=3, credentials=credenciales.de_la_llamada(lambda: "Bearer x")
+            )
+            list(llamada)
+    finally:
+        s.stop(None)
+    assert e.value.code() is grpc.StatusCode.UNAUTHENTICATED and "security level" in e.value.details()
+    assert servicer.peticiones == []
+
+
+def test_sin_el_certificado_de_gastos_backend_no_se_monta(settings, tmp_path):
+    from django.core.exceptions import ImproperlyConfigured
+
+    from informes.infrastructure import container
+
+    settings.INFORMES_MAQUETADOR = "grpc"
+    settings.GASTOS_BACKEND_TLS_DIR = str(tmp_path)
+    with pytest.raises(ImproperlyConfigured, match="faltan ca.crt, tls.crt, tls.key"):
+        container.maquetador()
+    settings.GASTOS_BACKEND_TLS_DIR = ""
+    with pytest.raises(ImproperlyConfigured, match="GASTOS_BACKEND_TLS_DIR"):
+        container.maquetador()

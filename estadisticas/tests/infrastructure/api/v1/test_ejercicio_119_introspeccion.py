@@ -12,14 +12,25 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from estadisticas.api import app
 from estadisticas.infrastructure import container
+from estadisticas.infrastructure.api.dependencies.cliente_con_certificado import cliente_con_certificado
 from estadisticas.infrastructure.database.models.movimiento_model import MovimientoModel
 from estadisticas.infrastructure.database.sesiones import sesion
 from estadisticas.infrastructure.security.introspeccion import Introspeccion, IntrospeccionNoDisponible
+from estadisticas.interno import app
 from tests.infrastructure.api.v1.test_api import miembro, movimiento
 
 cliente = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def conectado_con_el_certificado_de_gastos_backend():
+    """El listener interno (módulo 120), sin su TLS: el TestClient no hace handshake. El mTLS, en test_mtls.py."""
+    app.dependency_overrides[cliente_con_certificado] = lambda: "gastos-backend"
+    yield
+    app.dependency_overrides.pop(cliente_con_certificado, None)
+
+
 # El de urllib, antes de que la fixture `jwks` (conftest) lo cambie: lo cambia en el módulo urllib.request, que es el
 # mismo para PyJWKClient y para la introspección
 BUILD_OPENER = urllib.request.build_opener

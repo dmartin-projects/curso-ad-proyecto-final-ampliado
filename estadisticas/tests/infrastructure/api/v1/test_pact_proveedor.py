@@ -6,7 +6,8 @@ de los tests) y el verifier de Pact le repite cada petición del contrato y comp
 de cada una, el «provider state» (`given(...)`) deja la base de datos como esa interacción espera.
 
 El token no va en el contrato (caduca, y es de quien lo emite): el verifier pone uno de verdad para estadísticas en la
-cabecera Authorization de cada petición, firmado con la clave del authorization server de los tests."""
+cabecera Authorization de cada petición, firmado con la clave del authorization server de los tests. Desde el 120, la
+app del listener interno (estadisticas.interno) sin su TLS: el contrato es el HTTP; el mTLS, en test_mtls.py."""
 
 import socket
 import threading
@@ -19,9 +20,10 @@ import uvicorn
 from pact import Verifier
 from sqlalchemy import text
 
-from estadisticas.api import app
 from estadisticas.infrastructure import container
+from estadisticas.infrastructure.api.dependencies.cliente_con_certificado import cliente_con_certificado
 from estadisticas.infrastructure.database.sesiones import motor
+from estadisticas.interno import app
 from tests.fakes.reloj_fake import RelojFake
 from tests.infrastructure.api.v1.test_api import movimiento
 
@@ -32,6 +34,7 @@ PACT = Path(__file__).parents[5] / "contratos" / "pacts" / "gastos-backend-estad
 def api():
     """La API de verdad en un puerto libre, con «hoy» el 1 de noviembre de 2026 (el día del informe de octubre)."""
     app.dependency_overrides[container.reloj] = lambda: RelojFake(date(2026, 11, 1))
+    app.dependency_overrides[cliente_con_certificado] = lambda: "gastos-backend"
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         puerto = s.getsockname()[1]
@@ -44,6 +47,7 @@ def api():
     servidor.should_exit = True
     hilo.join(5)
     app.dependency_overrides.pop(container.reloj, None)
+    app.dependency_overrides.pop(cliente_con_certificado, None)
 
 
 def vaciar():

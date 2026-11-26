@@ -1,9 +1,13 @@
 # .sops.yaml — quién puede descifrar cada archivo de infra/secretos/ (módulo 86).
 # Cada entorno, con DOS destinatarios (recipients) de age: tú (tu clave, en tu Mac y en tu gestor de
 # contraseñas) y la clave de ESE entorno (para quien solo deba editar ese entorno: la de staging no abre producción).
+# Módulo 120: la clave de la CA interna de cada entorno (ca-<entorno>.key), con SOLO tu clave: no la sube nadie a SSM
+# ni la necesita la EC2. La descifra infra/aws/subir-certificados.sh en tu Mac para emitir los certificados.
 # Ni GitHub ni la EC2 tienen clave de age: los secretos llegan a SSM con infra/aws/subir-secretos.sh, y de ahí los
 # leen la máquina y la Lambda con su rol. Tras cambiar destinatarios: sops updatekeys <archivo>.
 creation_rules:
+  - path_regex: infra/secretos/ca-(produccion|staging)\.key$
+    age: age1TU_CLAVE_PUBLICA_PERSONAL
   - path_regex: infra/secretos/produccion\.env$
     age: >-
       age1TU_CLAVE_PUBLICA_PERSONAL,

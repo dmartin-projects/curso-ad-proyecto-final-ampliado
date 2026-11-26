@@ -27,6 +27,8 @@ jobs:
             contexto: backend
           - nombre: estadisticas # módulo 85
             contexto: estadisticas
+          - nombre: maquetador # módulo 120: a producción, con mTLS
+            contexto: maquetador
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

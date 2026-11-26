@@ -5,15 +5,20 @@
 
 Arranca el servidor de verdad (en un puerto libre, con el pool de procesos y WeasyPrint) y le manda `--llamadas` a la
 vez, cada una con su deadline. Cuenta qué código recibe cada una y cuánto tarda, y cuántos PDF llegó a hacer el
-servidor: un PDF terminado cuando su llamada ya ha vencido es CPU tirada.
+servidor: un PDF terminado cuando su llamada ya ha vencido es CPU tirada. Con mTLS (módulo 120), como en producción:
+una CA de usar y tirar (infra/ca/crear.py) en un directorio temporal.
 """
 
 import argparse
 import asyncio
+import importlib.util
 import statistics
+import sys
+import tempfile
 import threading
 import time
 from collections import defaultdict
+from pathlib import Path
 
 import grpc
 import jwt
@@ -35,6 +40,19 @@ _CLAVE = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 _CLAIMS = {"iss": EMISOR, "sub": "medir", "client_id": "medir", "aud": AUDIENCIA, "scope": "maquetador:maquetar"}
 _CLAIMS |= {"iat": int(time.time()), "exp": int(time.time()) + 3600, "jti": "medir-carga"}
 AUTORIZADO = (("authorization", "Bearer " + jwt.encode(_CLAIMS, _CLAVE, "RS256", headers={"typ": "at+jwt"})),)
+
+
+def _pki(directorio: Path) -> grpc.ChannelCredentials:
+    """El certificado del servidor en `directorio`/maquetador y las credenciales del cliente (gastos-backend)."""
+    ruta = Path(__file__).resolve().parents[2] / "infra" / "ca" / "crear.py"
+    spec = importlib.util.spec_from_file_location("infra_ca_crear", ruta)
+    ca = sys.modules[spec.name] = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ca)
+    autoridad = ca.crear_ca("Gastos CA (medir carga)")
+    confianza = ca.pem_certificado(autoridad.certificado)
+    ca.guardar([ca.emitir(autoridad, ca.SERVICIOS["maquetador"], desarrollo=True)], confianza, directorio)
+    cliente = ca.emitir(autoridad, ca.SERVICIOS["gastos-backend"])
+    return grpc.ssl_channel_credentials(confianza, ca.pem_clave(cliente.clave), ca.pem_certificado(cliente.certificado))
 
 
 class SuClave:
@@ -92,25 +110,28 @@ async def una(stub, deadline) -> tuple[str, float]:
     return codigo, time.monotonic() - inicio
 
 
-async def medir(a: argparse.Namespace) -> None:
+async def medir(a: argparse.Namespace, tls: Path) -> None:
+    credenciales = _pki(tls)
     generador = Contador(a.procesos)
     generador.calentar()
     ajustes = Ajustes(
         _env_file=None,
         direccion="127.0.0.1:0",
+        direccion_salud="127.0.0.1:0",
+        tls_dir=tls / "maquetador",
         concurrentes=a.concurrentes,
         procesos=a.procesos,
         emisor=EMISOR,
         jwks_url="http://medir-carga/jwks",  # no se pide: SuClave
     )
-    servidor, salud, puerto = crear_servidor(
+    servidor, salud, puertos = crear_servidor(
         ajustes,
         lambda: MaquetarInformeUseCase(generador=generador, reloj=RelojSistema(ajustes.zona_horaria)),
         ValidadorDeTokens(SuClave(), emisor=EMISOR, audiencia=AUDIENCIA),
     )
     await servidor.start()
     await marcar(salud, health_pb2.HealthCheckResponse.SERVING)
-    async with grpc.aio.insecure_channel(f"127.0.0.1:{puerto}") as canal:
+    async with grpc.aio.secure_channel(f"localhost:{puertos.servicio}", credenciales) as canal:
         stub = pb_grpc.MaquetadorServiceStub(canal)
         _, solo = await una(stub, 30)  # lo que tarda uno, sin nadie más
         generador.hechos = 0
@@ -141,4 +162,5 @@ if __name__ == "__main__":
     p.add_argument("--procesos", type=int, default=2)
     p.add_argument("--llamadas", type=int, default=20)
     p.add_argument("--deadline", type=float, default=3.0)
-    asyncio.run(medir(p.parse_args()))
+    with tempfile.TemporaryDirectory() as tls:
+        asyncio.run(medir(p.parse_args(), Path(tls)))

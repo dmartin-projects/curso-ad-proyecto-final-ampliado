@@ -11,12 +11,14 @@
 #
 # Y además, quién llama (módulo 119): cada llamada lleva un JWT de servicio de gastos-backend (`aud` el del maquetador,
 # scope maquetador:maquetar), y el maquetador lo comprueba con el JWKS del authorization server de Django, que pide a
-# `dev` por esta misma red (runserver 0.0.0.0:8000; dev.py admite el host `dev`). Sin TLS, el token va en claro por la
-# red interna hasta el mTLS del 120: hasta entonces el maquetador no está en compose.prod.yaml, y prod.py no deja usarlo.
-# grpcurl, desde otro contenedor de la misma red (reflection, solo aquí, y también pide un token):
+# `dev` por esta misma red (runserver 0.0.0.0:8000; dev.py admite el host `dev`).
+# Y con qué conexión (módulo 120): mTLS, como en producción, con la CA de desarrollo (uv run infra/ca/crear.py
+# desarrollo): el certificado del maquetador (SAN maquetador y localhost) montado en /run/tls, y Django con el de
+# gastos-backend (infra/local/ca/backend/). grpcurl, desde otro contenedor de la misma red, con ese mismo certificado
+# (reflection, solo aquí, y también pide un token):
 #   TOKEN=$(cd backend && uv run python manage.py token_de_servicio https://maquetador.gastos.internal maquetador:maquetar)
-#   docker run --rm --network gastos-dev_servicios fullstorydev/grpcurl -plaintext \
-#     -H "authorization: Bearer $TOKEN" maquetador:50051 list
+#   docker run --rm --network gastos-dev_servicios -v "$PWD/infra/local/ca/backend:/tls:ro" fullstorydev/grpcurl \
+#     -cacert /tls/ca.crt -cert /tls/tls.crt -key /tls/tls.key -H "authorization: Bearer $TOKEN" maquetador:50051 list
 services:
   maquetador:
     build: ./maquetador
@@ -25,6 +27,7 @@ services:
       MAQUETADOR_EMISOR: http://localhost:8000/api/oauth # el `iss` exacto: el OAUTH_ISSUER de Django en desarrollo
       MAQUETADOR_JWKS_URL: http://dev:8000/api/oauth/.well-known/jwks.json # sus claves, por la red interna
       MAQUETADOR_REFLECTION: "true" # solo en desarrollo: enseña el contrato
+    volumes: ["./infra/local/ca/maquetador:/run/tls:ro"] # módulo 120: su certificado (MAQUETADOR_TLS_DIR=/run/tls)
     networks: [servicios] # solo la interna: ni internet ni los demás contenedores
     expose: ["50051"] # documenta el puerto; no lo publica
     # Lo mínimo para hacer PDF: sin escribir en su sistema de archivos (salvo /tmp, en memoria: la caché de

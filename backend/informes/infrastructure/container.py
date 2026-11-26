@@ -1,10 +1,10 @@
-# informes/infrastructure/container.py — composition root de los informes (módulos 88, 118 y 119)
+# informes/infrastructure/container.py — composition root de los informes (módulos 88, 118, 119 y 120)
 from django.conf import settings
 
 from core.infrastructure.cache.circuit_breaker import CircuitBreaker
 from core.infrastructure.clock.reloj_django import RelojDjango
 from core.infrastructure.database.unidad_de_trabajo_django import UnidadDeTrabajoDjango
-from core.infrastructure.identidad.fabrica import tokens_de_servicio
+from core.infrastructure.identidad.fabrica import tls_de_servicio, tokens_de_servicio
 from informes.application.generar_informe_use_case.generar_informe_use_case import GenerarInformeUseCase
 from informes.application.generar_informe_use_case.i_generar_informe_use_case import IGenerarInformeUseCase
 from informes.application.listar_hogares_sin_informe_use_case.i_listar_hogares_sin_informe_use_case import (
@@ -61,6 +61,7 @@ def _grpc(timeout: float | None) -> MaquetadorGrpc:
         # Módulo 119: quién llama. Sin la clave de gastos-backend, ImproperlyConfigured (no hay llamada sin identidad)
         tokens=tokens_de_servicio(),
         audiencia=settings.MAQUETADOR_AUDIENCIA,
+        tls=tls_de_servicio(),  # módulo 120: mTLS. Sin el certificado de gastos-backend, ImproperlyConfigured
         zona_horaria=settings.TIME_ZONE,  # ejercicio 2 del 118: la misma que usa el adapter local
     )
 
@@ -75,6 +76,7 @@ def estadisticas() -> IEstadisticasDelInforme | None:
         url,
         tokens=tokens_de_servicio(),
         audiencia=settings.ESTADISTICAS_AUDIENCIA,
+        tls=tls_de_servicio(),  # módulo 120: el endpoint interno solo se sirve con mTLS
         # Uno por destino: 5 fallos seguidos → 30 s sin llamarlo (los informes salen sin la sección, sin esperar)
         circuito=CircuitBreaker(f"estadisticas:{url}", umbral=5, enfriamiento=30, cuentan=(Transitorio,)),
         timeout=settings.INFORMES_ESTADISTICAS_TIMEOUT,

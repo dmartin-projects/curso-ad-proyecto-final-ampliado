@@ -17,13 +17,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system app && useradd --system --gid app --home /app app
 WORKDIR /app
-# XDG_CACHE_HOME: la caché de fontconfig (WeasyPrint) donde el usuario app puede escribir
+# XDG_CACHE_HOME: la caché de fontconfig (WeasyPrint) donde el usuario app puede escribir. MAQUETADOR_TLS_DIR (módulo
+# 120): su certificado, su clave y la CA, en un volumen de solo lectura (Compose); sin ellos el servicio no arranca
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 XDG_CACHE_HOME=/tmp/.cache \
-    MAQUETADOR_DIRECCION=0.0.0.0:50051
+    MAQUETADOR_DIRECCION=0.0.0.0:50051 MAQUETADOR_TLS_DIR=/run/tls
 COPY --from=builder --chown=app:app /app/.venv /app/.venv
 COPY --chown=app:app . /app
 USER app
 EXPOSE 50051
-# grpc.health.v1 del propio contenedor (maquetador/salud.py): SERVING o no
+# grpc.health.v1 del propio contenedor (maquetador/salud.py), por el puerto de la salud (127.0.0.1:50052, sin TLS)
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 CMD ["python", "-m", "maquetador.salud"]
 CMD ["python", "-m", "maquetador.grpc"]

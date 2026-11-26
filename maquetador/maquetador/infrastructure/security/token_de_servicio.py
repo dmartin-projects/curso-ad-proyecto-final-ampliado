@@ -8,8 +8,9 @@
 # Un token que no vale es UNAUTHENTICATED (y el servicer ni se entera); no poder comprobarlo (el JWKS no se puede
 # descargar y no hay claves conocidas), UNAVAILABLE. La salud (grpc.health.v1) queda libre: la consulta Docker.
 #
-# Sin TLS, el token viaja en claro por la red interna hasta el módulo 120 (mTLS). Pero, a diferencia de un secreto
-# compartido, caduca en 5 minutos, solo vale para este servicio y dice quién llama (client_id, a los logs).
+# A diferencia de un secreto compartido, caduca en 5 minutos, solo vale para este servicio y dice quién llama
+# (client_id, a los logs). Viaja dentro del mTLS (módulo 120), que además identifica la conexión
+# (certificado_de_cliente.py): las dos capas.
 import asyncio
 import logging
 

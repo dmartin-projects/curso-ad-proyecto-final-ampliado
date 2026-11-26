@@ -1,5 +1,6 @@
 """El proceso entero, como en el contenedor (módulo 118): `python -m maquetador.grpc`, su healthcheck
-(`python -m maquetador.salud`) y la parada con SIGTERM. Desde el 119, con el JWKS de un emisor de verdad (HTTP)."""
+(`python -m maquetador.salud`) y la parada con SIGTERM. Desde el 119, con el JWKS de un emisor de verdad (HTTP); desde
+el 120, con mTLS (sus archivos, los de la PKI de los tests) y la salud por su puerto sin TLS."""
 
 import os
 import signal
@@ -27,10 +28,12 @@ def salud(entorno) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, "-m", "maquetador.salud"], env=entorno, capture_output=True, text=True)
 
 
-def test_arranca_responde_y_para_con_sigterm(emisor):
+def test_arranca_responde_y_para_con_sigterm(emisor, pki):
     puerto = puerto_libre()
     entorno = os.environ | {
         "MAQUETADOR_DIRECCION": f"127.0.0.1:{puerto}",
+        "MAQUETADOR_DIRECCION_SALUD": f"127.0.0.1:{puerto_libre()}",
+        "MAQUETADOR_TLS_DIR": str(pki.maquetador),
         "MAQUETADOR_PROCESOS": "1",
         "MAQUETADOR_EMISOR": EMISOR,
         "MAQUETADOR_JWKS_URL": emisor.url,
@@ -43,7 +46,7 @@ def test_arranca_responde_y_para_con_sigterm(emisor):
             time.sleep(0.1)
         assert r.stdout == "maquetador: SERVING\n"
 
-        with grpc.insecure_channel(f"127.0.0.1:{puerto}") as canal:
+        with grpc.secure_channel(f"localhost:{puerto}", pki.clientes["gastos-backend"].credenciales()) as canal:
             llamada = pb_grpc.MaquetadorServiceStub(canal).MaquetarInforme(
                 peticion(datos_de_octubre()), timeout=20, metadata=AUTORIZADO
             )

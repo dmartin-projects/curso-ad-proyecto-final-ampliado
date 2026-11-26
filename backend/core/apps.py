@@ -23,6 +23,11 @@ class CoreConfig(AppConfig):
 
         configurar("gastos")
 
+        # Módulo 120: los días que le quedan al certificado de mTLS de gastos-backend (la alerta, a 14)
+        from .infrastructure.telemetry import caducidad_tls
+
+        caducidad_tls.registrar()
+
         # Módulo 85: los JWT de la SPA llevan `kid` (el TokenBackend de simplejwt, sustituido por el nuestro)
         from .infrastructure.security.token_backend_con_kid import TokenBackendConKid
 

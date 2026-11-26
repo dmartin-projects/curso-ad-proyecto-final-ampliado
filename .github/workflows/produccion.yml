@@ -33,7 +33,7 @@ jobs:
         run: |
           origen="sha-${GITHUB_SHA::7}"
           version="${GITHUB_REF_NAME#v}"
-          for nombre in backend estadisticas; do
+          for nombre in backend estadisticas maquetador; do # maquetador: módulo 120
             img="ghcr.io/$OWNER/gastos-$nombre"
             # Sin la imagen del commit, el commit no pasó por staging (o falló el CI): no se despliega
             docker buildx imagetools inspect "$img:$origen" > /dev/null \

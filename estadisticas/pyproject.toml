@@ -8,6 +8,7 @@ dependencies = [
     "boto3>=1.43",
     "certifi>=2025.1",
     "confluent-kafka>=2.16",
+    "cryptography>=46", # módulo 120: el certificado de cliente (su SAN) y la caducidad
     "fastapi>=0.159.1",
     "opentelemetry-exporter-otlp-proto-http>=1.45.1",
     "opentelemetry-instrumentation-fastapi>=0.66b1",
@@ -76,7 +77,7 @@ name = "estadisticas: cada capa solo importa las de debajo"
 type = "layers"
 containers = ["estadisticas"]
 layers = [
-    "api | consumidor | reconstruir | reintentar", # puntos de entrada del proceso (uvicorn, python -m)
+    "api | interno | consumidor | reconstruir | reintentar", # puntos de entrada del proceso (uvicorn, python -m)
     "infrastructure.api | infrastructure.consumer | infrastructure.cli", # adapters de entrada (HTTP, Kafka, línea de comandos)
     "infrastructure.container", # composition root: monta los use cases con los adapters de salida
     "infrastructure.telemetry", # adapter de salida (trazas) que instrumenta la base de datos

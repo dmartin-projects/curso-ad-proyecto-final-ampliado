@@ -1,5 +1,6 @@
 """El servidor gRPC de verdad, en un puerto libre de este equipo (módulo 118): deadlines, códigos de estado, load
-shedding, salud y reflection. El caso de uso, con el generador de verdad o con uno que tarda lo que el test quiera."""
+shedding, salud y reflection. El caso de uso, con el generador de verdad o con uno que tarda lo que el test quiera.
+Desde el 120, con mTLS: cada canal es el de gastos-backend (su certificado de la CA de los tests)."""
 
 import asyncio
 import threading
@@ -11,54 +12,20 @@ import pytest
 from grpc_health.v1 import health_pb2, health_pb2_grpc
 from grpc_reflection.v1alpha import reflection_pb2, reflection_pb2_grpc
 
-from maquetador.ajustes import Ajustes
-from maquetador.application.maquetar_informe_use_case.maquetar_informe_use_case import MaquetarInformeUseCase
-from maquetador.infrastructure.grpc.generado.gastos.maquetador.v1 import maquetador_pb2_grpc as pb_grpc
-from maquetador.infrastructure.grpc.servidor import SERVICIO, crear_servidor, marcar
+from maquetador.infrastructure.grpc.servidor import SERVICIO
 from maquetador.infrastructure.pdf.generador_weasyprint import GeneradorWeasyPrint
 from tests.fakes.datos import datos_de_octubre
 from tests.fakes.generador_fake import GeneradorFake
-from tests.fakes.reloj_fake import RelojFake
 from tests.infrastructure.conftest import (
     AUTORIZADO,
-    EMISOR,
-    GENERADO,
     autorizado,
     jwks,
     nueva_clave,
     texto_pdf,
     token,
-    validador,
 )
+from tests.infrastructure.grpc.conftest import maquetar
 from tests.infrastructure.grpc.peticion import peticion
-
-
-@pytest.fixture
-async def arrancar():
-    """await arrancar(generador, **ajustes) → un canal a un servidor nuevo, ya SERVING. Al acabar, todo se cierra."""
-    abiertos = []
-
-    async def _arrancar(generador, *, claves=None, **cambios):
-        base = {"direccion": "127.0.0.1:0", "tiempo_minimo": 0.0, "emisor": EMISOR, "jwks_url": "http://as.test/jwks"}
-        a = Ajustes(_env_file=None, **(base | cambios))
-        caso_de_uso = MaquetarInformeUseCase(generador=generador, reloj=RelojFake(GENERADO))
-        servidor, salud, puerto = crear_servidor(a, lambda: caso_de_uso, validador(claves))
-        await servidor.start()
-        await marcar(salud, health_pb2.HealthCheckResponse.SERVING)
-        canal = grpc.aio.insecure_channel(f"127.0.0.1:{puerto}")
-        abiertos.append((servidor, canal))
-        return canal
-
-    yield _arrancar
-    for servidor, canal in abiertos:
-        await canal.close()
-        await servidor.stop(None)
-
-
-async def maquetar(canal, p, *, metadata=AUTORIZADO, **kwargs) -> tuple[bytes, int]:
-    llamada = pb_grpc.MaquetadorServiceStub(canal).MaquetarInforme(p, metadata=metadata, **kwargs)
-    trozos = [r.trozo async for r in llamada]
-    return b"".join(trozos), len(trozos)
 
 
 async def test_el_pdf_llega_en_trozos(arrancar):
@@ -259,10 +226,12 @@ async def test_sin_el_jwks_y_sin_claves_conocidas_unavailable(arrancar):
 
 
 async def test_la_salud_no_pide_token(arrancar):
-    """La consulta el healthcheck de Docker (maquetador/salud.py), que no tiene credenciales."""
+    """La consulta el healthcheck de Docker (maquetador/salud.py), que no tiene credenciales: por su puerto, sin TLS
+    (y por el del servicio, con el certificado y sin token)."""
     canal = await arrancar(GeneradorFake())
-    r = await health_pb2_grpc.HealthStub(canal).Check(health_pb2.HealthCheckRequest(service=""), timeout=2)
-    assert r.status == health_pb2.HealthCheckResponse.SERVING
+    for c in (canal, arrancar.conectar(None)):
+        r = await health_pb2_grpc.HealthStub(c).Check(health_pb2.HealthCheckRequest(service=""), timeout=2)
+        assert r.status == health_pb2.HealthCheckResponse.SERVING
 
 
 async def test_reflection_pide_un_token_pero_no_el_scope(arrancar):

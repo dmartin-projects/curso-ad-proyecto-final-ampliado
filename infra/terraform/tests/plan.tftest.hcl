@@ -143,6 +143,10 @@ run "tickets" {
     error_message = "Los secretos no van en variables de entorno: los lee de SSM al arrancar"
   }
   assert {
+    condition     = aws_lambda_function.tickets["staging"].environment[0].variables.SSM_PREFIJO == "/gastos/staging/backend"
+    error_message = "Módulo 120: la Lambda lee los secretos de Django, en su prefijo de servicio (backend)"
+  }
+  assert {
     condition     = aws_sqs_queue.tickets["produccion"].visibility_timeout_seconds >= 6 * aws_lambda_function.tickets["produccion"].timeout
     error_message = "visibility timeout ≥ 6 × el timeout de la Lambda (si no, dos lecturas a la vez del mismo ticket)"
   }

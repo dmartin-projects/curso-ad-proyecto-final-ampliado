@@ -9,6 +9,9 @@ x-backend: &backend
   image: ghcr.io/${GHCR_OWNER}/gastos-backend:${VERSION:-latest}
   env_file: .env
   restart: unless-stopped
+  # Módulo 120: el certificado de cliente de gastos-backend (mTLS hacia el maquetador y estadísticas), de SSM
+  # (desplegar-desde-ssm.sh). Solo lectura; GASTOS_BACKEND_TLS_DIR=/run/tls es el valor por defecto de prod.py
+  volumes: ["./tls/backend:/run/tls:ro"]
   depends_on:
     redis: { condition: service_started }
     rabbitmq: { condition: service_healthy }
@@ -31,6 +34,7 @@ x-tras-migrar: &tras-migrar
 x-estadisticas: &estadisticas
   image: ghcr.io/${GHCR_OWNER}/gastos-estadisticas:${VERSION:-latest}
   restart: unless-stopped
+  env_file: .env.estadisticas # módulo 120: sus secretos (de /gastos/<entorno>/estadisticas/), y solo los suyos
   environment: &estadisticas-entorno
     DATABASE_URL: postgresql+psycopg://${ESTADISTICAS_DB_USUARIO}@${DB_HOST}:5432/${ESTADISTICAS_DB_USUARIO}
     DB_IAM: "true" # módulo 86: un token de IAM por conexión, con el rol de la EC2
@@ -224,6 +228,60 @@ services:
     deploy:
       resources:
         limits: { memory: 256m }
+
+  # Módulo 120: los endpoints para otros servicios (/estadisticas/v1/interno/), en su propio proceso, con mTLS: TLS y
+  # certificado de cliente obligatorio de la CA interna. Solo en la red interna (ni en `edge`, ni puertos publicados):
+  # Django lo llama en https://estadisticas-interno:8443 (INFORMES_ESTADISTICAS_URL, infra/entornos/)
+  estadisticas-interno:
+    <<: *estadisticas
+    environment:
+      <<: *estadisticas-entorno
+      OTEL_SERVICE_NAME: estadisticas-interno
+      INTERNO_HOST: 0.0.0.0
+      INTERNO_TLS_DIR: /run/tls
+    command: ["python", "-m", "estadisticas.interno"]
+    volumes: ["./tls/estadisticas:/run/tls:ro"]
+    expose: ["8443"]
+    healthcheck:
+      # El de la imagen es el de la API (http :8000). Aquí, que el puerto acepte conexiones: el handshake entero
+      # pediría un certificado de cliente que el healthcheck no tiene
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8443), 3).close()"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+    depends_on:
+      estadisticas-migrate: { condition: service_completed_successfully }
+    deploy:
+      resources:
+        limits: { memory: 192m }
+
+  # Módulo 120: el maquetador (PDF por gRPC, módulo 118), con mTLS. Solo en la red interna: ni Caddy ni Vercel lo
+  # ven. Su certificado, en ./tls/maquetador; su configuración, aquí; sus secretos (si los tiene), en .env.maquetador
+  maquetador:
+    image: ghcr.io/${GHCR_OWNER}/gastos-maquetador:${VERSION:-latest}
+    restart: unless-stopped
+    env_file: .env.maquetador
+    environment:
+      MAQUETADOR_EMISOR: ${OAUTH_ISSUER:?Falta OAUTH_ISSUER en .env} # el `iss` exacto de los tokens de servicio
+      MAQUETADOR_JWKS_URL: http://web:8000/api/oauth/.well-known/jwks.json # por la red interna
+      OTEL_ENABLED: ${OTEL_ENABLED:-false}
+      OTEL_SERVICE_NAME: maquetador
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+      OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-}
+    volumes: ["./tls/maquetador:/run/tls:ro"] # MAQUETADOR_TLS_DIR=/run/tls, el de la imagen
+    expose: ["50051"]
+    # Como en desarrollo (compose.servicios.yaml): sin escribir en su sistema de archivos (salvo /tmp), sin
+    # capabilities y con un tope de memoria
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits: { memory: 384m }
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
 
   estadisticas-consumidor: # hasta 3 réplicas (una por partición de gastos.movimientos)
     <<: *estadisticas

@@ -1,15 +1,20 @@
-# maquetador/infrastructure/grpc/servidor.py — el servidor gRPC (grpc.aio) y su arranque (módulo 118)
+# maquetador/infrastructure/grpc/servidor.py — el servidor gRPC (grpc.aio) y su arranque (módulos 118, 119 y 120)
 #
 # Tres servicios en el mismo puerto: el del maquetador, el de salud (grpc.health.v1: SERVING / NOT_SERVING, lo que
 # consultan el healthcheck de Docker, grpcurl o un balanceador) y, solo en desarrollo, reflection.
 #
-# Quién llama (módulo 119): un JWT de servicio en la metadata, comprobado con el JWKS del authorization server de Gastos
-# (infrastructure/security/token_de_servicio.py). Sin TLS todavía: el servicio va en una red interna de Docker y sin
-# puerto publicado, y mTLS (120) cifra el canal y autentica también la conexión.
+# Quién llama, en dos capas:
+# - la conexión (120): mTLS. El puerto solo habla TLS, y el handshake exige un certificado de cliente de nuestra CA
+#   (security/tls.py); después, que ese certificado sea de un cliente permitido (security/certificado_de_cliente.py);
+# - la llamada (119): un JWT de servicio en la metadata, comprobado con el JWKS del authorization server de Gastos
+#   (security/token_de_servicio.py), que viaja dentro del TLS.
+# Y un segundo puerto, sin TLS y solo en loopback, para el healthcheck del contenedor: por él no pasa nada más (el
+# interceptor del certificado rechaza cualquier otro método sin certificado).
 import asyncio
 import logging
 import signal
 from collections.abc import Callable
+from dataclasses import dataclass
 
 import grpc
 from grpc_health.v1 import health, health_pb2, health_pb2_grpc
@@ -21,26 +26,36 @@ from maquetador.infrastructure import container
 from maquetador.infrastructure.grpc.generado.gastos.maquetador.v1 import maquetador_pb2 as pb
 from maquetador.infrastructure.grpc.generado.gastos.maquetador.v1 import maquetador_pb2_grpc as pb_grpc
 from maquetador.infrastructure.grpc.maquetador_servicer import MaquetadorServicer
+from maquetador.infrastructure.security import tls
+from maquetador.infrastructure.security.certificado_de_cliente import CertificadoDeCliente
 from maquetador.infrastructure.security.token_de_servicio import TokenDeServicio
 from maquetador.infrastructure.security.validador_de_tokens import ValidadorDeTokens
-from maquetador.infrastructure.telemetry import telemetria
+from maquetador.infrastructure.telemetry import caducidad, telemetria
 
 logger = logging.getLogger(__name__)
 SERVICIO = pb.DESCRIPTOR.services_by_name["MaquetadorService"].full_name  # gastos.maquetador.v1.MaquetadorService
 PARADA = 10.0  # s: lo que se deja terminar a las llamadas en curso al parar (Docker espera 10 s antes de SIGKILL)
 
 
+@dataclass(frozen=True, slots=True)
+class Puertos:
+    servicio: int  # mTLS
+    salud: int  # sin TLS, en loopback
+
+
 def crear_servidor(
     a: Ajustes, maquetar: Callable[[], IMaquetarInformeUseCase], validador: ValidadorDeTokens | None = None
-) -> tuple[grpc.aio.Server, health.aio.HealthServicer, int]:
-    """El servidor montado y sin arrancar, con el puerto en el que escucha (con "…:0", uno libre: los tests).
-    `validador`: el de los tokens (por defecto, contra el JWKS de `a.jwks_url`; los tests pasan uno con sus claves)."""
+) -> tuple[grpc.aio.Server, health.aio.HealthServicer, Puertos]:
+    """El servidor montado y sin arrancar, con los puertos en los que escucha (con "…:0", uno libre: los tests).
+    `validador`: el de los tokens (por defecto, contra el JWKS de `a.jwks_url`; los tests pasan uno con sus claves).
+    Sin su certificado (a.tls_dir), no se monta: no hay un modo sin TLS."""
+    material = tls.leer(a.tls_dir)
     validador = validador or container.validador_de_tokens()
     servidor = grpc.aio.server(
         # Load shedding: con `concurrentes` llamadas en curso, la siguiente recibe RESOURCE_EXHAUSTED sin esperar
         maximum_concurrent_rpcs=a.concurrentes,
-        # Primero la traza (también la de una llamada rechazada) y después quién llama
-        interceptors=[*telemetria.interceptores(), TokenDeServicio(validador)],
+        # Primero la traza (también la de una llamada rechazada); después, quién se conecta y quién llama
+        interceptors=[*telemetria.interceptores(), CertificadoDeCliente(a.clientes), TokenDeServicio(validador)],
     )
     servicer = MaquetadorServicer(maquetar, tiempo_minimo=a.tiempo_minimo, trozo=a.trozo)
     pb_grpc.add_MaquetadorServiceServicer_to_server(servicer, servidor)
@@ -49,8 +64,11 @@ def crear_servidor(
     if a.reflection:
         nombres = (SERVICIO, health_pb2.DESCRIPTOR.services_by_name["Health"].full_name, reflection.SERVICE_NAME)
         reflection.enable_server_reflection(nombres, servidor)
-    puerto = servidor.add_insecure_port(a.direccion)
-    return servidor, salud, puerto
+    puertos = Puertos(
+        servicio=servidor.add_secure_port(a.direccion, tls.credenciales_de_servidor(material)),
+        salud=servidor.add_insecure_port(a.direccion_salud),  # el validador de Ajustes: solo loopback
+    )
+    return servidor, salud, puertos
 
 
 async def marcar(salud: health.aio.HealthServicer, estado) -> None:
@@ -61,10 +79,15 @@ async def marcar(salud: health.aio.HealthServicer, estado) -> None:
 async def servir(a: Ajustes) -> None:
     generador = container.generador()
     generador.calentar()  # los procesos del pool, con WeasyPrint ya importado: el primer PDF no paga el arranque
-    servidor, salud, puerto = crear_servidor(a, container.maquetar_informe)
+    servidor, salud, puertos = crear_servidor(a, container.maquetar_informe)
     await servidor.start()
     await marcar(salud, health_pb2.HealthCheckResponse.SERVING)
-    logger.info("Maquetador escuchando en el puerto %s (reflection: %s)", puerto, a.reflection)
+    logger.info(
+        "Maquetador escuchando en el puerto %s con mTLS (salud: %s; reflection: %s)",
+        puertos.servicio,
+        puertos.salud,
+        a.reflection,
+    )
 
     parar = asyncio.Event()
     for senal in (signal.SIGTERM, signal.SIGINT):
@@ -79,5 +102,6 @@ async def servir(a: Ajustes) -> None:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    telemetria.configurar("maquetador")
+    if telemetria.configurar("maquetador"):
+        caducidad.registrar(ajustes().tls_dir)  # los días que le quedan a su certificado (alerta a 14)
     asyncio.run(servir(ajustes()))

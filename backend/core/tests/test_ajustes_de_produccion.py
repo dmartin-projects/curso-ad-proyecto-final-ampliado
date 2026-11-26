@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from core.tests import pki
+
 BACKEND = Path(__file__).resolve().parents[2]
 COMUNES = {
     "DJANGO_SETTINGS_MODULE": "config.settings.prod",
@@ -80,13 +82,43 @@ def test_s3_compatible_fuera_de_aws_con_sus_claves():
     assert (a["s3"]["access_key"], a["s3"]["region_name"]) == ("ak", "auto")
 
 
-@pytest.mark.parametrize(
-    ("variable", "valor"),
-    [("INFORMES_MAQUETADOR", "grpc"), ("INFORMES_ESTADISTICAS_URL", "http://estadisticas-api:8000")],
-)
-def test_sin_tls_los_tokens_de_servicio_no_salen_en_produccion(variable, valor):
-    """Módulo 119: el JWT de servicio viajaría en claro por la red interna; las dos llamadas entran con mTLS (120)."""
-    entorno = {k: v for k, v in os.environ.items() if not k.startswith(("DJANGO_", "S3_", "DB_", "DATABASE_"))}
-    entorno |= COMUNES | {"DATABASE_URL": "postgresql://gastos@db/gastos", variable: valor}
-    salida = subprocess.run([sys.executable, "-c", LEER], cwd=BACKEND, env=entorno, capture_output=True, text=True)
-    assert salida.returncode != 0 and variable in salida.stderr
+def _arranca(**variables) -> subprocess.CompletedProcess:
+    entorno = {
+        k: v for k, v in os.environ.items() if not k.startswith(("DJANGO_", "S3_", "DB_", "DATABASE_", "GASTOS_"))
+    }
+    entorno |= COMUNES | {"DATABASE_URL": "postgresql://gastos@db/gastos"} | variables
+    return subprocess.run([sys.executable, "-c", LEER], cwd=BACKEND, env=entorno, capture_output=True, text=True)
+
+
+SERVICIOS = [
+    {"INFORMES_MAQUETADOR": "grpc"},
+    {"INFORMES_MAQUETADOR": "sombra"},
+    {"INFORMES_ESTADISTICAS_URL": "https://estadisticas-interno:8443"},
+]
+
+
+@pytest.mark.parametrize("variables", SERVICIOS, ids=["grpc", "sombra", "estadisticas"])
+def test_sin_el_certificado_de_gastos_backend_no_llama_a_otros_servicios(variables, tmp_path):
+    """Módulo 120: el maquetador y estadísticas, solo con mTLS. Sin los tres archivos, no arranca."""
+    (tmp_path / "ca.crt").write_text("x")
+    for directorio in ("/no/existe", str(tmp_path)):
+        salida = _arranca(GASTOS_BACKEND_TLS_DIR=directorio, **variables)
+        assert salida.returncode != 0 and "GASTOS_BACKEND_TLS_DIR" in salida.stderr
+    assert "faltan tls.crt, tls.key" in salida.stderr
+
+
+@pytest.mark.parametrize("variables", SERVICIOS, ids=["grpc", "sombra", "estadisticas"])
+def test_con_el_certificado_de_gastos_backend_si(variables):
+    assert _arranca(GASTOS_BACKEND_TLS_DIR=str(pki.directorio() / "backend"), **variables).returncode == 0
+
+
+def test_estadisticas_solo_por_https():
+    salida = _arranca(
+        GASTOS_BACKEND_TLS_DIR=str(pki.directorio() / "backend"),
+        INFORMES_ESTADISTICAS_URL="http://estadisticas-interno:8443",
+    )
+    assert salida.returncode != 0 and "INFORMES_ESTADISTICAS_URL: https://" in salida.stderr
+
+
+def test_sin_llamar_a_otros_servicios_no_hace_falta_el_certificado():
+    assert _arranca(GASTOS_BACKEND_TLS_DIR="/no/existe").returncode == 0

@@ -243,3 +243,30 @@ groups:
           - refId: C
             datasourceUid: __expr__
             model: { type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+  # Módulo 120: los certificados de mTLS (los de servicio duran 90 días; la CA, 5 años). Cada servicio exporta los
+  # suyos: gastos-backend (Beat), maquetador y estadisticas-interno
+  - orgId: 1
+    name: gastos-servicios
+    folder: Gastos
+    interval: 1h
+    rules:
+      - uid: certificado-caduca
+        title: Un certificado de mTLS caduca en menos de 14 días
+        condition: C
+        for: 0s # no es un pico: el número solo baja
+        annotations:
+          summary: "Al certificado {{ $labels.certificado }} ({{ $labels.tipo }}) le quedan {{ $values.A }} días"
+          description: "Rotar: infra/aws/subir-certificados.sh <entorno> y desplegar (runbook, «Rotar los certificados de mTLS»). Si es la CA: ejercicio 2 del 120"
+        labels: { severidad: critica }
+        noDataState: OK # sin dato: el servicio no está arrancado (ya avisan sus otras alertas)
+        execErrState: Error
+        data:
+          - refId: A
+            relativeTimeRange: { from: 3600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              expr: min by (certificado, tipo) (gastos_tls_dias_restantes)
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model: { type: threshold, expression: A, conditions: [{ evaluator: { type: lt, params: [14] } }] }

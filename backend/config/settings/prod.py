@@ -1,5 +1,7 @@
 """Producción (módulo 83): lo del módulo 67, con lo propio de este proyecto."""
 
+from pathlib import Path
+
 from django.core.exceptions import ImproperlyConfigured
 
 from .base import *  # noqa: F403
@@ -118,15 +120,20 @@ MAILERS = {
 # ── IA (módulo 74): sin clave no hay tickets; que falle al arrancar, no con el primer ticket ──
 IA_API_KEY = env("IA_API_KEY")
 
-# ── Informes (módulo 118): en producción, el PDF lo hace Django ──
-# Las llamadas al maquetador ya llevan un JWT de servicio (119), pero sin TLS ese token viaja en claro por la red
-# interna: el maquetador y la sección de estadísticas entran en producción con mTLS (120)
-if INFORMES_MAQUETADOR != "local":
-    raise ImproperlyConfigured("INFORMES_MAQUETADOR: en producción, local (el maquetador aún no tiene mTLS)")
-if INFORMES_ESTADISTICAS_URL:
-    raise ImproperlyConfigured(
-        "INFORMES_ESTADISTICAS_URL: en producción, vacía (el token de servicio no viaja sin TLS hasta el 120)"
-    )
+# ── Llamadas a los otros servicios (módulos 118-120): el maquetador y la sección de estadísticas del informe ──
+# Solo con mTLS: el certificado de gastos-backend (desplegar-desde-ssm.sh lo deja en tls/backend/ y compose.prod.yaml lo
+# monta en /run/tls). Sin él, ni el canal de gRPC ni el cliente HTTPS se pueden montar: que falle al arrancar, no con
+# el primer informe. Y estadísticas, por https:// (su listener interno): por http:// el token viajaría en claro
+GASTOS_BACKEND_TLS_DIR = env("GASTOS_BACKEND_TLS_DIR", default="/run/tls")
+if INFORMES_MAQUETADOR != "local" or INFORMES_ESTADISTICAS_URL:
+    _faltan = [n for n in ("ca.crt", "tls.crt", "tls.key") if not (Path(GASTOS_BACKEND_TLS_DIR) / n).is_file()]
+    if _faltan:
+        raise ImproperlyConfigured(
+            f"GASTOS_BACKEND_TLS_DIR={GASTOS_BACKEND_TLS_DIR}: faltan {', '.join(_faltan)}. Con INFORMES_MAQUETADOR="
+            f"{INFORMES_MAQUETADOR} o INFORMES_ESTADISTICAS_URL, Django llama a otros servicios con mTLS"
+        )
+if INFORMES_ESTADISTICAS_URL and not INFORMES_ESTADISTICAS_URL.startswith("https://"):
+    raise ImproperlyConfigured("INFORMES_ESTADISTICAS_URL: https:// (el listener interno de estadísticas, con mTLS)")
 
 # ── Logs en JSON (módulo 30) ──
 LOGGING["handlers"]["consola"]["formatter"] = "json"

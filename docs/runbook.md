@@ -117,6 +117,20 @@ Django llama al maquetador y a estadísticas como el cliente `gastos-backend`, c
 
 Los tokens ya emitidos no cambian: los firma el servidor (con la clave de OIDC), no el cliente. **Si la privada se filtró**, añade la nueva y retira la vieja en el acto (paso 3 justo después del 1, y despliega): mientras, quien la tenga podría pedir tokens de servicio (de 5 minutos).
 
+## Los certificados de mTLS (módulo 120)
+
+Cada servicio tiene su certificado de la CA interna del entorno (`gastos-backend`, `maquetador`, `estadisticas-interno`), de 90 días. La clave de la CA está cifrada con SOPS en `infra/secretos/ca-<entorno>.key` (solo con tu clave de age) y su certificado, público, en `infra/ca/<entorno>.crt`. La EC2 nunca tiene la clave de la CA.
+
+**La primera vez** (en tu Mac):
+
+1. `uv run infra/ca/crear.py ca --nombre "Gastos CA interna (produccion)" --salida /tmp/ca-produccion`
+2. `cp /tmp/ca-produccion/ca.crt infra/ca/produccion.crt` y `sops encrypt --filename-override infra/secretos/ca-produccion.key --input-type binary --output-type binary /tmp/ca-produccion/ca.key > infra/secretos/ca-produccion.key` (el override, para que se aplique la regla de `.sops.yaml` de ese nombre); después, `rm -rf /tmp/ca-produccion`. Commitea los dos.
+3. `infra/aws/subir-certificados.sh produccion` y desplegar.
+
+**Rotar** (la alerta «Un certificado de mTLS caduca en menos de 14 días» avisa; también si se filtra una clave de servicio): `infra/aws/subir-certificados.sh produccion` y desplegar. Emite certificados y claves nuevos para todos; `desplegar-desde-ssm.sh` los escribe en `tls/<servicio>/` y, como cambia la huella de cada `.env`, `docker compose up -d` recrea los contenedores afectados. Durante esos segundos, un proceso con el certificado viejo y otro con el nuevo se entienden: los dos son de la misma CA. Comprobar: `uv run infra/ca/crear.py caducidad tls/*/tls.crt` en la máquina.
+
+**Secretos por servicio:** `subir-secretos.sh` sube a `/gastos/<entorno>/<servicio>/` (`backend`, `maquetador`, `estadisticas`) y `desplegar-desde-ssm.sh` escribe `.env`, `.env.maquetador` y `.env.estadisticas`. Si el entorno viene del módulo 86 (parámetros en `/gastos/<entorno>/CLAVE`, sin servicio), sube los secretos con el script nuevo y borra los planos: `aws ssm get-parameters-by-path --path /gastos/<entorno>/ --query 'Parameters[].Name' --output text` (sin `--recursive`: solo los del primer nivel) y `aws ssm delete-parameters --names …`. La Lambda de los tickets ya los lee de `/gastos/<entorno>/backend` (Terraform: `apply`).
+
 ## Rotar la clave de los secretos TOTP (módulo 92)
 
 Los secretos de la verificación en dos pasos están cifrados en la base de datos con `MFA_CLAVES` (Fernet: cifra la primera, descifran todas). Una copia de la base de datos sin la clave no sirve para generar códigos. Para cambiarla, sin que nadie se quede fuera:

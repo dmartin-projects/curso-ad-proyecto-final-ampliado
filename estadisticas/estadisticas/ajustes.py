@@ -1,6 +1,7 @@
 # estadisticas/ajustes.py — configuración por variables de entorno (o un .env junto a pyproject.toml), con
 # pydantic-settings (módulo 85). Solo la leen el composition root y la infraestructura (módulo 89).
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -29,6 +30,14 @@ class Ajustes(BaseSettings):
     oauth_emisor: str = "http://localhost:8000/api/oauth"  # el `iss` exacto: OAUTH_ISSUER de Django
     oauth_jwks_url: str = "http://localhost:8000/api/oauth/.well-known/jwks.json"
     oauth_audiencia: str = "https://estadisticas.gastos.internal"  # el `resource` que pide Django: el `aud`
+    # Módulo 120: los endpoints internos se sirven SOLO en su listener, con mTLS (python -m estadisticas.interno): ni
+    # siquiera existen en la API pública (la de Caddy). Su certificado de servidor y las CA de confianza, en un
+    # directorio con ca.crt, tls.crt y tls.key (infra/ca/crear.py); sin él, el listener no arranca
+    interno_host: str = "127.0.0.1"
+    interno_puerto: int = 8443
+    interno_tls_dir: Path | None = None  # desarrollo: ../infra/local/ca/estadisticas; en la imagen, /run/tls
+    # Quién puede conectar (el SAN de su certificado de cliente), además de su token
+    interno_clientes: frozenset[str] = frozenset({"gastos-backend"})
     # Ejercicio 1 del 119: la introspección (RFC 7662) de las operaciones de alto riesgo. Sin URL, esas operaciones
     # no se hacen (503). Estadísticas pregunta como cliente `estadisticas` (scope introspection) con su secreto
     oauth_introspeccion_url: str = ""  # http://web:8000/api/oauth/introspect/

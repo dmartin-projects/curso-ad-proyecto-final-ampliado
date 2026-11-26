@@ -22,7 +22,7 @@ DATABASES = {}  # ni una consulta: si algo lo intentara, ImproperlyConfigured
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
 TICKETS_API_URL = env("TICKETS_API_URL", default="")  # el origen de la API: https://api.gastos.example.com
-SSM_PREFIJO = env("SSM_PREFIJO", default="")  # /gastos/produccion
+SSM_PREFIJO = env("SSM_PREFIJO", default="")  # /gastos/produccion/backend (módulo 120: los de Django)
 SECRETOS = ["IA_API_KEY", "TICKETS_LAMBDA_SECRETO"]
 if TICKETS_LAMBDA_AUTENTICACION == "oauth":  # noqa: F405 — ejercicio 3 del 119: su clave, no el secreto compartido
     SECRETOS = ["IA_API_KEY", "TICKETS_LAMBDA_CLAVE_OAUTH"]

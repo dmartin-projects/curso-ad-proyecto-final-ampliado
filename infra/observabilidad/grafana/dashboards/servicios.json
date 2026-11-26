@@ -1,0 +1,620 @@
+{
+  "uid": "gastos-servicios",
+  "title": "Gastos · servicios",
+  "tags": [
+    "gastos",
+    "servicios"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "editable": true,
+  "description": "Módulo 124: RED de cada camino entre servicios (gRPC, REST M2M y OBO, RabbitMQ, Kafka), breakers, DLQ y certificados. Las métricas, gastos.camino.{cliente,servidor}.duracion (red.py de cada servicio).",
+  "templating": {
+    "list": [
+      {
+        "name": "prometheus",
+        "label": "Métricas",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": {
+          "text": "Prometheus",
+          "value": "prometheus"
+        },
+        "hide": 0
+      },
+      {
+        "name": "loki",
+        "label": "Logs",
+        "type": "datasource",
+        "query": "loki",
+        "current": {
+          "text": "Loki",
+          "value": "loki"
+        },
+        "hide": 0
+      },
+      {
+        "name": "trabajo",
+        "label": "trabajo_id",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Quien llama (cliente): Django, el relay y el maquetador al contestar",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "title": "Rate: llamadas y mensajes por segundo, por camino",
+      "description": "R de RED. grpc: la vista previa; rest-m2m: el informe del día 1 en nombre de gastos-backend; rest-obo: la vista previa en nombre de la persona; amqp: encargos y respuestas; kafka: los eventos del outbox",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum by (gastos_camino) (rate(gastos_camino_cliente_duracion_seconds_count[$__rate_interval]))",
+          "legendFormat": "{{gastos_camino}}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 3,
+      "title": "Errors: proporción de fallos, por camino",
+      "description": "E de RED. La alerta salta por encima del 5 % durante 5 minutos (camino-errores)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum by (gastos_camino) (rate(gastos_camino_cliente_duracion_seconds_count{resultado=\"error\"}[$__rate_interval])) / sum by (gastos_camino) (rate(gastos_camino_cliente_duracion_seconds_count[$__rate_interval]))",
+          "legendFormat": "{{gastos_camino}}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.05
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 4,
+      "title": "Duration: p95, por camino",
+      "description": "D de RED, del lado de quien espera. En kafka es la latencia que mide librdkafka del envío a la confirmación del broker",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, gastos_camino) (rate(gastos_camino_cliente_duracion_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{gastos_camino}}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 5,
+      "title": "Errores por tipo (cliente)",
+      "description": "El código de gRPC, el estado HTTP o el motivo (circuito_abierto, token_rechazado…) en el intervalo elegido",
+      "type": "table",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "expr": "sum by (job, gastos_camino, gastos_destino, error_type) (increase(gastos_camino_cliente_duracion_seconds_count{resultado=\"error\"}[$__range]))",
+          "format": "table",
+          "instant": true,
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Circuit breakers abiertos",
+      "description": "1: Django no llama a ese destino (la vista previa contesta 503; el informe sale sin estadísticas). Alerta: más de 5 minutos",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 6,
+        "h": 7
+      },
+      "targets": [
+        {
+          "expr": "max by (circuito) (gastos_circuito_abierto)",
+          "legendFormat": "{{circuito}}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 7,
+      "title": "Mensajes en las DLQ",
+      "description": "RabbitMQ: las que mide cada servicio en su DLQ. Kafka: los mensajes aparcados por estadísticas",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 9,
+        "w": 6,
+        "h": 7
+      },
+      "targets": [
+        {
+          "expr": "max by (cola) (gastos_mensajeria_mensajes{cola=~\".*\\\\.dlq\"})",
+          "legendFormat": "{{cola}}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          }
+        },
+        {
+          "expr": "sum(increase(gastos_camino_servidor_duracion_seconds_count{gastos_camino=\"kafka\",error_type=\"aparcado\"}[$__range])) or vector(0)",
+          "legendFormat": "estadisticas.aparcados (en el intervalo)",
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 8,
+      "type": "row",
+      "title": "Quien atiende (servidor): maquetador, estadísticas y Django con las respuestas",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 9,
+      "title": "Rate, por servicio y camino",
+      "description": "",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum by (job, gastos_camino) (rate(gastos_camino_servidor_duracion_seconds_count[$__rate_interval]))",
+          "legendFormat": "{{job}} · {{gastos_camino}}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 10,
+      "title": "Errors, por servicio y camino",
+      "description": "Del lado del servidor también cuentan los 4xx: entre servicios propios, un 401 o un 403 es una mala configuración o un ataque",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 17,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum by (job, gastos_camino) (rate(gastos_camino_servidor_duracion_seconds_count{resultado=\"error\"}[$__rate_interval])) / sum by (job, gastos_camino) (rate(gastos_camino_servidor_duracion_seconds_count[$__rate_interval]))",
+          "legendFormat": "{{job}} · {{gastos_camino}}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.05
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 11,
+      "title": "Duration: p95, por servicio y operación",
+      "description": "La maquetación (MaquetarInforme y los encargos) tiene alerta a 5 s",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 17,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, job, gastos_operacion) (rate(gastos_camino_servidor_duracion_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{job}} · {{gastos_operacion}}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 12,
+      "title": "Rechazos de autenticación entre servicios",
+      "description": "Tiene que ser 0. Alerta con el primero (camino-autenticacion)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "expr": "sum by (job, gastos_camino, error_type) (increase(gastos_camino_servidor_duracion_seconds_count{error_type=~\"401|403|UNAUTHENTICATED|PERMISSION_DENIED\"}[5m]))",
+          "legendFormat": "{{job}} · {{gastos_camino}} · {{error_type}}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 13,
+      "title": "Retraso del consumidor de Kafka",
+      "description": "Módulo 85, ejercicio 2",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 25,
+        "w": 6,
+        "h": 7
+      },
+      "targets": [
+        {
+          "expr": "sum by (topic) (estadisticas_consumidor_retraso)",
+          "legendFormat": "{{topic}}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 14,
+      "title": "Días para caducar los certificados de mTLS",
+      "description": "Módulo 120. Alerta a 14 días",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${prometheus}"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 25,
+        "w": 6,
+        "h": 7
+      },
+      "targets": [
+        {
+          "expr": "min by (certificado) (gastos_tls_dias_restantes)",
+          "legendFormat": "{{certificado}}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "d",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 14
+              },
+              {
+                "color": "green",
+                "value": 30
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 15,
+      "type": "row",
+      "title": "Un trabajo de punta a punta",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 16,
+      "title": "Logs del trabajo (escríbelo arriba: el trabajo_id, el correlation_id de la cola)",
+      "description": "Django (la tarea, el relay, las respuestas) y el maquetador ponen el trabajo_id en cada log. Cada línea lleva su trace_id: «Ver la traza» abre Tempo",
+      "type": "logs",
+      "datasource": {
+        "type": "loki",
+        "uid": "${loki}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "expr": "{service_name=~\".+\"} | trabajo_id = \"$trabajo\"",
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${loki}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Ascending"
+      }
+    }
+  ]
+}

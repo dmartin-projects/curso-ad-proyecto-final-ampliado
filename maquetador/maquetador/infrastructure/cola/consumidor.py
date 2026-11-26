@@ -18,6 +18,11 @@
 #    por la clave del trabajo (application/atender_encargo_use_case).
 # Un error que no se espera (un fallo del código) devuelve el encargo a la cola: el delivery-limit de la quorum queue
 # lo acaba llevando a la DLQ si se repite.
+#
+# Lo que se ve desde fuera (módulo 124): el span de cada encargo, hijo del de la publicación del relay de Django (el
+# traceparent de las cabeceras), y el de la publicación de la respuesta, su hijo, cuyo traceparent viaja en las
+# cabeceras de la respuesta: Django la procesa en la misma traza. Los logs, con el trabajo_id (el correlation_id). Y
+# el RED de los dos lados: el encargo (servidor) y la respuesta (cliente), con red.py.
 import asyncio
 import logging
 import ssl
@@ -38,6 +43,8 @@ from maquetador.domain.exceptions.idioma_no_soportado_exception import IdiomaNoS
 from maquetador.domain.exceptions.subida_fallida_exception import SubidaFallidaException
 from maquetador.infrastructure.cola import mensajes
 from maquetador.infrastructure.security.firma_de_encargos import CABECERA, FirmaNoValidaException, VerificadorDeFirmas
+from maquetador.infrastructure.telemetry import red
+from maquetador.infrastructure.telemetry.registro import con_trabajo
 
 logger = logging.getLogger(__name__)
 tracer = trace.get_tracer("maquetador.cola")
@@ -126,17 +133,21 @@ class ConsumidorDeEncargos:
     # ── Un encargo ──
     async def procesar(self, m: AbstractIncomingMessage) -> str:
         madre = propagate.extract({k: str(v) for k, v in (m.headers or {}).items()})
-        with tracer.start_as_current_span(
-            f"process {ENCARGOS}",
-            context=madre,
-            kind=SpanKind.CONSUMER,
-            attributes={
-                "messaging.system": "rabbitmq",
-                "messaging.operation.type": "process",
-                "messaging.destination.name": ENCARGOS,
-                "messaging.message.id": m.message_id or "",
-                "messaging.message.conversation_id": m.correlation_id or "",
-            },
+        with (
+            con_trabajo(m.correlation_id),
+            red.medir(red.SERVIDOR, red.AMQP, m.type or "desconocido") as medida,
+            tracer.start_as_current_span(
+                f"process {ENCARGOS}",
+                context=madre,
+                kind=SpanKind.CONSUMER,
+                attributes={
+                    "messaging.system": "rabbitmq",
+                    "messaging.operation.type": "process",
+                    "messaging.destination.name": ENCARGOS,
+                    "messaging.message.id": m.message_id or "",
+                    "messaging.message.conversation_id": m.correlation_id or "",
+                },
+            ) as span,
         ):
             try:
                 resultado = await self._procesar(m)
@@ -144,6 +155,9 @@ class ConsumidorDeEncargos:
                 logger.exception("Encargo %s: error inesperado; vuelve a la cola", m.message_id)
                 await m.nack(requeue=True)
                 resultado = "devuelto"
+            span.set_attribute("gastos.resultado", resultado)
+            if resultado != "maquetado":  # dlq, reintento o devuelto: el encargo no salió a la primera
+                medida.error = resultado
         atendidos.add(1, {"resultado": resultado})
         return resultado
 
@@ -210,8 +224,25 @@ class ConsumidorDeEncargos:
         return None
 
     async def _contestar(self, m: AbstractIncomingMessage, tipo: str, cuerpo: bytes) -> None:
+        with (
+            red.medir(red.CLIENTE, red.AMQP, tipo, destino=m.reply_to),
+            tracer.start_as_current_span(
+                f"publish {m.reply_to}",
+                kind=SpanKind.PRODUCER,
+                attributes={
+                    "messaging.system": "rabbitmq",
+                    "messaging.operation.type": "publish",
+                    "messaging.destination.name": m.reply_to or "",
+                    "messaging.message.conversation_id": m.correlation_id or "",
+                    "gastos.mensaje.tipo": tipo,
+                },
+            ),
+        ):
+            await self._publicar_respuesta(m, tipo, cuerpo)
+
+    async def _publicar_respuesta(self, m: AbstractIncomingMessage, tipo: str, cuerpo: bytes) -> None:
         cabeceras = {"x-version-esquema": "1"}
-        propagate.inject(cabeceras)
+        propagate.inject(cabeceras)  # el traceparent del span de publicación: Django procesa la respuesta como su hija
         await self.respuestas[m.reply_to].publish(
             aio_pika.Message(
                 cuerpo,

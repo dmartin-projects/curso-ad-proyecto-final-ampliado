@@ -53,6 +53,7 @@ x-estadisticas: &estadisticas
     OTEL_ENABLED: ${OTEL_ENABLED:-false}
     OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
     OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-}
+    LOG_FORMAT: ${LOG_FORMAT:-texto} # módulo 124: json en producción, como Django (trace_id y span_id en cada línea)
   logging:
     driver: json-file
     options: { max-size: "10m", max-file: "3" }
@@ -298,6 +299,7 @@ services:
       OTEL_SERVICE_NAME: maquetador
       OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
       OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-}
+      LOG_FORMAT: ${LOG_FORMAT:-texto} # módulo 124: json en producción, con trace_id, span_id y trabajo_id
     volumes: ["./tls/maquetador:/run/tls:ro"] # MAQUETADOR_TLS_DIR=/run/tls, el de la imagen
     expose: ["50051"]
     # Como en desarrollo (compose.servicios.yaml): sin escribir en su sistema de archivos (salvo /tmp), sin
@@ -335,6 +337,7 @@ services:
       OTEL_SERVICE_NAME: maquetador-cola
       OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
       OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-}
+      LOG_FORMAT: ${LOG_FORMAT:-texto} # módulo 124: json en producción, con trace_id, span_id y trabajo_id
     volumes: ["./tls/maquetador/ca.crt:/run/tls/ca.crt:ro"] # solo la CA (la del broker); su clave de servidor, no
     healthcheck:
       disable: true # el de la imagen es el de gRPC

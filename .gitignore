@@ -8,3 +8,5 @@ infra/local/ca/
 infra/local/kafka/
 # Módulo 122: las contraseñas y las definiciones (con sus hashes) de RabbitMQ de desarrollo (uv run infra/rabbitmq/definiciones.py desarrollo)
 infra/local/rabbitmq/
+# Módulo 124: lo que deja el E2E entre servicios (las trazas del collector, los logs y las claves de usar y tirar)
+e2e-servicios/salida/

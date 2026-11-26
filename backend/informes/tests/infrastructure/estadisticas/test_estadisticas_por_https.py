@@ -34,12 +34,14 @@ class Interno:
 
     def __init__(self, tls: Path):
         self.clientes: list[str] = []
+        self.cabeceras: list[dict] = []  # las de cada petición (módulo 124: el traceparent)
         interno = self
 
         class Manejador(BaseHTTPRequestHandler):
             def do_GET(self):  # noqa: N802
                 sujeto = dict(x[0] for x in self.connection.getpeercert()["subject"])
                 interno.clientes.append(sujeto["commonName"])
+                interno.cabeceras.append({k.lower(): v for k, v in self.headers.items()})
                 cuerpo = json.dumps(RESUMEN).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")

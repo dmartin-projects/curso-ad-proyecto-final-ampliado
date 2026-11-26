@@ -3,6 +3,7 @@
 #
 # Mismas variables estándar que Django (OTEL_SERVICE_NAME, OTEL_EXPORTER_OTLP_ENDPOINT…) y el mismo collector: en
 # Grafana, una petición a Django y su procesamiento aquí aparecen en la misma traza.
+# Desde el 124, también las métricas RED (red.py) y los logs por OTLP, con el trace_id (a Loki, como los de Django).
 import logging
 import os
 
@@ -16,8 +17,9 @@ def activo() -> bool:
     return os.environ.get("OTEL_ENABLED", "").lower() in {"1", "true", "yes"}
 
 
-def configurar(servicio: str, *, exportador=None, lector_metricas=None) -> bool:
-    """Trazas y métricas por OTLP. `exportador` y `lector_metricas` solo para tests (en memoria)."""
+def configurar(servicio: str, *, exportador=None, lector_metricas=None, exportador_logs=None) -> bool:
+    """Trazas, métricas y logs por OTLP. `exportador`, `lector_metricas` y `exportador_logs`, solo para tests (en
+    memoria)."""
     global _configurado
     if _configurado:
         return True
@@ -35,6 +37,7 @@ def configurar(servicio: str, *, exportador=None, lector_metricas=None) -> bool:
 
         proveedor.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
     trace.set_tracer_provider(proveedor)
+    _logs_por_otlp(proveedor.resource, exportador_logs, en_pruebas=exportador is not None)
 
     # Métricas (módulo 85, ejercicio 2): se agregan en memoria y se envían cada OTEL_METRIC_EXPORT_INTERVAL ms
     from opentelemetry import metrics
@@ -64,3 +67,26 @@ def instrumentar_api(app) -> None:
         from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 
         FastAPIInstrumentor.instrument_app(app, excluded_urls="salud")
+
+
+def _logs_por_otlp(recurso, exportador_logs, *, en_pruebas: bool) -> None:
+    """Módulo 124: los logging.* del servicio también por OTLP (a Loki, como los de Django), con el trace_id y el
+    span_id de su span: en Grafana, de una traza a sus logs en los tres servicios. Los del propio SDK, no (con el
+    collector caído, cada aviso sería otro envío fallido). En los tests, solo con un exportador en memoria."""
+    if en_pruebas and exportador_logs is None:
+        return
+    from opentelemetry._logs import set_logger_provider
+    from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
+    from opentelemetry.sdk._logs.export import BatchLogRecordProcessor, SimpleLogRecordProcessor
+
+    logs = LoggerProvider(resource=recurso)
+    if exportador_logs is not None:
+        logs.add_log_record_processor(SimpleLogRecordProcessor(exportador_logs))
+    else:
+        from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
+
+        logs.add_log_record_processor(BatchLogRecordProcessor(OTLPLogExporter()))
+    set_logger_provider(logs)
+    manejador = LoggingHandler(level=logging.INFO, logger_provider=logs)
+    manejador.addFilter(lambda registro: not registro.name.startswith("opentelemetry"))
+    logging.getLogger().addHandler(manejador)

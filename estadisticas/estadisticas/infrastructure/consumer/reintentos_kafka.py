@@ -9,7 +9,6 @@
 # Se puede lanzar cuando se quiera: la proyección es idempotente por versión, así que un aparcado más viejo que lo
 # que ya hay se ignora. Lo que vuelva a fallar se aparca otra vez, al final del topic, y no se relee en esta pasada:
 # se lee hasta el final que había al empezar.
-import logging
 import time
 from datetime import UTC, datetime
 
@@ -20,6 +19,7 @@ from estadisticas.application.procesar_lote_use_case.dtos.procesar_lote_input_dt
 from estadisticas.application.shared.dtos.mensaje_input_dto import MensajeInputDTO
 from estadisticas.infrastructure import container
 from estadisticas.infrastructure.kafka.conexion import config_kafka
+from estadisticas.infrastructure.telemetry.registro import configurar_logs
 
 
 def a_mensaje_original(msg: Message) -> MensajeInputDTO:
@@ -89,5 +89,5 @@ def reintentar(espera_maxima: float = 30) -> int:
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    configurar_logs()  # módulo 124: texto o JSON (LOG_FORMAT), con el trace_id
     print(f"Reintentados {reintentar()} mensajes aparcados.")

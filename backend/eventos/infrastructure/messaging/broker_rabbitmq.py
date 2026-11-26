@@ -11,6 +11,9 @@
 # - con `user_id` = el usuario de la conexión. RabbitMQ comprueba que es el mismo (si no, cierra el canal: 406
 #   PRECONDITION_FAILED), así que quien consume sabe quién lo publicó sin firmar nada;
 # - persistente (delivery_mode 2), con las propiedades que puso quien lo encargó y la traza en las cabeceras.
+# Lo que se ve desde fuera (módulo 124): el span de publicación, hijo de la petición o la tarea que lo encargó (el
+# traceparent guardado con el mensaje en el outbox); el RED del camino (red.py), con la espera de la confirmación
+# incluida; y los logs, con el trabajo_id del mensaje (su correlation_id).
 import json
 
 from amqp.exceptions import AMQPError
@@ -19,6 +22,8 @@ from kombu.exceptions import KombuError, OperationalError
 from opentelemetry import context, propagate, trace
 from opentelemetry.trace import SpanKind
 
+from core.infrastructure.logging.correlacion import con_trabajo
+from core.infrastructure.telemetry import red
 from eventos.application.ports.i_broker import IBroker
 from eventos.domain.bo.evento_pendiente import EventoPendiente
 from eventos.domain.exceptions.publicacion_no_confirmada_exception import PublicacionNoConfirmadaException
@@ -54,19 +59,23 @@ class BrokerRabbitMQ(IBroker):
     def _uno(self, productor: Producer, p: EventoPendiente) -> None:
         m, props = p.mensaje, p.mensaje.propiedades
         madre = propagate.extract({"traceparent": p.traceparent}) if p.traceparent else context.Context()
-        with tracer.start_as_current_span(
-            f"publish {m.topic}",
-            context=madre,
-            kind=SpanKind.PRODUCER,
-            attributes={
-                "messaging.system": "rabbitmq",
-                "messaging.operation.type": "publish",
-                "messaging.destination.name": m.topic,
-                "messaging.rabbitmq.destination.routing_key": m.clave,
-                "messaging.message.id": props.get("message_id", ""),
-                "messaging.message.conversation_id": props.get("correlation_id", ""),
-                "gastos.comando.tipo": m.tipo,
-            },
+        with (
+            con_trabajo(props.get("correlation_id")),
+            red.medir(red.CLIENTE, red.AMQP, m.tipo, destino=m.topic),
+            tracer.start_as_current_span(
+                f"publish {m.topic}",
+                context=madre,
+                kind=SpanKind.PRODUCER,
+                attributes={
+                    "messaging.system": "rabbitmq",
+                    "messaging.operation.type": "publish",
+                    "messaging.destination.name": m.topic,
+                    "messaging.rabbitmq.destination.routing_key": m.clave,
+                    "messaging.message.id": props.get("message_id", ""),
+                    "messaging.message.conversation_id": props.get("correlation_id", ""),
+                    "gastos.comando.tipo": m.tipo,
+                },
+            ),
         ):
             cabeceras = dict(props.get("headers", {}))
             propagate.inject(cabeceras)  # traceparent del span de publicación: el maquetador cuelga de él

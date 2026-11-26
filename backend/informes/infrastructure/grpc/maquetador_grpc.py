@@ -7,6 +7,8 @@
 # - un circuit breaker por destino (el de core, en Redis: lo comparten web y workers), que deja de llamar a un
 #   maquetador caído en vez de esperar su deadline en cada petición;
 # - y los fallos traducidos a MaquetadorNoDisponibleException, que el resto de Django entiende.
+# La traza la propaga la instrumentación de gRPC (telemetria.py: el traceparent en la metadata); la duración y los
+# errores de cada llamada, las métricas RED (red.py, módulo 124).
 #
 # Quién llama, en dos capas (credenciales.py):
 # - la conexión (120): mTLS, con el certificado de cliente de gastos-backend, y el del maquetador comprobado con
@@ -28,6 +30,7 @@ from core.domain.exceptions.token_de_servicio_no_disponible_exception import Tok
 from core.infrastructure.cache.circuit_breaker import CircuitBreaker
 from core.infrastructure.cache.circuito_abierto_exception import CircuitoAbiertoException
 from core.infrastructure.identidad.tls_de_servicio import TlsDeServicio
+from core.infrastructure.telemetry import red
 from informes.application.ports.i_maquetador import IMaquetador
 from informes.domain.exceptions.maquetador_no_disponible_exception import MaquetadorNoDisponibleException
 from informes.domain.read_models.datos_del_informe import DatosDelInforme
@@ -112,10 +115,13 @@ class MaquetadorGrpc(IMaquetador):
 
     def pdf(self, datos: DatosDelInforme, idioma: str | None = None) -> bytes:
         peticion = a_peticion(datos, idioma, self.zona_horaria)
-        try:
-            return self.circuito.llamar(self._maquetar, peticion)
-        except CircuitoAbiertoException as e:  # falló hace poco: ni se intenta (ni se espera su deadline)
-            raise MaquetadorNoDisponibleException(f"{self.destino}: circuito abierto") from e
+        # Módulo 124: el RED del camino (red.py). El error, el código de gRPC de la llamada que falló
+        with red.medir(red.CLIENTE, red.GRPC, "MaquetarInforme", destino="maquetador") as medida:
+            try:
+                return self.circuito.llamar(self._maquetar, peticion)
+            except CircuitoAbiertoException as e:  # falló hace poco: ni se intenta (ni se espera su deadline)
+                medida.error = "circuito_abierto"
+                raise MaquetadorNoDisponibleException(f"{self.destino}: circuito abierto") from e
 
     def _maquetar(self, peticion: pb.MaquetarInformeRequest) -> bytes:
         limite = time.monotonic() + self.timeout  # el deadline de todo: también el intento con el token nuevo

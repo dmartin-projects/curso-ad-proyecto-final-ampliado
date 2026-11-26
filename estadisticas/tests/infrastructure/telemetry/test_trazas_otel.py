@@ -5,18 +5,14 @@ para esto no hacen falta ni Kafka ni PostgreSQL.
 """
 
 import pytest
-from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from estadisticas.infrastructure.telemetry import telemetria
 from estadisticas.infrastructure.telemetry.trazas_otel import TrazasOTel
-from tests.fakes.mundo import Mundo, lote, movimiento
+from tests.fakes.mundo import Mundo, lote, mensaje, movimiento
 
 
-@pytest.fixture(scope="module")
-def spans():
-    exportador = InMemorySpanExporter()
-    assert telemetria.configurar("estadisticas-test", exportador=exportador)
-    return exportador
+@pytest.fixture
+def spans(telemetria):
+    return telemetria._trazas  # el exportador en memoria (tests/conftest.py)
 
 
 def test_el_span_de_procesar_cuelga_del_de_publicar(spans):
@@ -30,3 +26,18 @@ def test_el_span_de_procesar_cuelga_del_de_publicar(spans):
     assert span.attributes["messaging.kafka.offset"] == 41
     assert span.attributes["messaging.kafka.message.key"] == "7"
     assert span.attributes["estadisticas.resultado"] == "guardado"
+
+
+def test_modulo_124_el_red_de_kafka_cuenta_lo_aparcado_como_error(spans, nuevas):
+    """Cuenta INTENTOS, como los spans: un lote con un venenoso se aplica deprisa, falla en él (se deshace entero)
+    y se repite con cuidado. El bueno sale dos veces; el venenoso, una con la excepción del primer intento y otra
+    aparcado."""
+    mundo = Mundo()
+    roto = mensaje("gastos.movimientos", "8", b"{no es json", 1, offset=42)  # nunca se podrá aplicar: aparcado
+    mundo.procesar_lote(trazas=TrazasOTel()).ejecutar(lote([movimiento(7, offset=41), roto]))
+    base = (("gastos.camino", "kafka"), ("gastos.operacion", "gastos.movimientos"))
+    assert nuevas() == {
+        (*base, ("resultado", "ok")): 2,
+        (("error.type", "_HayVenenososException"), *base, ("resultado", "error")): 1,
+        (("error.type", "aparcado"), *base, ("resultado", "error")): 1,
+    }

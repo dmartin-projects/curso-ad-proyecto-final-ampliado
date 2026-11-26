@@ -1,9 +1,10 @@
-# eventos/infrastructure/messaging/broker_kafka.py — IBroker con un Producer de confluent-kafka (módulos 85 y 88)
+# eventos/infrastructure/messaging/broker_kafka.py — IBroker con un Producer de confluent-kafka (módulos 85, 88 y 124)
 import json
 
 from opentelemetry import context, propagate, trace
 from opentelemetry.trace import SpanKind
 
+from core.infrastructure.telemetry import red
 from eventos.application.ports.i_broker import IBroker
 from eventos.domain.bo.evento_pendiente import EventoPendiente
 from eventos.domain.exceptions.publicacion_no_confirmada_exception import PublicacionNoConfirmadaException
@@ -30,6 +31,12 @@ class BrokerKafka(IBroker):
         def confirmado(error, mensaje):  # librdkafka la llama desde poll()/flush() con el resultado de cada envío
             if error is not None:
                 errores.append(error)
+            # Módulo 124: el RED del camino. La duración, la que mide librdkafka del produce() a la confirmación del
+            # broker (latency()): el envío es por lotes y en segundo plano, así que no hay otro «cuánto tardó»
+            red.registrar(
+                red.CLIENTE, red.KAFKA, "publish", mensaje.latency() or 0.0, destino=mensaje.topic(),
+                error=None if error is None else error.name(),
+            )  # fmt: skip
 
         for p in lote:
             m = p.mensaje

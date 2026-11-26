@@ -517,9 +517,13 @@ LOGGING = {
     },
     "formatters": {
         "texto": {"format": "{asctime} {levelname} {name} [{request_id}] [{traza}] {message}", "style": "{"},
+        # Módulo 124: con el span y el trabajo en curso, y los nombres de los otros servicios (trace_id, span_id). En
+        # el registro se siguen llamando traza y span: el log que sale por OTLP ya lleva su trace_id y su span_id, y
+        # un atributo con el mismo nombre los pisaría en Loki
         "json": {
             "()": "pythonjsonlogger.json.JsonFormatter",
-            "fmt": "%(asctime)s %(levelname)s %(name)s %(request_id)s %(traza)s %(message)s",
+            "fmt": "%(asctime)s %(levelname)s %(name)s %(request_id)s %(traza)s %(span)s %(trabajo_id)s %(message)s",
+            "rename_fields": {"traza": "trace_id", "span": "span_id"},
         },
     },
     "handlers": {

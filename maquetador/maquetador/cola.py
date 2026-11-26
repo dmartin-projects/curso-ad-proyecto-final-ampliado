@@ -11,6 +11,7 @@ from maquetador.ajustes import Ajustes, ajustes
 from maquetador.infrastructure import container
 from maquetador.infrastructure.cola.consumidor import ConsumidorDeEncargos, registrar_metrica
 from maquetador.infrastructure.telemetry import caducidad, telemetria
+from maquetador.infrastructure.telemetry.registro import configurar_logs
 
 
 async def servir(a: Ajustes) -> None:
@@ -36,7 +37,7 @@ async def servir(a: Ajustes) -> None:
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    configurar_logs()  # módulo 124: texto o JSON (LOG_FORMAT), con el trace_id y el trabajo_id
     if telemetria.configurar("maquetador-cola"):
         caducidad.registrar(ajustes().tls_dir)
     asyncio.run(servir(ajustes()))

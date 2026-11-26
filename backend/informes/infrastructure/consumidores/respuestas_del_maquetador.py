@@ -1,5 +1,5 @@
 # informes/infrastructure/consumidores/respuestas_del_maquetador.py — adapter de entrada: las respuestas del maquetador
-# por RabbitMQ (módulo 122)
+# por RabbitMQ (módulos 122 y 124)
 #
 # Lee la cola duradera gastos.informes.respuestas (el reply_to de los encargos) con el usuario gastos-respuestas, que
 # solo puede leer esa cola (y medir su DLQ). Por cada mensaje:
@@ -12,6 +12,10 @@
 # Un error transitorio (la base de datos, el almacenamiento) se reintenta AQUÍ, con espera, sin devolver el mensaje a la
 # cola: cada devolución cuenta para el delivery-limit de la quorum queue, y una caída larga de PostgreSQL mandaría
 # respuestas buenas a la DLQ.
+#
+# Y lo que se ve desde fuera (módulo 124): cada mensaje, un span CONSUMER hijo del de la publicación del maquetador (el
+# traceparent de sus cabeceras), así que el encargo, su maquetación y su respuesta salen en la misma traza; sus logs,
+# con el trabajo_id (el correlation_id); y el RED del camino del lado del que consume (red.py).
 import logging
 import threading
 import time
@@ -19,9 +23,12 @@ from collections.abc import Callable
 
 from django.db import DatabaseError
 from kombu import Consumer, Queue
-from opentelemetry import metrics
+from opentelemetry import metrics, propagate, trace
 from opentelemetry.metrics import Observation
+from opentelemetry.trace import SpanKind
 
+from core.infrastructure.logging.correlacion import con_trabajo
+from core.infrastructure.telemetry import red
 from informes.application.recibir_maquetacion_use_case.i_recibir_maquetacion_use_case import (
     IRecibirMaquetacionUseCase,
 )
@@ -29,6 +36,7 @@ from informes.infrastructure.cola import mensajes
 from informes.infrastructure.cola.nombres import COLA_RESPUESTAS, COLA_RESPUESTAS_DLQ, MAQUETADOR
 
 logger = logging.getLogger(__name__)
+tracer = trace.get_tracer("gastos.informes")
 medidor = metrics.get_meter("gastos.informes")
 recibidas = medidor.create_counter(
     "gastos.informes.respuestas", unit="{mensaje}", description="Respuestas del maquetador, por resultado"
@@ -54,7 +62,32 @@ class ConsumidorDeRespuestas:
 
     def procesar(self, mensaje) -> str:
         """Un mensaje, de principio a fin (ack o reject). Devuelve el resultado, para el log y la métrica."""
-        props = mensaje.properties
+        props, cabeceras = mensaje.properties, mensaje.headers or {}
+        madre = propagate.extract({k: str(v) for k, v in cabeceras.items()})
+        with (
+            tracer.start_as_current_span(
+                f"process {COLA_RESPUESTAS}",
+                context=madre,
+                kind=SpanKind.CONSUMER,
+                attributes={
+                    "messaging.system": "rabbitmq",
+                    "messaging.operation.type": "process",
+                    "messaging.destination.name": COLA_RESPUESTAS,
+                    "messaging.message.id": props.get("message_id") or "",
+                    "messaging.message.conversation_id": props.get("correlation_id") or "",
+                    "gastos.mensaje.tipo": props.get("type") or "",
+                },
+            ) as span,
+            con_trabajo(props.get("correlation_id")),
+            red.medir(red.SERVIDOR, red.AMQP, str(props.get("type") or "desconocido")) as medida,
+        ):
+            resultado = self._procesar(mensaje, props)
+            span.set_attribute("gastos.resultado", resultado)
+            if resultado in ("dlq", "devuelta"):
+                medida.error = resultado
+            return resultado
+
+    def _procesar(self, mensaje, props) -> str:
         if props.get("user_id") != self.emisor:
             return self._a_la_dlq(mensaje, f"publicado por {props.get('user_id')!r}, no por {self.emisor!r}")
         try:

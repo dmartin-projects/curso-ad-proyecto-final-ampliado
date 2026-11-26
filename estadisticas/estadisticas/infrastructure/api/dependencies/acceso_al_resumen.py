@@ -11,12 +11,16 @@
 #
 # El control de acceso mira el actor ACTUAL (el `act` de fuera) y la persona; los `act` de dentro (quién actuó antes)
 # solo van a la auditoría. RFC 8693 §4.1: los actores anteriores son informativos, no cuentan para decidir.
+#
+# Módulo 124: la identidad, también en la traza (atributos del span de la petición: client_id, la cadena de act y si
+# es en nombre de alguien; nunca el token) y en las métricas RED (el camino, rest-m2m o rest-obo, en request.state).
 import logging
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials
+from opentelemetry import trace
 
 from estadisticas.ajustes import Ajustes, ajustes
 from estadisticas.domain.repositories.i_membresia_query_service import IMembresiaQueryService
@@ -29,6 +33,7 @@ from estadisticas.infrastructure.api.dependencies.servicio_actual import (
     token_no_vale,
 )
 from estadisticas.infrastructure.security.token_de_servicio import EnNombreDe, ValidadorDeServicio
+from estadisticas.infrastructure.telemetry import red
 
 logger = logging.getLogger(__name__)
 SCOPE_DE_SERVICIO = "estadisticas:informes"
@@ -46,6 +51,7 @@ class Acceso:
 
 
 def acceso_al_resumen(
+    request: Request,
     hogar_id: int,
     credenciales: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     validador: Annotated[ValidadorDeServicio, Depends(container.validador_de_servicio)],
@@ -54,7 +60,15 @@ def acceso_al_resumen(
     sesiones: Annotated[ISesionCerradaQueryService, Depends(container.sesion_cerrada_query_service)],
 ) -> Acceso:
     llamante = quien_llama(credenciales, validador)
-    if not isinstance(llamante, EnNombreDe):
+    delegado = isinstance(llamante, EnNombreDe)
+    request.state.camino = red.REST_OBO if delegado else red.REST_M2M
+    span = trace.get_current_span()
+    span.set_attribute("gastos.camino", request.state.camino)
+    span.set_attribute("gastos.identidad.client_id", llamante.client_id)
+    span.set_attribute("gastos.identidad.en_nombre_de", delegado)
+    if delegado:
+        span.set_attribute("gastos.identidad.act", llamante.cadena)
+    if not delegado:
         exigir_scope(llamante.client_id, llamante.scopes, SCOPE_DE_SERVICIO)
         return Acceso(llamante.client_id, llamante.jti, llamante.client_id)
     # En nombre de una persona: el actor de ahora, y solo él

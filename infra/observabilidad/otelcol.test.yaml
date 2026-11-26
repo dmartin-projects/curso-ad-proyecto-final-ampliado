@@ -1,0 +1,33 @@
+# infra/observabilidad/otelcol.test.yaml — el collector del E2E entre servicios (módulo 124, compose.test.yaml)
+# El de desarrollo (otelcol.yaml) y, además, cada span en un archivo (una línea JSON de OTLP por lote): el test de los
+# tres caminos lee ahí la traza entera de cada uno, sin esperar a que Tempo la indexe.
+receivers:
+  otlp:
+    protocols:
+      grpc: { endpoint: 0.0.0.0:4317 }
+      http: { endpoint: 0.0.0.0:4318 }
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 400
+  batch: { timeout: 1s } # en el E2E, que no espere 200 ms × lotes llenos: cada segundo
+
+exporters:
+  otlp_grpc/tempo:
+    endpoint: tempo:4317
+    tls: { insecure: true }
+  otlp_http/loki:
+    endpoint: http://loki:3100/otlp
+  otlp_http/prometheus:
+    endpoint: http://prometheus:9090/api/v1/otlp
+    tls: { insecure: true }
+  file/trazas:
+    path: /salida/trazas.jsonl # el volumen ./e2e/salida (compose.test.yaml)
+    flush_interval: 1s
+
+service:
+  pipelines:
+    traces: { receivers: [otlp], processors: [memory_limiter, batch], exporters: [otlp_grpc/tempo, file/trazas] }
+    metrics: { receivers: [otlp], processors: [memory_limiter, batch], exporters: [otlp_http/prometheus] }
+    logs: { receivers: [otlp], processors: [memory_limiter, batch], exporters: [otlp_http/loki] }

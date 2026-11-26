@@ -194,3 +194,50 @@ def pki(tmp_path_factory) -> Pki:
         "gastos-backend-otra-clave": _cliente(ca.emitir(buena, backend), confianza),  # ejercicio 1: otra emisión
     }
     return Pki(directorio, clientes)
+
+
+# ── OpenTelemetry en memoria (módulo 124) ──
+class Telemetria:
+    """Lo que ha generado el código bajo prueba: spans, métricas y logs."""
+
+    def __init__(self, trazas, metricas, logs):
+        self._trazas, self._metricas, self._logs = trazas, metricas, logs
+
+    def spans(self, nombre=None):
+        return [s for s in self._trazas.get_finished_spans() if nombre is None or s.name == nombre]
+
+    def logs(self):
+        return [r.log_record for r in self._logs.get_finished_logs()]
+
+    def metrica(self, nombre) -> dict:
+        """{atributos (tupla ordenada): cuántas medidas} de un histograma; acumulativo en toda la sesión."""
+        datos = self._metricas.get_metrics_data()
+        valores = {}
+        for rm in datos.resource_metrics if datos else []:
+            for sm in rm.scope_metrics:
+                for m in sm.metrics:
+                    if m.name == nombre:
+                        for p in m.data.data_points:
+                            valores[tuple(sorted(p.attributes.items()))] = p.count
+        return valores
+
+
+@pytest.fixture(scope="session")
+def _telemetria_sesion():
+    # Los proveedores globales de OpenTelemetry se fijan UNA vez por proceso: el primer test que los pide los configura
+    from opentelemetry.sdk._logs.export import InMemoryLogRecordExporter
+    from opentelemetry.sdk.metrics.export import InMemoryMetricReader
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+    from maquetador.infrastructure.telemetry import telemetria
+
+    trazas, metricas, logs = InMemorySpanExporter(), InMemoryMetricReader(), InMemoryLogRecordExporter()
+    assert telemetria.configurar("maquetador-tests", exportador=trazas, lector=metricas, exportador_logs=logs)
+    return Telemetria(trazas, metricas, logs)
+
+
+@pytest.fixture
+def telemetria(_telemetria_sesion):
+    _telemetria_sesion._trazas.clear()
+    _telemetria_sesion._logs.clear()
+    return _telemetria_sesion

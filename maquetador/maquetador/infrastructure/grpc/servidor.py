@@ -1,4 +1,4 @@
-# maquetador/infrastructure/grpc/servidor.py — el servidor gRPC (grpc.aio) y su arranque (módulos 118, 119 y 120)
+# maquetador/infrastructure/grpc/servidor.py — el servidor gRPC (grpc.aio) y su arranque (módulos 118, 119, 120 y 124)
 #
 # Tres servicios en el mismo puerto: el del maquetador, el de salud (grpc.health.v1: SERVING / NOT_SERVING, lo que
 # consultan el healthcheck de Docker, grpcurl o un balanceador) y, solo en desarrollo, reflection.
@@ -26,12 +26,14 @@ from maquetador.infrastructure import container
 from maquetador.infrastructure.grpc.generado.gastos.maquetador.v1 import maquetador_pb2 as pb
 from maquetador.infrastructure.grpc.generado.gastos.maquetador.v1 import maquetador_pb2_grpc as pb_grpc
 from maquetador.infrastructure.grpc.maquetador_servicer import MaquetadorServicer
+from maquetador.infrastructure.grpc.metricas_red import MetricasRed
 from maquetador.infrastructure.security import tls
 from maquetador.infrastructure.security.certificado_de_cliente import CertificadoDeCliente
 from maquetador.infrastructure.security.token_de_servicio import TokenDeServicio
 from maquetador.infrastructure.security.token_ligado import TokenLigado
 from maquetador.infrastructure.security.validador_de_tokens import ValidadorDeTokens
 from maquetador.infrastructure.telemetry import caducidad, telemetria
+from maquetador.infrastructure.telemetry.registro import configurar_logs
 
 logger = logging.getLogger(__name__)
 SERVICIO = pb.DESCRIPTOR.services_by_name["MaquetadorService"].full_name  # gastos.maquetador.v1.MaquetadorService
@@ -58,6 +60,7 @@ def crear_servidor(
         # Primero la traza (también la de una llamada rechazada); después, quién se conecta y quién llama
         interceptors=[
             *telemetria.interceptores(),
+            MetricasRed(),  # módulo 124: duración y código de cada llamada, también de las rechazadas
             CertificadoDeCliente(a.clientes),
             TokenLigado(exigir=a.exigir_cnf),  # ejercicio 1 (RFC 8705): el token, de ESTA conexión
             TokenDeServicio(validador),
@@ -107,7 +110,7 @@ async def servir(a: Ajustes) -> None:
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    configurar_logs()  # módulo 124: texto o JSON (LOG_FORMAT), con el trace_id
     if telemetria.configurar("maquetador"):
         caducidad.registrar(ajustes().tls_dir)  # los días que le quedan a su certificado (alerta a 14)
     asyncio.run(servir(ajustes()))

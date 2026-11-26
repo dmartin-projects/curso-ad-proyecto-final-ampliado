@@ -1,0 +1,24 @@
+[project]
+name = "e2e-servicios"
+version = "1.0"
+description = "Módulo 124: el E2E de los tres caminos entre servicios (gRPC, REST M2M y OBO, RabbitMQ) y Kafka"
+requires-python = ">=3.13"
+dependencies = []
+
+[dependency-groups]
+dev = ["httpx>=0.28", "pypdfium2>=5.14", "pytest>=9.1", "ruff>=0.17"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra -p no:cacheprovider"
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

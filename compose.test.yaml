@@ -1,0 +1,17 @@
+# compose.test.yaml — la infraestructura del E2E entre servicios (módulo 124), sobre la de desarrollo:
+#   docker compose -p gastos-e2e -f compose.yaml -f compose.eventos.yaml -f compose.observabilidad.yaml \
+#     -f compose.test.yaml up -d --wait rabbitmq kafka s3 collector tempo prometheus loki
+#   (y los usuarios y ACLs de Kafka: uv run infra/kafka/aprovisionar.py aplicar --desde infra/local/kafka)
+#   uv run --project e2e-servicios python e2e-servicios/procesos.py --y-probar
+#
+# RabbitMQ (TLS, un usuario por servicio), Kafka (SASL_SSL, ACLs) y el S3 son los de compose.yaml y
+# compose.eventos.yaml, con la CA y las contraseñas de desarrollo (infra/local/): la misma seguridad que producción. La
+# observabilidad, la de compose.observabilidad.yaml, con otro collector: el de otelcol.test.yaml, que además escribe
+# cada span en e2e-servicios/salida/trazas.jsonl (ahí mira el test cada traza, sin esperar a que Tempo la indexe).
+# Los servicios (Django, el maquetador, estadísticas) los arranca procesos.py como procesos de este equipo.
+services:
+  collector:
+    volumes: !override
+      - ./infra/observabilidad/otelcol.test.yaml:/etc/otelcol/config.yaml:ro
+      - ./e2e-servicios/salida:/salida # trazas.jsonl
+    user: "${E2E_UID:-1000}:${E2E_GID:-1000}" # el archivo, de quien lanza el E2E (la imagen corre como 10001)

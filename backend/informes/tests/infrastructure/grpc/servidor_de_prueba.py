@@ -28,13 +28,15 @@ class MaquetadorDePrueba(pb_grpc.MaquetadorServiceServicer):
         self.autorizaciones: list[str | None] = []  # la cabecera authorization de cada una
         self.rechaza: set[str] = set()  # las cabeceras authorization que responde con UNAUTHENTICATED
         self.identidades: list[list[str]] = []  # las del certificado de cliente de cada una (el SAN)
+        self.metadatos: list[dict] = []  # la metadata entera de cada una (módulo 124: el traceparent)
         self._lock = threading.Lock()
 
     def MaquetarInforme(self, request, context):  # noqa: N802 — el nombre del RPC
         with self._lock:
             self.peticiones.append(request)
             self.deadlines.append(context.time_remaining())
-            autorizacion = dict(context.invocation_metadata()).get("authorization")
+            self.metadatos.append(dict(context.invocation_metadata()))
+            autorizacion = self.metadatos[-1].get("authorization")
             self.autorizaciones.append(autorizacion)
             self.identidades.append([i.decode() for i in context.peer_identities() or ()])
             fallo = self.fallos.pop(0) if self.fallos else None

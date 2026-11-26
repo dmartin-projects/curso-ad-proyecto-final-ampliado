@@ -242,6 +242,57 @@ jobs:
       - name: Contrato de Pact de los encargos al día (módulo 122; lo escribe el maquetador, que los consume)
         run: git diff --exit-code -- ../contratos/pacts
 
+  e2e-servicios: # módulo 124: los tres caminos entre servicios de punta a punta, con la seguridad de producción
+    runs-on: ubuntu-latest
+    needs: [backend, maquetador, estadisticas] # el más caro: solo si cada servicio ya pasa sus tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: "**/uv.lock"
+      - name: Sistema (WeasyPrint, para el maquetador)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
+      - name: La CA, las contraseñas de RabbitMQ y de Kafka de desarrollo
+        run: |
+          uv run infra/ca/crear.py desarrollo
+          uv run infra/rabbitmq/definiciones.py desarrollo
+          uv run infra/kafka/aprovisionar.py desarrollo
+      - name: La infraestructura del E2E (compose.test.yaml), los usuarios y las ACLs de Kafka y las bases de datos
+        run: |
+          mkdir -p e2e-servicios/salida
+          export E2E_UID=$(id -u) E2E_GID=$(id -g)
+          docker compose -p gastos-e2e -f compose.yaml -f compose.eventos.yaml -f compose.observabilidad.yaml \
+            -f compose.test.yaml up -d --wait db redis rabbitmq kafka s3 collector tempo prometheus loki
+          uv run infra/kafka/aprovisionar.py aplicar --desde infra/local/kafka
+          docker compose -p gastos-e2e -f compose.yaml exec -T db createdb -U gastos gastos_e2e
+      - name: Los entornos de cada servicio
+        run: for d in backend maquetador estadisticas e2e-servicios; do (cd $d && uv sync --locked); done
+      - name: E2E (los servicios como procesos de este runner, contra la infraestructura de Docker)
+        run: uv run --project e2e-servicios python e2e-servicios/procesos.py --y-probar
+      - name: Las trazas y los logs, si algo falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: e2e-servicios, path: e2e-servicios/salida, retention-days: 7 }
+
+  ejemplo-bff: # módulo 124: el ejemplo del Backend for Frontend (fuera de Gastos: docs/ejemplos/bff)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docs/ejemplos/bff
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: docs/ejemplos/bff/uv.lock
+      - run: uv sync --locked
+      - name: Lint, formato y tests
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run pytest
+
   contratos: # módulo 118: los .proto, con buf (su imagen de Docker: nada que instalar)
     runs-on: ubuntu-latest
     steps:

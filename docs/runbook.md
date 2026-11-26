@@ -193,6 +193,85 @@ RabbitMQ habla **solo TLS** (5671, el certificado `rabbitmq` de la CA interna, e
 - **Firmar los encargos (ejercicio 1)**: `INFORMES_FIRMAR_ENCARGOS=true` en Django y, en el maquetador, `MAQUETADOR_FIRMANTES` (el `gastos-backend.jwks.json` del 119, montado de solo lectura) y `MAQUETADOR_EXIGIR_FIRMA=true`. Primero el maquetador (que compruebe sin exigir), después Django (que firme) y por último exigir. Rotar la clave de gastos-backend (más arriba) obliga a poner también la nueva en ese JWKS antes de firmar con ella.
 - **El certificado del broker** caduca como los demás: lo mide Beat en el handshake (`gastos_tls_dias_restantes{certificado="rabbitmq"}`, la misma alerta). Rotar = `subir-certificados.sh` y desplegar: cambia la huella de `.env.rabbitmq` y el broker se recrea (unos segundos sin RabbitMQ: los encargos esperan en el outbox, Celery y los consumidores reconectan).
 
+## Parte 9: el primer despliegue con los servicios (módulos 118-124)
+
+Lo que hay que hacer una vez por entorno, en este orden, la primera vez que se despliega una versión con la Parte 9 (cada paso tiene su apartado arriba; aquí solo el orden y la comprobación):
+
+1. **La CA y los certificados** («Los certificados de mTLS», «La primera vez»): `infra/ca/<entorno>.crt` y `infra/secretos/ca-<entorno>.key` commiteados y `infra/aws/subir-certificados.sh <entorno>`.
+2. **Los secretos por servicio en SSM.** `infra/aws/subir-secretos.sh <entorno>` sube a `/gastos/<entorno>/<servicio>/` (`backend`, `maquetador`, `estadisticas`, `relay`, `respuestas`, `kafka-admin`…). Si el entorno viene del módulo 86, quedan los planos (`/gastos/<entorno>/CLAVE`, sin servicio): `aws ssm get-parameters-by-path --path /gastos/<entorno>/ --query 'Parameters[].Name' --output text` (sin `--recursive`: solo el primer nivel), compáralos con `infra/secretos/plantilla.env` y bórralos con `aws ssm delete-parameters --names …`; después, `terraform apply` (la Lambda de los tickets lee de `/gastos/<entorno>/backend`). Hasta borrarlos no pasa nada: `desplegar-desde-ssm.sh` ya no los lee, pero un secreto viejo olvidado en SSM es un secreto de más.
+3. **La clave de gastos-backend** (módulo 119): `uv run python manage.py generar_clave_de_servicio --jwks gastos-backend.jwks.json` en tu máquina; la línea `GASTOS_BACKEND_CLAVE_OAUTH=…`, con `sops edit infra/secretos/<entorno>.env`, y `subir-secretos.sh` otra vez.
+4. **Kafka y RabbitMQ con los volúmenes vacíos** («Kafka: usuarios, ACLs y certificado» y «RabbitMQ: usuarios, colas y DLQ», «El primer despliegue»).
+5. **Desplegar** (`git tag` o, a mano, `VERSION=… ./infra/desplegar.sh`).
+6. **Registrar gastos-backend en el authorization server** (una vez; la base de datos lo guarda):
+
+   ```bash
+   dc cp gastos-backend.jwks.json web:/tmp/gastos-backend.jwks.json
+   dc exec web python manage.py crear_cliente_oauth "Gastos (backend)" --tipo servicio --client-id gastos-backend \
+     --scopes "maquetador:maquetar estadisticas:informes" \
+     --audiencia https://maquetador.gastos.internal=maquetador:maquetar \
+     --audiencia https://estadisticas.gastos.internal=estadisticas:informes \
+     --intercambio https://estadisticas.gastos.internal=gastos:leer --jwks /tmp/gastos-backend.jwks.json
+   ```
+
+   (si ya existía del 119, solo la política: «La vista previa en nombre de la persona»). Hasta este paso, Django no consigue sus tokens de servicio (el authorization server no conoce a gastos-backend: lo dice el log de `web`), así que la vista previa falla (el maquetador no se llama sin token) y los informes salen por la cola, pero sin la sección de estadísticas.
+7. **Comprobar**: `dc ps` (todo `Up`; `maquetador`, `maquetador-cola`, `estadisticas-interno`, `relay` e `informes-respuestas` incluidos); una vista previa desde la web (con la sección «El día de la semana con más gasto»); pedir un informe y que llegue; en Grafana, el panel «Gastos · servicios» con tráfico en los cinco caminos (`grpc`, `rest-obo`, `rest-m2m`, `amqp`, `kafka`) y las alertas de `gastos-caminos` en verde.
+
+## Parte 9: las rotaciones
+
+Cada una tiene su apartado arriba; todas se hacen sin cortes, en dos o tres despliegues:
+
+| Qué | Cuándo | Dónde |
+|---|---|---|
+| La clave de gastos-backend (`private_key_jwt`) | Una vez al año, o si se filtra | «Rotar la clave de gastos-backend» |
+| La clave de los ID tokens y de los tokens de servicio (el JWKS) | Una vez al año, o si se filtra | «Rotar la clave de los ID tokens» (la misma clave firma los JWT de servicio y los del token exchange) |
+| Los certificados de mTLS | 90 días (la alerta avisa a 14) | «Los certificados de mTLS», «Rotar» |
+| La CA interna | 5 años, o si se filtra su clave | «Cambiar de CA sin cortes» |
+| Las contraseñas de Kafka | Si se filtran, o con la persona que las conocía | «Kafka: rotar una contraseña sin cortes» |
+| Las contraseñas de RabbitMQ | Ídem | «RabbitMQ: usuarios, colas y DLQ» (las definiciones se reimportan en cada despliegue) |
+
+## Parte 9: cuando algo falla entre servicios
+
+**Seguir una petición o un informe.** Cada respuesta de Django lleva su `trace_id` en la cabecera `traceresponse` (y su `X-Request-ID`). En Grafana, Tempo con ese `trace_id` enseña la traza entera, con los tres servicios: la vista previa (Django → maquetador por gRPC, Django → estadísticas en nombre de la persona), el informe (la tarea → estadísticas en nombre de gastos-backend → el relay → `maquetador.encargos` → el maquetador → `gastos.informes.respuestas` → Django) y un movimiento (Django → el relay → Kafka → estadísticas). Un informe puede cruzar varias trazas (un reintento del barrido es otra ejecución): lo que las une es el `trabajo_id`, que va en los logs de Django y del maquetador. En el panel «Gastos · servicios», «Un trabajo de punta a punta»; en Loki, `{service_name=~".+"} | trabajo_id = "<trabajo>"`. En la máquina, los logs son JSON con los mismos campos: `dc logs maquetador-cola | grep '"trabajo_id": "<trabajo>"'`.
+
+### Un circuit breaker abierto
+
+La alerta «Un circuit breaker lleva abierto más de 5 minutos» (`gastos_circuito_abierto{circuito}`): Django ha dejado de llamar a ese destino porque falló cinco veces seguidas, y lo vuelve a probar cada 30 segundos. Mientras, con `circuito="maquetador"` la vista previa contesta 503 (pedir el informe sigue funcionando: va por la cola) y con `circuito="estadisticas"` los informes salen sin la sección, con la nota. No hay que cerrarlo a mano: se cierra solo con la primera llamada de prueba que sale bien. Lo que hay que mirar es el destino:
+
+- `dc ps maquetador estadisticas-interno` y sus logs: ¿arrancado? ¿sin memoria (`OOMKilled` en `docker inspect`)?
+- El motivo exacto de los fallos, en el panel «Errores por tipo (cliente)»: `UNAVAILABLE` (no contesta, o el handshake de mTLS no termina: el certificado), `DEADLINE_EXCEEDED` o `RESOURCE_EXHAUSTED` (no da abasto: la ráfaga del día 1 o un proceso atascado), `502`/`503`/`504` o `ConnectError` en estadísticas.
+- Si es el certificado («Los certificados de mTLS»): `openssl x509 -in tls/<servicio>/tls.crt -noout -enddate` en la máquina.
+- Para forzar que Django lo pruebe ya (después de arreglarlo): `dc exec web python manage.py shell -c "from django.core.cache import cache; cache.delete_many(['cb:maquetador:maquetador:50051:abierto'])"` (el nombre, `cb:<circuito>:<destino>:abierto`; en estadísticas, `cb:estadisticas:<INFORMES_ESTADISTICAS_URL>:abierto`).
+
+### Un servicio rechaza la identidad de otro
+
+La alerta «Un servicio rechaza la identidad de otro» (`401`/`403` en estadísticas, `UNAUTHENTICATED`/`PERMISSION_DENIED` en el maquetador): entre servicios propios, el primero ya es un incidente o una mala configuración. El motivo está en el log del que rechaza (por `trace_id`): un token de otra audiencia o de otro emisor (`OAUTH_ISSUER` distinto en Django y en el servicio), un `kid` que el JWKS ya no publica (una rotación con un paso saltado), un certificado de otro servicio (el SAN), o un scope que la política del cliente no da (`crear_cliente_oauth`, `intercambios_de_cliente`). Si nadie ha cambiado nada, puede ser alguien probando desde dentro de la red: guarda los logs antes de que roten.
+
+### Un camino con errores o lento
+
+«Falla más del 5 % de las llamadas de un camino» y «La maquetación va lenta»: en «Gastos · servicios», qué camino, qué servicio y qué código. Para la maquetación lenta, `docker stats` del maquetador (CPU: cada PDF son 1-2 s de un núcleo; memoria: el tope es 384 MB) y, el día 1, la cola de encargos (`dc exec rabbitmq rabbitmqctl list_queues -p /servicios name messages consumers`): con la ráfaga, los encargos esperan; no se pierden.
+
+### Eventos aparcados en Kafka
+
+«Estadísticas ha aparcado eventos de Kafka»: un evento que estadísticas no puede aplicar (mal formado, de un esquema que no entiende) está en `estadisticas.aparcados`, con el motivo en sus cabeceras; los demás siguen. Arreglado el motivo (normalmente, una versión de estadísticas), `dc run --rm estadisticas-consumidor python -m estadisticas.reintentar`. Los de RabbitMQ, en «RabbitMQ: usuarios, colas y DLQ».
+
+## Parte 9: memoria y coste
+
+Medido en el E2E entre servicios (`e2e-servicios/`, módulo 124), con un proceso de cada, en marcha y después de los tres caminos. Los procesos de Python, con los ajustes de desarrollo; los brokers y la observabilidad, en Docker:
+
+| Proceso | RSS | Tope en `compose.prod.yaml` |
+|---|---|---|
+| `web` (gunicorn + 1 worker de uvicorn) | 380 MB | — (3 workers en producción) |
+| `worker` (Celery, 1 hijo) | 627 MB | 1 GB |
+| `relay`, `informes-respuestas` | 324 MB, 331 MB | 256 MB cada uno |
+| `maquetador` (gRPC, 1 proceso de PDF), `maquetador-cola` | 246 MB, 229 MB | 384 MB cada uno |
+| `estadisticas-interno`, `-api`, `-consumidor` | 126 MB, 131 MB, 118 MB | — |
+| RabbitMQ | 112 MB | — |
+| Kafka (heap de 512 MB) | 688 MB | — |
+
+**Ojo con `relay` e `informes-respuestas`:** con los ajustes de desarrollo, cargar Django (con el asistente y todas las apps) ocupa unos 300 MB, por encima de su tope de 256 MB. En producción la imagen no trae lo de desarrollo, pero hay que medirlo en el primer despliegue (`docker stats --no-stream`) antes de fiarse del tope: un proceso que choca con su tope muere (`OOMKilled`) y Docker lo reinicia en bucle (el outbox no pierde nada, pero no publica).
+
+**Coste en AWS: 0 $ más.** Ni ALB, ni NAT, ni MSK, ni Private CA, ni Secrets Manager: todo va en la EC2 y en el clúster de Aurora que ya existen, y SSM Parameter Store estándar no cobra. Lo que sube es la memoria de la `m7i-flex.large` (8 GB, a 0,107 $/h mientras existe): los procesos nuevos de la Parte 9 (`maquetador`, `maquetador-cola`, `informes-respuestas` y `estadisticas-interno`) suman unos 0,93 GB medidos por entorno (1,15 GB con sus topes), el doble con staging. Antes de encender staging con la Parte 9, `free -m` en la máquina con producción en marcha: si no quedan 1,2 GB libres, no cabe.
+
 ## Rotar la clave de los secretos TOTP (módulo 92)
 
 Los secretos de la verificación en dos pasos están cifrados en la base de datos con `MFA_CLAVES` (Fernet: cifra la primera, descifran todas). Una copia de la base de datos sin la clave no sirve para generar códigos. Para cambiarla, sin que nadie se quede fuera:

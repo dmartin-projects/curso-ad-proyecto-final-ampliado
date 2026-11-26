@@ -6,6 +6,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from confluent_kafka import KafkaError
 
 from conftest import CuentaFactory
 from core.domain.vo.actor import Actor
@@ -27,6 +28,19 @@ from finanzas.infrastructure import container as finanzas
 pytestmark = pytest.mark.django_db
 
 
+class MensajeEnviado:
+    """Lo que confluent_kafka pasa a on_delivery: el topic y la latencia (del produce a la confirmación)."""
+
+    def __init__(self, topic):
+        self._topic = topic
+
+    def topic(self):
+        return self._topic
+
+    def latency(self):
+        return 0.004
+
+
 class ProductorFalso:
     """Lo mínimo de confluent_kafka.Producer: guarda los mensajes y confirma (o no) al hacer flush()."""
 
@@ -35,14 +49,14 @@ class ProductorFalso:
 
     def produce(self, topic, key, value, headers, on_delivery):
         self.mensajes.append({"topic": topic, "key": key, "value": value, "headers": dict(headers)})
-        self._pendientes.append(on_delivery)
+        self._pendientes.append((on_delivery, MensajeEnviado(topic)))
 
     def poll(self, timeout):
         return 0
 
     def flush(self, timeout=None):
-        for avisar in self._pendientes:
-            avisar("broker caído" if self.falla else None, None)
+        for avisar, mensaje in self._pendientes:
+            avisar(KafkaError(KafkaError._TRANSPORT) if self.falla else None, mensaje)
         self._pendientes = []
         return 0
 
@@ -164,3 +178,22 @@ def test_contra_kafka_de_verdad(tres_eventos, nombres, usuario_kafka, kafka, set
     assert len({m.partition() for m in leidos}) == 1  # misma clave → las tres en la MISMA partición
     assert leidos[0].offset() < leidos[1].offset() < leidos[2].offset()  # y en orden
     assert leidos[2].value() is None  # el tombstone llega como valor nulo
+
+
+def test_modulo_124_el_red_del_camino_de_kafka(tres_eventos, telemetria):
+    """Una medida por mensaje, con la latencia que da librdkafka (del produce a la confirmación) y el topic."""
+
+    def de_kafka():
+        return {
+            k: v[0]
+            for k, v in telemetria.metrica("gastos.camino.cliente.duracion").items()
+            if ("gastos.camino", "kafka") in k
+        }
+
+    antes = de_kafka()
+    with pytest.raises(PublicacionNoConfirmadaException):
+        relay.publicar_lote(ProductorFalso(falla=True))
+    relay.publicar_lote(ProductorFalso())
+    nuevas = {k: n - antes.get(k, 0) for k, n in de_kafka().items() if n != antes.get(k, 0)}
+    base = (("gastos.camino", "kafka"), ("gastos.destino", MOVIMIENTOS), ("gastos.operacion", "publish"))
+    assert nuevas == {(*base, ("resultado", "ok")): 3, (("error.type", "_TRANSPORT"), *base, ("resultado", "error")): 3}

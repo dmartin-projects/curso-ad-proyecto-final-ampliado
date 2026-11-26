@@ -25,6 +25,7 @@ from estadisticas.infrastructure import container
 from estadisticas.infrastructure.kafka.conexion import config_kafka
 from estadisticas.infrastructure.messaging.aparcados_kafka import comprobar_topic
 from estadisticas.infrastructure.telemetry import telemetria
+from estadisticas.infrastructure.telemetry.registro import configurar_logs
 
 logger = logging.getLogger("estadisticas.consumidor")
 
@@ -136,7 +137,7 @@ def ejecutar(parar: threading.Event, consumidor: Consumer | None = None) -> None
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    configurar_logs()  # módulo 124: texto o JSON (LOG_FORMAT), con el trace_id
     telemetria.configurar("estadisticas-consumidor")
     parar = threading.Event()
     for senal in (signal.SIGTERM, signal.SIGINT):

@@ -1,4 +1,4 @@
-# informes/infrastructure/container.py — composition root de los informes (módulos 88, 118, 119, 120, 122 y 123)
+# informes/infrastructure/container.py — composition root de los informes (módulos 88, 118, 119, 120, 122, 123 y 124)
 from django.conf import settings
 
 from core.domain.vo.credencial_de_persona import CredencialDePersona
@@ -8,6 +8,7 @@ from core.infrastructure.database.unidad_de_trabajo_django import UnidadDeTrabaj
 from core.infrastructure.identidad.auth_de_servicio import AuthDeServicio
 from core.infrastructure.identidad.auth_delegada import AuthDelegada
 from core.infrastructure.identidad.fabrica import tls_de_servicio, tokens_de_servicio, tokens_delegados
+from core.infrastructure.telemetry import red
 from eventos.infrastructure import container as eventos
 from informes.application.barrer_encargos_use_case.barrer_encargos_use_case import BarrerEncargosUseCase
 from informes.application.barrer_encargos_use_case.i_barrer_encargos_use_case import IBarrerEncargosUseCase
@@ -74,15 +75,25 @@ def maquetador(*, timeout: float | None = None, sombra: bool = True) -> IMaqueta
     raise ValueError(f"INFORMES_MAQUETADOR={settings.INFORMES_MAQUETADOR!r}: local, grpc, sombra o cola")
 
 
+def circuito_del_maquetador(destino: str) -> CircuitBreaker:
+    """Uno por destino: un maquetador caído no abre el circuito de otro. 5 fallos seguidos → 30 s sin llamarlo. El
+    nombre es la clave en Redis: la métrica de su estado (metrics/metricas_circuitos.py) lee el mismo."""
+    return CircuitBreaker(
+        f"maquetador:{destino}", umbral=5, enfriamiento=30, cuentan=(MaquetadorNoDisponibleException,)
+    )
+
+
+def circuito_de_estadisticas(url: str) -> CircuitBreaker:
+    """Uno por destino: 5 fallos seguidos → 30 s sin llamarlo (los informes salen sin la sección, sin esperar)."""
+    return CircuitBreaker(f"estadisticas:{url}", umbral=5, enfriamiento=30, cuentan=(Transitorio,))
+
+
 def _grpc(timeout: float | None) -> MaquetadorGrpc:
     destino = settings.MAQUETADOR_GRPC_DESTINO
     return MaquetadorGrpc(
         destino,
         timeout=timeout or settings.MAQUETADOR_GRPC_TIMEOUT,
-        # Uno por destino: un maquetador caído no abre el circuito de otro. 5 fallos seguidos → 30 s sin llamarlo
-        circuito=CircuitBreaker(
-            f"maquetador:{destino}", umbral=5, enfriamiento=30, cuentan=(MaquetadorNoDisponibleException,)
-        ),
+        circuito=circuito_del_maquetador(destino),
         # Módulo 119: quién llama. Sin la clave de gastos-backend, ImproperlyConfigured (no hay llamada sin identidad)
         tokens=tokens_de_servicio(),
         audiencia=settings.MAQUETADOR_AUDIENCIA,
@@ -103,15 +114,15 @@ def estadisticas(en_nombre_de: CredencialDePersona | None = None) -> IEstadistic
         return None
     audiencia = settings.ESTADISTICAS_AUDIENCIA
     if en_nombre_de is None:
-        auth = AuthDeServicio(tokens_de_servicio(), audiencia, SCOPES_DE_SERVICIO)
+        auth, camino = AuthDeServicio(tokens_de_servicio(), audiencia, SCOPES_DE_SERVICIO), red.REST_M2M
     else:
-        auth = AuthDelegada(tokens_delegados(), en_nombre_de, audiencia, SCOPES_EN_NOMBRE_DE)
+        auth, camino = AuthDelegada(tokens_delegados(), en_nombre_de, audiencia, SCOPES_EN_NOMBRE_DE), red.REST_OBO
     return EstadisticasPorHttp(
         url,
         auth=auth,
+        camino=camino,  # módulo 124: las métricas RED, por identidad
         tls=tls_de_servicio(),  # módulo 120: el endpoint interno solo se sirve con mTLS
-        # Uno por destino: 5 fallos seguidos → 30 s sin llamarlo (los informes salen sin la sección, sin esperar)
-        circuito=CircuitBreaker(f"estadisticas:{url}", umbral=5, enfriamiento=30, cuentan=(Transitorio,)),
+        circuito=circuito_de_estadisticas(url),
         timeout=settings.INFORMES_ESTADISTICAS_TIMEOUT,
     )
 

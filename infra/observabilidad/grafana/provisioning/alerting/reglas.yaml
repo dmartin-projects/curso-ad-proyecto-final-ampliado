@@ -298,3 +298,113 @@ groups:
           - refId: C
             datasourceUid: __expr__
             model: { type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+  # Módulo 124: los caminos entre servicios, con las métricas RED de los tres (gastos.camino.{cliente,servidor}.duracion,
+  # red.py de cada uno) y el estado de los circuit breakers. Lo de antes no se repite aquí: los mensajes en las DLQ de
+  # RabbitMQ (rabbitmq-dlq), los certificados (certificado-caduca) y el retraso de estadísticas (estadisticas-retraso)
+  - orgId: 1
+    name: gastos-caminos
+    folder: Gastos
+    interval: 1m
+    rules:
+      - uid: camino-errores
+        title: Falla más del 5 % de las llamadas de un camino entre servicios
+        condition: C
+        for: 5m
+        annotations:
+          summary: "El camino {{ $labels.gastos_camino }} falla en el {{ humanizePercentage $values.A.Value }} de las llamadas"
+          description: "Panel «Gastos · servicios», «Errores por tipo (cliente)»: el código o el motivo. Runbook, «Parte 9: cuando algo falla entre servicios»"
+        labels: { severidad: aviso }
+        noDataState: OK # sin tráfico no hay errores
+        execErrState: Error
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              expr: sum by (gastos_camino) (rate(gastos_camino_cliente_duracion_seconds_count{resultado="error"}[5m])) / sum by (gastos_camino) (rate(gastos_camino_cliente_duracion_seconds_count[5m]))
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model: { type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [0.05] } }] }
+      - uid: camino-autenticacion
+        title: Un servicio rechaza la identidad de otro (401, 403, UNAUTHENTICATED, PERMISSION_DENIED)
+        condition: C
+        for: 0s # entre servicios propios no hay rechazos «normales»: el primero es una mala configuración o un ataque
+        annotations:
+          summary: "{{ $labels.job }} rechaza llamadas por {{ $labels.gastos_camino }}: {{ $labels.error_type }}"
+          description: "El motivo exacto, en los logs de {{ $labels.job }} (por trace_id). Token: audiencia, emisor o clave del JWKS; certificado: CA o SAN. Runbook, «Parte 9: cuando algo falla entre servicios»"
+        labels: { severidad: critica }
+        noDataState: OK
+        execErrState: Error
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              expr: sum by (job, gastos_camino, error_type) (increase(gastos_camino_servidor_duracion_seconds_count{error_type=~"401|403|UNAUTHENTICATED|PERMISSION_DENIED"}[10m]))
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model: { type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+      - uid: maquetacion-lenta
+        title: La maquetación va lenta (p95 > 5 s)
+        condition: C
+        for: 10m
+        annotations:
+          summary: "El p95 de {{ $labels.gastos_camino }} en el maquetador es de {{ $values.A }} s"
+          description: "Por gRPC hay una persona esperando la vista previa (su deadline es de 8 s). Mira la memoria y la CPU del maquetador y los encargos en cola (la ráfaga del día 1)"
+        labels: { severidad: aviso }
+        noDataState: OK
+        execErrState: Error
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              expr: histogram_quantile(0.95, sum by (le, gastos_camino) (rate(gastos_camino_servidor_duracion_seconds_bucket{job=~"maquetador.*",gastos_camino=~"grpc|amqp"}[10m])))
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model: { type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [5] } }] }
+      - uid: circuito-abierto
+        title: Un circuit breaker lleva abierto más de 5 minutos
+        condition: C
+        for: 5m
+        annotations:
+          summary: "Django no llama a {{ $labels.circuito }} desde hace más de 5 minutos"
+          description: "Abierto un rato es el breaker haciendo su trabajo; tanto, el destino está caído. Runbook, «Parte 9: cuando algo falla entre servicios», «Un circuit breaker abierto»"
+        labels: { severidad: critica }
+        noDataState: OK # sin dato: Beat no exporta (ya avisan otras alertas)
+        execErrState: Error
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model:
+              # max_over_time: entre dos aperturas el circuito pasa unos segundos semiabierto (vale 0) y el «for» se
+              # reiniciaría con cada llamada de prueba que falla
+              expr: max by (circuito) (max_over_time(gastos_circuito_abierto[2m]))
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model: { type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+      - uid: kafka-aparcados
+        title: Estadísticas ha aparcado eventos de Kafka
+        condition: C
+        for: 0s # un evento aparcado no se aplica solo: alguien tiene que mirarlo
+        annotations:
+          summary: "{{ $values.A }} evento(s) aparcados en estadisticas.aparcados en la última hora"
+          description: "python -m estadisticas.reintentar (módulo 85). El motivo, en la cabecera del mensaje aparcado"
+        labels: { severidad: aviso }
+        noDataState: OK
+        execErrState: Error
+        data:
+          - refId: A
+            relativeTimeRange: { from: 3600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              expr: sum(increase(gastos_camino_servidor_duracion_seconds_count{gastos_camino="kafka",error_type="aparcado"}[1h]))
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model: { type: threshold, expression: A, conditions: [{ evaluator: { type: gt, params: [0] } }] }

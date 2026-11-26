@@ -46,6 +46,8 @@ infra/              Caddyfile, csp.mjs, desplegar.sh, backup.sh (módulos 83 y 8
 compose.yaml        infraestructura de desarrollo: PostgreSQL, Redis, RabbitMQ, S3 (RustFS), Mailpit, un proveedor OIDC falso (91)
 compose.prod.yaml   un entorno de la VM: producción o staging (módulos 83 y 86); compose.edge.yaml: Caddy (86)
 docs/               runbook.md (operar producción, módulos 83 y 86), arquitectura.md (estructura hexagonal y convenciones, módulos 87-92)
+docs/ejemplos/bff/  un Backend for Frontend pequeño y ejecutable, fuera de Gastos: el navegador sin tokens (módulo 124)
+e2e-servicios/      el E2E entre servicios: gRPC, REST M2M y OBO, RabbitMQ y Kafka, con sus trazas (módulo 124)
 .github/workflows/  ci.yml (tests, E2E, lint-imports); preview, staging y producción (módulo 86)
 .devcontainer/      el entorno de desarrollo: Python, uv, Node, Pango, Tesseract y Playwright en un contenedor (módulo 00)
 ```

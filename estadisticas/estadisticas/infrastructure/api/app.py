@@ -5,7 +5,9 @@
 # - crear_app: la API pública (la de Angular, detrás de Caddy), con el JWT de la SPA;
 # - crear_app_interna (módulo 120): los endpoints para otros servicios, solo con mTLS (python -m estadisticas.interno).
 #   En la pública ni existen: una ruta que no está no se puede publicar por error.
-from fastapi import Depends, FastAPI
+import time
+
+from fastapi import Depends, FastAPI, Request
 
 from estadisticas.ajustes import ajustes
 from estadisticas.domain.exceptions.mes_mal_formado_exception import MesMalFormadoException
@@ -16,7 +18,7 @@ from estadisticas.infrastructure.api.v1.routers import interno_router
 from estadisticas.infrastructure.api.v2.router import router as v2
 from estadisticas.infrastructure.metrics import caducidad
 from estadisticas.infrastructure.metrics.retraso_consumidor import registrar_metrica
-from estadisticas.infrastructure.telemetry import telemetria
+from estadisticas.infrastructure.telemetry import red, telemetria
 
 
 def crear_app() -> FastAPI:
@@ -38,6 +40,30 @@ def crear_app() -> FastAPI:
     return app
 
 
+async def medir_camino(request: Request, call_next):
+    """Módulo 124: el RED de los endpoints internos, del lado del servidor. El camino lo pone la dependencia que sabe
+    quién llama (rest-m2m o rest-obo); si la petición no llega a ella (sin certificado, sin token), «rest». Un 4xx
+    también cuenta como error: entre servicios propios, un 401 o un 403 es una mala configuración o un ataque."""
+    inicio = time.perf_counter()
+    estado, error = 500, None
+    try:
+        respuesta = await call_next(request)
+        estado = respuesta.status_code
+        return respuesta
+    except Exception as e:
+        error = type(e).__name__
+        raise
+    finally:
+        ruta = request.scope.get("route")
+        red.registrar(
+            red.SERVIDOR,
+            getattr(request.state, "camino", "rest"),
+            getattr(ruta, "path", "sin-ruta"),
+            time.perf_counter() - inicio,
+            error=error or (str(estado) if estado >= 400 else None),
+        )
+
+
 def crear_app_interna() -> FastAPI:
     """Los endpoints internos (/estadisticas/v1/interno/…): cada petición, de una conexión con el certificado de un
     cliente permitido (la dependencia del router) y con su token de servicio (la de cada endpoint)."""
@@ -50,5 +76,6 @@ def crear_app_interna() -> FastAPI:
         interno_router.router, prefix="/estadisticas/v1", dependencies=[Depends(cliente_con_certificado)]
     )
     app.add_exception_handler(MesMalFormadoException, mes_mal_formado)
+    app.middleware("http")(medir_camino)
     telemetria.instrumentar_api(app)
     return app

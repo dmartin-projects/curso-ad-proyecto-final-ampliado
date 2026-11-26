@@ -3,11 +3,14 @@
 #
 # Las mismas variables estándar (OTEL_SERVICE_NAME, OTEL_EXPORTER_OTLP_ENDPOINT…) y el mismo collector que Django: el
 # interceptor de gRPC lee el traceparent de la metadata, y la vista previa y su maquetación salen en la misma traza.
-# Y métricas (módulo 120): las de caducidad de su certificado (caducidad.py).
+# Y métricas (módulo 120): las de caducidad de su certificado (caducidad.py). Desde el 124, las RED (red.py) y los logs
+# por OTLP, con el trace_id (a Loki, como los de Django).
 import logging
 import os
 
 from opentelemetry import trace
+
+from maquetador.infrastructure.telemetry.registro import ConTrabajo
 
 logger = logging.getLogger(__name__)
 _configurado = False
@@ -17,8 +20,9 @@ def activo() -> bool:
     return os.environ.get("OTEL_ENABLED", "").lower() in {"1", "true", "yes"}
 
 
-def configurar(servicio: str, *, exportador=None, lector=None) -> bool:
-    """Trazas y métricas por OTLP. `exportador` (trazas) y `lector` (métricas) solo para tests (en memoria)."""
+def configurar(servicio: str, *, exportador=None, lector=None, exportador_logs=None) -> bool:
+    """Trazas, métricas y logs por OTLP. `exportador` (trazas), `lector` (métricas) y `exportador_logs`, solo para
+    tests (en memoria)."""
     global _configurado
     if _configurado:
         return True
@@ -46,6 +50,7 @@ def configurar(servicio: str, *, exportador=None, lector=None) -> bool:
 
         proveedor.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
     trace.set_tracer_provider(proveedor)
+    _logs_por_otlp(proveedor.resource, exportador_logs, en_pruebas=exportador is not None)
     _configurado = True
     logger.info("OpenTelemetry activo")
     return True
@@ -58,3 +63,27 @@ def interceptores() -> list:
     from opentelemetry.instrumentation.grpc import aio_server_interceptor
 
     return [aio_server_interceptor()]
+
+
+def _logs_por_otlp(recurso, exportador_logs, *, en_pruebas: bool) -> None:
+    """Módulo 124: los logging.* del servicio también por OTLP (a Loki, como los de Django), con el trace_id y el
+    span_id de su span: en Grafana, de una traza a sus logs en los tres servicios. Los del propio SDK, no (con el
+    collector caído, cada aviso sería otro envío fallido). En los tests, solo con un exportador en memoria."""
+    if en_pruebas and exportador_logs is None:
+        return
+    from opentelemetry._logs import set_logger_provider
+    from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
+    from opentelemetry.sdk._logs.export import BatchLogRecordProcessor, SimpleLogRecordProcessor
+
+    logs = LoggerProvider(resource=recurso)
+    if exportador_logs is not None:
+        logs.add_log_record_processor(SimpleLogRecordProcessor(exportador_logs))
+    else:
+        from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
+
+        logs.add_log_record_processor(BatchLogRecordProcessor(OTLPLogExporter()))
+    set_logger_provider(logs)
+    manejador = LoggingHandler(level=logging.INFO, logger_provider=logs)
+    manejador.addFilter(lambda registro: not registro.name.startswith("opentelemetry"))
+    manejador.addFilter(ConTrabajo())  # el trabajo_id, como atributo del log
+    logging.getLogger().addHandler(manejador)

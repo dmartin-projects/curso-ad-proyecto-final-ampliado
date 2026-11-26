@@ -28,6 +28,7 @@ from datetime import date
 from decimal import Decimal
 
 import httpx
+from opentelemetry import trace
 
 from core.domain.exceptions.token_de_servicio_no_disponible_exception import TokenDeServicioNoDisponibleException
 from core.domain.exceptions.token_de_servicio_rechazado_exception import TokenDeServicioRechazadoException
@@ -35,6 +36,7 @@ from core.domain.vo.mes import Mes
 from core.infrastructure.cache.circuit_breaker import CircuitBreaker
 from core.infrastructure.cache.circuito_abierto_exception import CircuitoAbiertoException
 from core.infrastructure.identidad.tls_de_servicio import TlsDeServicio
+from core.infrastructure.telemetry import red
 from informes.application.ports.i_estadisticas_del_informe import IEstadisticasDelInforme
 from informes.domain.exceptions.estadisticas_no_disponibles_exception import EstadisticasNoDisponiblesException
 from informes.domain.read_models.datos_del_informe import (
@@ -44,6 +46,7 @@ from informes.domain.read_models.datos_del_informe import (
 )
 
 logger = logging.getLogger(__name__)
+tracer = trace.get_tracer("gastos.informes")
 # Los scopes de cada identidad ante el endpoint interno: el de servicio (trusted subsystem) y, en nombre de una
 # persona (módulo 123), leer sus datos, como el resto de su API
 SCOPES_DE_SERVICIO = frozenset({"estadisticas:informes"})
@@ -62,6 +65,7 @@ class EstadisticasPorHttp(IEstadisticasDelInforme):
         url: str,
         *,
         auth: httpx.Auth,  # quién llama: AuthDeServicio (en su nombre) o AuthDelegada (en el de una persona)
+        camino: str = red.REST_M2M,  # módulo 124: el de las métricas RED (rest-m2m o rest-obo, el de la identidad)
         circuito: CircuitBreaker,
         tls: TlsDeServicio | None = None,  # None: sin certificado de cliente (solo los tests con un transporte propio)
         timeout: float = 2.0,
@@ -72,24 +76,34 @@ class EstadisticasPorHttp(IEstadisticasDelInforme):
         azar=random.uniform,
     ):
         self.url, self.circuito, self.timeout, self.intentos, self.espera = url, circuito, timeout, intentos, espera
-        self.auth = auth
+        self.auth, self.camino = auth, camino
         self._verify = tls.contexto_ssl if tls else True
         self._transporte, self._dormir, self._azar = transporte, dormir, azar
 
     def del_mes(self, hogar_id: int, mes: Mes) -> EstadisticasDelInforme:
-        try:
-            cuerpo = self.circuito.llamar(self._pedir, hogar_id, mes)
-        except CircuitoAbiertoException as e:
-            raise EstadisticasNoDisponiblesException(f"{self.url}: circuito abierto") from e
-        except Transitorio as e:
-            raise EstadisticasNoDisponiblesException(f"{self.url}: {e}") from e
+        # Módulo 124: un span que agrupa los intentos (cada uno, su span de httpx con el traceparent) y dice con qué
+        # identidad se pide; y el RED del camino, con el estado HTTP o el motivo del último fallo
+        with (
+            tracer.start_as_current_span(
+                "estadisticas resumen-informe",
+                attributes={"gastos.camino": self.camino, "peer.service": "estadisticas"},
+            ),
+            red.medir(red.CLIENTE, self.camino, "resumen-informe", destino="estadisticas") as medida,
+        ):
+            try:
+                cuerpo = self.circuito.llamar(self._pedir, hogar_id, mes, medida)
+            except CircuitoAbiertoException as e:
+                medida.error = "circuito_abierto"
+                raise EstadisticasNoDisponiblesException(f"{self.url}: circuito abierto") from e
+            except Transitorio as e:
+                raise EstadisticasNoDisponiblesException(f"{self.url}: {e}") from e
         try:
             return _a_read_model(cuerpo)
         except (KeyError, TypeError, ValueError, ArithmeticError) as e:  # contestó, pero no lo del contrato
             logger.error("Estadísticas %s: una respuesta que no es la del contrato (%s)", self.url, e)
             raise EstadisticasNoDisponiblesException(f"{self.url}: respuesta inesperada") from e
 
-    def _pedir(self, hogar_id: int, mes: Mes) -> dict:
+    def _pedir(self, hogar_id: int, mes: Mes, medida: red.Medida) -> dict:
         detalle = ""
         for intento in range(1, self.intentos + 1):
             try:
@@ -103,7 +117,9 @@ class EstadisticasPorHttp(IEstadisticasDelInforme):
                     r = http.get(RUTA.format(hogar_id=hogar_id), params={"mes": str(mes)})
                 motivo = f"HTTP {r.status_code}"
                 if r.status_code == 200:
+                    medida.error = None  # un reintento que acaba bien es una llamada buena
                     return r.json()
+                medida.error = str(r.status_code)
                 if r.status_code not in TRANSITORIOS:
                     # Un 401/403 (el token o el scope: configuración), un 404 o un 422: repetirlo da lo mismo. Para el
                     # circuito, «contestó»: no lo abre
@@ -112,9 +128,11 @@ class EstadisticasPorHttp(IEstadisticasDelInforme):
             except httpx.TransportError as e:  # no se pudo conectar, se agotó el tiempo, se cortó…
                 # (también un handshake de TLS que no termina: un certificado que el otro lado no acepta)
                 motivo, detalle = type(e).__name__, str(e)
+                medida.error = motivo
             except TokenDeServicioNoDisponibleException:  # sin token tampoco se puede llamar: transitorio
-                motivo = "sin token de servicio"
+                motivo = medida.error = "sin token de servicio"
             except TokenDeServicioRechazadoException as e:
+                medida.error = "token_rechazado"
                 logger.error("Estadísticas %s: el authorization server no da el token (%s)", self.url, e)
                 raise EstadisticasNoDisponiblesException(f"{self.url}: token rechazado") from e
             if intento < self.intentos:

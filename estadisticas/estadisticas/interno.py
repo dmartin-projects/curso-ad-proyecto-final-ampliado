@@ -8,7 +8,6 @@
 # extremo a extremo) y se escalan y reinician por separado. Cuesta un proceso (unos 60-80 MB). Y por qué uvicorn con
 # sus opciones de TLS y no un proxy delante (Caddy, Envoy): el TLS llega hasta el proceso que tiene la ruta; con un
 # proxy, el último salto iría en claro o habría que repetir el mTLS.
-import logging
 import ssl
 
 import uvicorn
@@ -16,8 +15,9 @@ import uvicorn
 from estadisticas.ajustes import ajustes
 from estadisticas.infrastructure.api.app import crear_app_interna
 from estadisticas.infrastructure.api.tls.protocolo_con_certificado import ProtocoloConCertificado
+from estadisticas.infrastructure.telemetry.registro import configurar_logs
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+configurar_logs()  # módulo 124: texto o JSON (LOG_FORMAT), con el trace_id
 app = crear_app_interna()
 
 

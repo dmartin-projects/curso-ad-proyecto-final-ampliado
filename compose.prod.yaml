@@ -319,7 +319,8 @@ services:
   # del mismo servicio (bulkhead): la ráfaga del día 1 no quita CPU a la vista previa por gRPC. Su usuario de RabbitMQ
   # (MAQUETADOR_RABBITMQ_CONTRASENA, en .env.maquetador) solo lee maquetador.encargos y contesta a las respuestas. Sube
   # los PDF con la URL prefirmada del encargo, y solo al bucket de los informes (MAQUETADOR_ENTREGAS): sin credenciales
-  # de S3. Con salida a la red (el S3), pero sin el IMDS (bloquear-imds.sh)
+  # de S3. Con salida a la red (el S3), pero sin el IMDS: es el que pide URL que llegan en mensajes (la etiqueta
+  # gastos.imds, ejercicio 3 del 120)
   maquetador-cola:
     image: ghcr.io/${GHCR_OWNER}/gastos-maquetador:${VERSION:-latest}
     restart: unless-stopped
@@ -344,6 +345,8 @@ services:
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    labels:
+      gastos.imds: bloqueado # ejercicio 3 del 120: sin el IMDS (infra/aws/bloquear-imds.sh)
     deploy:
       resources:
         limits: { memory: 384m }

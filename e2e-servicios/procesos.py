@@ -12,7 +12,7 @@
 # escribe cada span en salida/trazas.jsonl.
 #
 # Lo que hace, en orden: las claves de usar y tirar (salida/claves.env), las bases de datos (migrate + seed; alembic),
-# los topics, el bucket, gastos-backend registrado con su política de token exchange, y los 11 procesos. Con
+# los topics, el bucket, gastos-backend registrado con su política de token exchange, y los 10 procesos. Con
 # --y-probar, pasa tests/ contra ellos y los para; sin él, se quedan en marcha hasta Ctrl-C (para mirar Grafana).
 #
 # Lo que NO prueba (y sí probaría el mismo test contra contenedores): las imágenes (Dockerfile, usuario sin

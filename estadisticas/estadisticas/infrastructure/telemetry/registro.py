@@ -51,6 +51,6 @@ def configurar_logs(formato: str | None = None) -> None:
     json_ = (formato or os.environ.get("LOG_FORMAT", "texto")) == "json"
     manejador.setFormatter(FormatoJson() if json_ else FormatoTexto())
     logging.basicConfig(level=logging.INFO, handlers=[manejador], force=True)
-    # httpx escribe cada petición en INFO con la URL entera: la de subida del PDF es una URL prefirmada (con su firma,
-    # una credencial de 15 minutos) y la del JWKS no aporta nada. Sus avisos y errores siguen saliendo
+    # Como en el maquetador: httpx escribe cada petición en INFO con la URL entera, y una URL puede llevar una
+    # credencial (una firma, un token en la query). Sus avisos y errores siguen saliendo
     logging.getLogger("httpx").setLevel(logging.WARNING)

@@ -118,11 +118,20 @@ def generar_informe() -> IGenerarInformeUseCase:
 
 # ── El informe por la cola (módulo 122): encargar, recibir, confirmar y barrer ──
 def _encargador() -> Encargador:
-    return Encargador(entregas=EntregasEnElAlmacen(), reloj=RelojDjango(), timeout=settings.INFORMES_ENCARGO_TIMEOUT)
+    return Encargador(
+        entregas=EntregasEnElAlmacen(),
+        reloj=RelojDjango(),
+        timeout=settings.INFORMES_ENCARGO_TIMEOUT,
+        factor=settings.INFORMES_ENCARGO_FACTOR,  # ejercicio 2
+    )
 
 
 def _encargos() -> EncargosPorOutbox:
-    return EncargosPorOutbox(eventos.outbox())
+    # Ejercicio 1: con INFORMES_FIRMAR_ENCARGOS, cada encargo lleva su JWS (la clave de gastos-backend del 119)
+    firma_con = None
+    if settings.INFORMES_FIRMAR_ENCARGOS:
+        firma_con = (settings.CLIENTE_DE_SERVICIO["client_id"], settings.CLIENTE_DE_SERVICIO["clave"])
+    return EncargosPorOutbox(eventos.outbox(), firma_con=firma_con)
 
 
 def encargar_informe() -> IEncargarInformeUseCase:
@@ -168,6 +177,8 @@ def barrer_encargos() -> IBarrerEncargosUseCase:
         timeout=settings.INFORMES_ENCARGO_TIMEOUT,
         intentos=settings.INFORMES_ENCARGO_INTENTOS,
         estadisticas=estadisticas(),
+        factor=settings.INFORMES_ENCARGO_FACTOR,  # ejercicio 2: la saga completa
+        plazo=settings.INFORMES_ENCARGO_PLAZO,
     )
 
 

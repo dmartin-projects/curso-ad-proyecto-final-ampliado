@@ -133,6 +133,10 @@ message MaquetarInformeEncargo {
   // El momento del «Generado el …» del pie: el del encargo. Con él, repetir el trabajo da el mismo texto
   google.protobuf.Timestamp generado_en = 3;
   Entrega entrega = 4;
+  // Ejercicio 3 (versión 2 del esquema, x-version-esquema = 2): hasta cuándo vale el encargo, en el cuerpo. En la
+  // versión 1 iba solo en la cabecera x-caduca, que una copia de reintento o un mensaje reenviado a mano pueden perder.
+  // Un campo nuevo con un número nuevo: el maquetador entiende la 1 (sin él) y la 2; buf breaking, verde
+  google.protobuf.Timestamp atender_antes_de = 5;
 }
 
 // Dónde deja el PDF (claim check): por la cola no viajan los bytes, sino dónde están.

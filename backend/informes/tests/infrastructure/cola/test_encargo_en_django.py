@@ -140,7 +140,7 @@ def test_el_encargo_viaja_como_el_json_canonico_del_contrato():
         trabajo,
         "gastos.informes.respuestas",
     )
-    assert props["expiration"] == "600000" and props["headers"]["x-version-esquema"] == "1"
+    assert props["expiration"] == "600000" and props["headers"]["x-version-esquema"] == "2"
 
 
 def test_una_respuesta_con_campos_nuevos_se_lee_y_una_rota_no():

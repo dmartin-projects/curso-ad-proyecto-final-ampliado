@@ -73,6 +73,13 @@ class Ajustes(BaseSettings):
     # Cuántos encargos sin ack a la vez (prefetch): los que puede maquetar a la vez, uno por proceso del pool. Más
     # sería quitárselos a otra réplica para tenerlos esperando aquí
     prefetch: int | None = None  # None: `procesos`
+    # Ejercicio 1: el JWKS de quien firma los encargos (las públicas de gastos-backend). Con él, una firma que llega se
+    # comprueba; con exigir_firma, además, un encargo sin firma no se atiende
+    firmantes: Path | None = None
+    exigir_firma: bool = False
+    # Quién firma (el `iss` del JWS): la identidad de servicio de Django (su cliente OAuth del 119), no su usuario de
+    # RabbitMQ: la firma vale fuera del broker
+    emisores_de_firma: frozenset[str] = frozenset({"gastos-backend"})
 
     @field_validator("direccion_salud")
     @classmethod

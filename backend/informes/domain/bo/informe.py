@@ -26,6 +26,7 @@ class Informe:
     estado: EstadoDelInforme = EstadoDelInforme.LISTO
     trabajo_id: str | None = None  # el del encargo en curso, o el del último
     encargado_en: datetime | None = None  # el último envío: desde aquí cuenta el timeout
+    primer_encargo_en: datetime | None = None  # ejercicio 2: el primero del trabajo, para el plazo de la saga
     intentos: int = 0  # envíos del trabajo en curso
     pedido_por_id: int | None = None  # quién pidió el encargo en curso (None: Beat)
     enviar_al_terminar: bool = False  # por email a los miembros, cuando esté
@@ -63,6 +64,7 @@ class Informe:
             1,
         )
         self.pedido_por_id, self.enviar_al_terminar, self.motivo = usuario_id, enviar, ""
+        self.primer_encargo_en = ahora
         return True
 
     def confirmar_encargo(self) -> bool:
@@ -77,8 +79,21 @@ class Informe:
         anterior o una de un trabajo que ya se dio por fallido se descartan (el inbox)."""
         return self.en_curso and self.trabajo_id == trabajo_id
 
-    def vencido(self, ahora: datetime, timeout: float) -> bool:
-        return self.en_curso and self.encargado_en is not None and (ahora - self.encargado_en).total_seconds() > timeout
+    def espera(self, timeout: float, factor: float = 1.0) -> float:
+        """Ejercicio 2: lo que se espera la respuesta del intento en curso. Con factor > 1, cada reintento espera más que
+        el anterior (backoff): 10 min, 20, 40… Un maquetador caído tiene tiempo de volver sin que lo inundemos."""
+        return timeout * factor ** max(self.intentos - 1, 0)
+
+    def vencido(self, ahora: datetime, timeout: float, factor: float = 1.0) -> bool:
+        if not self.en_curso or self.encargado_en is None:
+            return False
+        return (ahora - self.encargado_en).total_seconds() > self.espera(timeout, factor)
+
+    def fuera_de_plazo(self, ahora: datetime, plazo: float | None) -> bool:
+        """Ejercicio 2: el plazo de la saga entera, desde el primer envío. Pasado, no se reintenta más aunque queden
+        intentos: un informe del día 1 que sale a las 20:00 ya no es el del día 1 (se da por fallido y se avisa)."""
+        inicio = self.primer_encargo_en or self.encargado_en
+        return plazo is not None and inicio is not None and (ahora - inicio).total_seconds() > plazo
 
     def reenviar(self, ahora: datetime) -> None:
         """Otro intento del MISMO trabajo (sin respuesta a tiempo, o un fallo que se puede reintentar): vuelve a

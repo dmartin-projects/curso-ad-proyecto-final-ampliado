@@ -32,12 +32,14 @@ def encargo(e: EncargoDeMaquetacion) -> tuple[dict, dict]:
         entrega=pb.Entrega(url=e.entrega.url, clave=e.entrega.clave),
     )
     m.generado_en.FromDatetime(e.generado_en)
+    m.atender_antes_de.FromDatetime(e.caduca_en)  # ejercicio 3: la versión 2 del esquema
     propiedades = {
         "message_id": f"{e.trabajo_id}.{e.intento}",  # cada intento, un mensaje
         "correlation_id": e.trabajo_id,  # el trabajo: lo que vuelve en la respuesta
         "reply_to": COLA_RESPUESTAS,
         # Lo que el broker lo guarda sin entregar: pasado ese tiempo ya se habrá reenviado o dado por fallido. Y en una
-        # cabecera, el momento exacto, por si espera en una cola de reintentos (allí la caducidad no cuenta)
+        # cabecera, el momento exacto, por si espera en una cola de reintentos (allí la caducidad no cuenta). Ejercicio 3:
+        # en la versión 2 también va en el cuerpo; la cabecera se queda mientras quede algún consumidor de la 1
         "expiration": str(max(1, int((e.caduca_en - e.generado_en).total_seconds() * 1000))),
         "timestamp": int(e.generado_en.timestamp()),
         "headers": {

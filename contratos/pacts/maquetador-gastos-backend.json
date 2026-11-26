@@ -6,6 +6,7 @@
     {
       "contents": {
         "content": {
+          "atenderAntesDe": "2026-11-01T06:10:00Z",
           "entrega": {
             "clave": "informes/1/x.pdf",
             "url": "https://gastos.s3.eu-west-1.amazonaws.com/informes/1/x.pdf?X-Amz-Signature=f"
@@ -66,6 +67,15 @@
       "description": "un encargo de informe",
       "matchingRules": {
         "body": {
+          "$.atenderAntesDe": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+              }
+            ]
+          },
           "$.entrega.clave": {
             "combine": "AND",
             "matchers": [
@@ -266,7 +276,8 @@
       "metadata": {
         "contentType": "application/json",
         "correlation_id": "6f1c2a7e-2b9d-4c3e-9a51-0d6c1b2e3f40",
-        "type": "gastos.maquetador.v1.MaquetarInformeEncargo"
+        "type": "gastos.maquetador.v1.MaquetarInformeEncargo",
+        "x-version-esquema": "2"
       },
       "pending": false,
       "type": "Asynchronous/Messages"

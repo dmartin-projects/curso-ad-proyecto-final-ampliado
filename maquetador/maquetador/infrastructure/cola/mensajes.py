@@ -3,7 +3,7 @@
 # El contrato es contratos/gastos/maquetador/v1/maquetador.proto; en la cola viaja su JSON canónico. Los datos del
 # informe se leen con el mismo mapper que gRPC (a_entrada). Se ignora lo que no se conoce: un campo nuevo de Django no
 # rompe a un maquetador que aún no lo tiene.
-from datetime import UTC
+from datetime import UTC, datetime
 
 from google.protobuf import json_format
 
@@ -15,7 +15,9 @@ from maquetador.infrastructure.grpc.mensajes import a_entrada
 ENCARGO = pb.MaquetarInformeEncargo.DESCRIPTOR.full_name
 MAQUETADO = pb.InformeMaquetado.DESCRIPTOR.full_name
 FALLIDA = pb.MaquetacionFallida.DESCRIPTOR.full_name
-VERSIONES = frozenset({"1"})  # las de x-version-esquema que se entienden
+# Las de x-version-esquema que se entienden. Ejercicio 3: la actual (2) y la anterior (1): el que consume se despliega
+# antes que el que produce, y un encargo de la 1 que espera en una cola (o en una de reintentos) sigue valiendo
+VERSIONES = frozenset({"1", "2"})
 
 
 class MensajeNoValidoException(ValueError):
@@ -32,6 +34,15 @@ def leer_encargo(cuerpo: bytes, correlation_id: str | None) -> pb.MaquetarInform
     if not m.HasField("peticion") or not m.entrega.url or not m.entrega.clave:
         raise MensajeNoValidoException("sin datos o sin entrega")
     return m
+
+
+def caduca(m: pb.MaquetarInformeEncargo, version: str, cabeceras: dict) -> datetime | None:
+    """Hasta cuándo vale el encargo. En la versión 2, en el cuerpo (atender_antes_de); en la 1, solo en la cabecera
+    x-caduca. Sin ninguno de los dos (una 1 sin cabecera), no caduca."""
+    if version == "2" and m.HasField("atender_antes_de"):
+        return m.atender_antes_de.ToDatetime(tzinfo=UTC)
+    valor = cabeceras.get("x-caduca")
+    return datetime.fromisoformat(str(valor)) if valor else None
 
 
 def a_atender(m: pb.MaquetarInformeEncargo) -> AtenderEncargoInputDTO:

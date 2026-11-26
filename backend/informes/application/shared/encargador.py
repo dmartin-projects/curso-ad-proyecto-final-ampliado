@@ -15,22 +15,23 @@ class Encargador:
     """Lo que comparten quien encarga (EncargarInformeUseCase), quien reintenta (el barrido y una respuesta que se
     puede reintentar) y quien compensa: cómo es un encargo y cómo es un fallo."""
 
-    def __init__(self, *, entregas: IEntregas, reloj: IReloj, timeout: float):
-        self.entregas, self.reloj, self.timeout = entregas, reloj, timedelta(seconds=timeout)
+    def __init__(self, *, entregas: IEntregas, reloj: IReloj, timeout: float, factor: float = 1.0):
+        self.entregas, self.reloj, self.timeout, self.factor = entregas, reloj, timeout, factor
 
     def encargo(self, informe: Informe, datos: DatosDelInforme) -> EncargoDeMaquetacion:
-        """El del intento en curso del informe. Vale `timeout`: después, Django lo habrá reenviado o dado por fallido,
-        y el maquetador no debe gastar CPU en él."""
+        """El del intento en curso del informe. Vale lo que se espera su respuesta (`timeout`, y en el ejercicio 2, más
+        en cada reintento): después, Django lo habrá reenviado o dado por fallido, y el maquetador no debe gastar CPU en él."""
         ahora = self.reloj.ahora()
+        espera = timedelta(seconds=informe.espera(self.timeout, self.factor))
         return EncargoDeMaquetacion(
             trabajo_id=informe.trabajo_id,
             intento=informe.intentos,
             datos=datos,
             generado_en=ahora,
             entrega=self.entregas.preparar(
-                informe.hogar_id, informe.mes, informe.trabajo_id, self.timeout + MARGEN_DE_SUBIDA
+                informe.hogar_id, informe.mes, informe.trabajo_id, espera + MARGEN_DE_SUBIDA
             ),
-            caduca_en=ahora + self.timeout,
+            caduca_en=ahora + espera,
         )
 
     def fallo(self, informe: Informe) -> InformeFallidoEvent:

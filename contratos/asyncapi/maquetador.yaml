@@ -117,8 +117,8 @@ components:
         type: object
         required: [x-version-esquema, x-caduca]
         properties:
-          x-version-esquema: { type: string, enum: ['1'], description: 'Versión del cuerpo. Una que el maquetador no entiende va a la DLQ.' }
-          x-caduca: { type: string, format: date-time, description: 'Pasado este momento no se atiende (Django ya lo habrá reenviado o dado por fallido).' }
+          x-version-esquema: { type: string, enum: ['1', '2'], description: 'Versión del cuerpo. La 2 lleva atender_antes_de; el maquetador entiende las dos, y una que no entiende va a la DLQ.' }
+          x-caduca: { type: string, format: date-time, description: 'Pasado este momento no se atiende (Django ya lo habrá reenviado o dado por fallido). En la versión 2, también en el cuerpo (atender_antes_de), que es el que vale.' }
           x-intento: { type: integer, description: 'El envío del trabajo (1, 2…). Cada uno, su message_id: <trabajo_id>.<intento>.' }
           traceparent: { type: string, description: 'W3C Trace Context: el span del relay que lo publicó.' }
       bindings:

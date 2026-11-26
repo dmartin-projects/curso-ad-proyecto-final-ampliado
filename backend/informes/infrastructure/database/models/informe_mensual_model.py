@@ -38,6 +38,7 @@ class InformeMensual(ModeloConFechas):
     estado = models.CharField(max_length=10, choices=ESTADOS, default=EstadoDelInforme.LISTO.value)
     trabajo_id = models.UUIDField(null=True, blank=True, unique=True)  # el correlation_id de los mensajes
     encargado_en = models.DateTimeField(null=True, blank=True)  # el último envío: desde aquí cuenta el timeout
+    primer_encargo_en = models.DateTimeField(null=True, blank=True)  # ejercicio 2: el plazo de la saga
     intentos = models.PositiveSmallIntegerField(default=0)
     pedido_por = models.ForeignKey(  # quién pidió el encargo en curso (null: Beat)
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"

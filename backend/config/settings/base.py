@@ -674,6 +674,14 @@ MAQUETADOR_AUDIENCIA = env("MAQUETADOR_AUDIENCIA", default="https://maquetador.g
 # (su `expiration`): el maquetador no gasta CPU en uno que Django ya ha reenviado
 INFORMES_ENCARGO_TIMEOUT = env.float("INFORMES_ENCARGO_TIMEOUT", default=600.0)
 INFORMES_ENCARGO_INTENTOS = env.int("INFORMES_ENCARGO_INTENTOS", default=2)
+# Ejercicio 2 del 122, la saga de timeout completa: cada reintento espera `FACTOR` veces más que el anterior (con 2:
+# 10 min, 20, 40…) y la saga entera tiene un plazo desde el primer envío (6 h; vacío, sin plazo). Con los valores de
+# arriba (2 intentos, factor 1) es el barrido del módulo
+# Ejercicio 1 del 122: firmar cada encargo (un JWS en la cabecera x-firma, con la clave de gastos-backend del 119) para
+# que el maquetador lo compruebe con el JWKS de gastos-backend, además de fiarse del broker
+INFORMES_FIRMAR_ENCARGOS = env.bool("INFORMES_FIRMAR_ENCARGOS", default=False)
+INFORMES_ENCARGO_FACTOR = env.float("INFORMES_ENCARGO_FACTOR", default=1.0)
+INFORMES_ENCARGO_PLAZO = env.float("INFORMES_ENCARGO_PLAZO", default=6 * 3600) or None
 
 # ── Informes: la sección de estadísticas (módulo 119) ──
 # El servicio de estadísticas, por REST y con el token de gastos-backend (el endpoint interno, no el de la SPA). Sin URL,

@@ -18,6 +18,7 @@ PACTS = Path(__file__).parents[3] / "contratos" / "pacts"
 UUID = r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 TRABAJO = "6f1c2a7e-2b9d-4c3e-9a51-0d6c1b2e3f40"
 DEC = r"^-?[0-9]+(\.[0-9]+)?$"
+INSTANTE = r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$"
 
 
 def _decimal(ejemplo):
@@ -62,9 +63,8 @@ def test_los_encargos_que_el_maquetador_sabe_atender():
                         ),
                     }
                 },
-                "generadoEn": match.regex(
-                    "2026-11-01T06:00:00Z", regex=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$"
-                ),
+                "generadoEn": match.regex("2026-11-01T06:00:00Z", regex=INSTANTE),
+                "atenderAntesDe": match.regex("2026-11-01T06:10:00Z", regex=INSTANTE),  # ejercicio 3: versión 2
                 "entrega": {
                     "url": match.regex(
                         "https://gastos.s3.eu-west-1.amazonaws.com/informes/1/x.pdf?X-Amz-Signature=f",
@@ -75,12 +75,14 @@ def test_los_encargos_que_el_maquetador_sabe_atender():
             },
             "application/json",
         )
-        .with_metadata({"type": mensajes.ENCARGO, "correlation_id": TRABAJO})
+        .with_metadata({"type": mensajes.ENCARGO, "correlation_id": TRABAJO, "x-version-esquema": "2"})
     )
     leidos = []
 
     def manejar(cuerpo, metadatos):
         encargo = mensajes.leer_encargo(cuerpo, metadatos["correlation_id"])
+        # (Pact devuelve el "2" de los metadatos como número: el consumidor de verdad lo lee con str() igual)
+        assert mensajes.caduca(encargo, str(metadatos["x-version-esquema"]), {}) is not None
         leidos.append(mensajes.a_atender(encargo))
 
     pact.verify(manejar, "Async")

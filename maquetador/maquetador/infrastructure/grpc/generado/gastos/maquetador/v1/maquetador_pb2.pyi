@@ -140,16 +140,18 @@ class Fecha(_message.Message):
     def __init__(self, anio: _Optional[int] = ..., mes: _Optional[int] = ..., dia: _Optional[int] = ...) -> None: ...
 
 class MaquetarInformeEncargo(_message.Message):
-    __slots__ = ("trabajo_id", "peticion", "generado_en", "entrega")
+    __slots__ = ("trabajo_id", "peticion", "generado_en", "entrega", "atender_antes_de")
     TRABAJO_ID_FIELD_NUMBER: _ClassVar[int]
     PETICION_FIELD_NUMBER: _ClassVar[int]
     GENERADO_EN_FIELD_NUMBER: _ClassVar[int]
     ENTREGA_FIELD_NUMBER: _ClassVar[int]
+    ATENDER_ANTES_DE_FIELD_NUMBER: _ClassVar[int]
     trabajo_id: str
     peticion: MaquetarInformeRequest
     generado_en: _timestamp_pb2.Timestamp
     entrega: Entrega
-    def __init__(self, trabajo_id: _Optional[str] = ..., peticion: _Optional[_Union[MaquetarInformeRequest, _Mapping]] = ..., generado_en: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., entrega: _Optional[_Union[Entrega, _Mapping]] = ...) -> None: ...
+    atender_antes_de: _timestamp_pb2.Timestamp
+    def __init__(self, trabajo_id: _Optional[str] = ..., peticion: _Optional[_Union[MaquetarInformeRequest, _Mapping]] = ..., generado_en: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., entrega: _Optional[_Union[Entrega, _Mapping]] = ..., atender_antes_de: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class Entrega(_message.Message):
     __slots__ = ("url", "clave")

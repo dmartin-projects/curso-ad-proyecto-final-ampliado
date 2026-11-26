@@ -95,7 +95,7 @@ def test_los_encargos_que_produce_django_son_los_que_espera_el_maquetador():
             {
                 "un encargo de informe": {
                     "contents": _encargo(),
-                    "metadata": {"type": mensajes.ENCARGO, "correlation_id": TRABAJO},
+                    "metadata": {"type": mensajes.ENCARGO, "correlation_id": TRABAJO, "x-version-esquema": "2"},
                     "content_type": "application/json",
                 }
             }

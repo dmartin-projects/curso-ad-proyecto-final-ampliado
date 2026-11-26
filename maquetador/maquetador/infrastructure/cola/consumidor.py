@@ -37,6 +37,7 @@ from maquetador.domain.exceptions.entrega_no_permitida_exception import EntregaN
 from maquetador.domain.exceptions.idioma_no_soportado_exception import IdiomaNoSoportadoException
 from maquetador.domain.exceptions.subida_fallida_exception import SubidaFallidaException
 from maquetador.infrastructure.cola import mensajes
+from maquetador.infrastructure.security.firma_de_encargos import CABECERA, FirmaNoValidaException, VerificadorDeFirmas
 
 logger = logging.getLogger(__name__)
 tracer = trace.get_tracer("maquetador.cola")
@@ -68,6 +69,11 @@ class ConsumidorDeEncargos:
         self.a, self.atender, self.ahora = a, atender, ahora
         self.conexion = self.canal = self.cola = self.respuestas = self.reintentos = None
         self.en_dlq: int | None = None
+        self.firmas = (  # ejercicio 1
+            VerificadorDeFirmas.desde_archivo(a.firmantes, emisores=a.emisores_de_firma)
+            if a.firmantes is not None
+            else None
+        )
 
     # ── Conexión ──
     async def conectar(self) -> None:
@@ -148,16 +154,19 @@ class ConsumidorDeEncargos:
             return await self._a_la_dlq(m, f"publicado por {m.user_id!r}, que no puede encargar")
         if m.type != mensajes.ENCARGO:
             return await self._a_la_dlq(m, f"tipo {m.type!r}")
-        if str(cabeceras.get("x-version-esquema", "")) not in mensajes.VERSIONES:
+        if (motivo := self._firma(m)) is not None:  # ejercicio 1
+            return await self._a_la_dlq(m, motivo)
+        version = str(cabeceras.get("x-version-esquema", ""))
+        if version not in mensajes.VERSIONES:
             return await self._a_la_dlq(m, f"versión del esquema {cabeceras.get('x-version-esquema')!r}")
-        if (caduca := cabeceras.get("x-caduca")) and self.ahora() > datetime.fromisoformat(str(caduca)):
-            return await self._a_la_dlq(m, "caducado: quien lo encargó ya lo habrá reenviado o dado por fallido")
         if m.reply_to not in self.a.responder_a:
             return await self._a_la_dlq(m, f"reply_to {m.reply_to!r} no permitido")
         try:
             encargo = mensajes.leer_encargo(m.body, m.correlation_id)
         except mensajes.MensajeNoValidoException as e:
             return await self._a_la_dlq(m, str(e))
+        if (caduca := mensajes.caduca(encargo, version, cabeceras)) and self.ahora() > caduca:
+            return await self._a_la_dlq(m, "caducado: quien lo encargó ya lo habrá reenviado o dado por fallido")
         try:
             entrada = mensajes.a_atender(encargo)
             # El use case es síncrono y espera a su proceso del pool: en un hilo, para no parar el event loop
@@ -185,6 +194,21 @@ class ConsumidorDeEncargos:
         original = cabeceras.get("x-emisor")
         if m.user_id == self.a.rabbitmq_usuario and cabeceras.get("x-reintento") and original in self.a.emisores:
             return str(original)  # una copia de un reintento: la publicó este servicio
+        return None
+
+    def _firma(self, m: AbstractIncomingMessage) -> str | None:
+        """Ejercicio 1: None si la firma vale (o no se pide ni llega); si no, el motivo."""
+        firma = (m.headers or {}).get(CABECERA)
+        if firma is None and not self.a.exigir_firma:
+            return None
+        if self.firmas is None:
+            return "hay que comprobar la firma y no hay MAQUETADOR_FIRMANTES"
+        try:
+            self.firmas.comprobar(
+                firma, m.body, tipo=m.type, correlation_id=m.correlation_id, message_id=m.message_id, ahora=self.ahora()
+            )
+        except FirmaNoValidaException as e:
+            return f"firma: {e}"
         return None
 
     async def _contestar(self, m: AbstractIncomingMessage, tipo: str, cuerpo: bytes) -> None:

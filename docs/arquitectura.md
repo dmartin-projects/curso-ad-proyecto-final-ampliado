@@ -494,3 +494,22 @@ espera el aviso por WebSocket (`InformeViewSet.create`). Por cola, entre Django 
 Lo que comparten: un identificador del trabajo que sobrevive a los reintentos (`trabajo_id`, como un
 `Idempotency-Key`), al menos una vez con idempotencia, y que el resultado grande no va en la respuesta (en el 202, el
 `Location`; en la cola, la clave del PDF).
+
+### Ejercicios del 122
+
+- **Firmar los encargos (ejercicio 1)**: con `INFORMES_FIRMAR_ENCARGOS`, cada encargo lleva en la cabecera `x-firma`
+  un JWS de `gastos-backend` (su clave del 119) separado del cuerpo: firma el SHA-256 de su forma canónica (el `jsonb`
+  del outbox no conserva el orden de las claves) y lo ata al mensaje (`sub` = trabajo, `mid` = message_id, `typ`,
+  `exp`). El maquetador lo comprueba con el JWKS de gastos-backend (`MAQUETADOR_FIRMANTES`; con
+  `MAQUETADOR_EXIGIR_FIRMA`, sin firma no se atiende). **Cuándo merece la pena** frente a confiar en el broker: cuando
+  el mensaje tiene que poder comprobarse fuera del broker o después (se guarda y se reprocesa semanas más tarde, cruza a
+  un broker que no es nuestro o compartido con otros clientes, una auditoría pide no repudio) o cuando quien
+  administra el broker no debe poder fabricar encargos. Aquí, con un broker propio en la misma máquina, el `user_id`
+  validado da lo mismo con menos piezas: por eso el módulo no firma por defecto.
+- **La saga de timeout completa (ejercicio 2)**: `INFORMES_ENCARGO_INTENTOS` envíos, cada uno esperando
+  `INFORMES_ENCARGO_FACTOR` veces más que el anterior (10 min, 20, 40…) y un plazo total desde el primero
+  (`INFORMES_ENCARGO_PLAZO`); después, FALLIDO con su compensación.
+- **Un consumidor de la versión N-1 (ejercicio 3)**: la versión 2 del encargo lleva su caducidad en el cuerpo
+  (`atender_antes_de`, un campo nuevo: `buf breaking` en verde). El maquetador entiende la 2 y la 1 (que solo la traía en
+  `x-caduca`); se despliega antes el consumidor y después el productor, y la cabecera se deja hasta que no quede ningún
+  consumidor de la 1 (*expand and contract*).

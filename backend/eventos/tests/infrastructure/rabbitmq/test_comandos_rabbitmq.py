@@ -96,7 +96,7 @@ def test_el_encargo_sale_por_el_relay_y_el_informe_pasa_a_encargado(
     assert m.properties["correlation_id"] == salida.trabajo_id and m.properties["user_id"] == "gastos-comandos"
     cuerpo = json.loads(m.body)
     assert cuerpo["trabajoId"] == salida.trabajo_id and cuerpo["peticion"]["datos"]["hogar"] == hogar.nombre
-    assert m.properties["application_headers"]["x-version-esquema"] == "1"
+    assert m.properties["application_headers"]["x-version-esquema"] == "2"
 
 
 def test_si_rabbitmq_no_confirma_el_encargo_espera_en_el_outbox(vhost, encargar):

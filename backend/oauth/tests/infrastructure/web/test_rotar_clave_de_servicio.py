@@ -55,7 +55,7 @@ def test_rotar_en_tres_pasos(tmp_path):
     #    (otros procesos que aún no se han reiniciado)
     assert cliente_con(nueva).token(MAQUETADOR, MAQUETAR) and cliente_con(vieja).token(MAQUETADOR, MAQUETAR)
     # 3. Se retira la vieja: con ella, ya no se entra; con la nueva, sí
-    assert claves("--retirar", kid_vieja) == [kid_nueva]
+    assert claves(f"--retirar={kid_vieja}") == [kid_nueva]
     with pytest.raises(Exception, match="401 invalid_client"):
         cliente_con(vieja).token(MAQUETADOR, MAQUETAR)
     assert cliente_con(nueva).token(MAQUETADOR, MAQUETAR)
@@ -65,9 +65,9 @@ def test_ni_la_ultima_ni_una_que_no_esta_ni_el_mismo_kid_dos_veces(tmp_path):
     clave = nueva_clave_de_servicio()
     registrar_backend(clave)
     with pytest.raises(CommandError, match="última clave"):
-        claves("--retirar", jwk_publica(clave)["kid"])
+        claves(f"--retirar={jwk_publica(clave)['kid']}")
     with pytest.raises(CommandError, match="no tiene la clave"):
-        claves("--retirar", "otra")
+        claves("--retirar=otra")
     archivo = tmp_path / "la-misma.jwks.json"
     archivo.write_text(json.dumps({"keys": [jwk_publica(clave)]}))
     with pytest.raises(CommandError, match="JWKS no válido"):

@@ -113,7 +113,7 @@ Django llama al maquetador y a estadísticas como el cliente `gastos-backend`, c
 
 1. **Publicar la nueva.** `uv run python manage.py generar_clave_de_servicio --jwks nueva.jwks.json` (en tu máquina: la línea `GASTOS_BACKEND_CLAVE_OAUTH=…` que escribe, aparte) y, en el entorno, `docker compose exec web python manage.py claves_de_cliente gastos-backend --anadir nueva.jwks.json`. El servidor acepta las dos; Django sigue firmando con la vieja.
 2. **Firmar con la nueva.** `sops edit infra/secretos/produccion.env` (la nueva en `GASTOS_BACKEND_CLAVE_OAUTH`), `infra/aws/subir-secretos.sh produccion` y desplegar. Mientras los procesos se reinician, unos firman con la vieja y otros con la nueva: las dos valen.
-3. **Retirar la vieja**, cuando ya no quede ningún proceso con ella: `manage.py claves_de_cliente gastos-backend --retirar <kid viejo>` (sin argumentos, lista los `kid`; el de cada clave, en la cabecera de sus aserciones). No deja retirar la última.
+3. **Retirar la vieja**, cuando ya no quede ningún proceso con ella: `manage.py claves_de_cliente gastos-backend --retirar=<kid viejo>` (sin argumentos, lista los `kid`; el de cada clave, en la cabecera de sus aserciones). Con `=`: un `kid` puede empezar por `-`, y argparse lo tomaría por otra opción. No deja retirar la última.
 
 Los tokens ya emitidos no cambian: los firma el servidor (con la clave de OIDC), no el cliente. **Si la privada se filtró**, añade la nueva y retira la vieja en el acto (paso 3 justo después del 1, y despliega): mientras, quien la tenga podría pedir tokens de servicio (de 5 minutos).
 

@@ -3,7 +3,7 @@
 #
 #   manage.py claves_de_cliente gastos-backend                        # los kids que tiene
 #   manage.py claves_de_cliente gastos-backend --anadir nueva.jwks.json
-#   manage.py claves_de_cliente gastos-backend --retirar <kid viejo>
+#   manage.py claves_de_cliente gastos-backend --retirar=<kid viejo>   (con «=»: un kid puede empezar por «-»)
 import json
 
 from django.core.management import BaseCommand, CommandError

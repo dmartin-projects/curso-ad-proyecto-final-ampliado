@@ -31,12 +31,14 @@ services:
     networks: [servicios] # solo la interna: ni internet ni los demás contenedores
     expose: ["50051"] # documenta el puerto; no lo publica
     # Lo mínimo para hacer PDF: sin escribir en su sistema de archivos (salvo /tmp, en memoria: la caché de
-    # fontconfig), sin capabilities de Linux y con un tope de memoria (dos procesos de WeasyPrint: unos 190 MB)
+    # fontconfig), sin capabilities de Linux y con un tope de memoria. El servidor y sus dos procesos de WeasyPrint:
+    # unos 180 MiB tras un PDF, 270 con los dos maquetando a la vez y 330 con un mes de 500 movimientos (medido como
+    # docker stats: la memoria del cgroup sin la caché inactiva)
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    mem_limit: 384m
+    mem_limit: 512m
 
 networks:
   servicios:

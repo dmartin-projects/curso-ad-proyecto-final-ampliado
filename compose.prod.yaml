@@ -201,7 +201,9 @@ services:
     stop_grace_period: 30s
     deploy:
       resources:
-        limits: { memory: 256m }
+        # Django entero, como el relay: unos 280 MB de RSS solo al cargarlo (manage.py con prod.py, tras
+        # django.setup()) y unos 330 en marcha, después de recibir respuestas
+        limits: { memory: 512m }
 
   kafka:
     image: apache/kafka:4.3.2
@@ -356,7 +358,7 @@ services:
       gastos.imds: bloqueado # ejercicio 3 del 120: sin el IMDS (infra/aws/bloquear-imds.sh)
     deploy:
       resources:
-        limits: { memory: 384m }
+        limits: { memory: 512m } # como el maquetador: con sus dos procesos de PDF, 250-310 MiB medidos
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }

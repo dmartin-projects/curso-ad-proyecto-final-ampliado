@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# infra/aws/bloquear-imds.sh — ejercicio 3 del módulo 120: el maquetador, sin acceso al IMDS (169.254.169.254).
+# infra/aws/bloquear-imds.sh — ejercicio 3 del módulo 120: los contenedores que no necesitan AWS (el maquetador), sin
+# acceso al IMDS (169.254.169.254).
 #   sudo infra/aws/bloquear-imds.sh gastos            # el COMPOSE_PROJECT_NAME del entorno (lo llama desplegar.sh)
 #
 # Con http_put_response_hop_limit = 2 (infra/terraform/ec2.tf), CUALQUIER contenedor puede pedir al IMDS las
@@ -7,6 +8,10 @@
 # necesita AWS para nada (sus PDF salen por gRPC), y es el que convierte HTML en PDF: el clásico de SSRF. Un DROP en la
 # cadena DOCKER-USER (la que Docker deja para reglas propias, y que evalúa antes que las suyas) corta su tráfico al
 # IMDS, sin tocar a los demás contenedores.
+#
+# Qué contenedores: los del proyecto con la etiqueta gastos.imds=bloqueado, que cada servicio declara en
+# compose.prod.yaml (`labels`). Así el script no lleva una lista de servicios que mantener aparte: un servicio nuevo sin
+# AWS se protege con su etiqueta, al lado del resto de su configuración.
 #
 # Por IP de contenedor: cambia cada vez que Compose lo recrea, así que la regla se rehace en cada despliegue (cadena
 # propia, vaciada y rellenada: idempotente). Un contenedor nuevo entre `up` y este script tiene unos segundos sin
@@ -25,10 +30,12 @@ iptables -N "$CADENA" 2>/dev/null || iptables -F "$CADENA"
 iptables -C DOCKER-USER -j "$CADENA" 2>/dev/null || iptables -I DOCKER-USER 1 -j "$CADENA"
 
 n=0
-for id in $(docker ps -q --filter "label=com.docker.compose.project=$PROYECTO" --filter "label=com.docker.compose.service=maquetador"); do
+servicios=()
+for id in $(docker ps -q --filter "label=com.docker.compose.project=$PROYECTO" --filter "label=gastos.imds=bloqueado"); do
+  servicios+=("$(docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}}' "$id")")
   for ip in $(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$id"); do
     iptables -A "$CADENA" -s "$ip" -d 169.254.169.254 -j DROP
     n=$((n + 1))
   done
 done
-echo "✅ $CADENA: $n IP del maquetador sin acceso al IMDS"
+echo "✅ $CADENA: $n IP sin acceso al IMDS (${servicios[*]:-ningún contenedor con gastos.imds=bloqueado})"

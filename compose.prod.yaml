@@ -306,6 +306,8 @@ services:
     tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    labels:
+      gastos.imds: bloqueado # ejercicio 3 del 120: sin el IMDS (infra/aws/bloquear-imds.sh)
     deploy:
       resources:
         limits: { memory: 384m }

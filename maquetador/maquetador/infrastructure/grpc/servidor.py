@@ -29,6 +29,7 @@ from maquetador.infrastructure.grpc.maquetador_servicer import MaquetadorService
 from maquetador.infrastructure.security import tls
 from maquetador.infrastructure.security.certificado_de_cliente import CertificadoDeCliente
 from maquetador.infrastructure.security.token_de_servicio import TokenDeServicio
+from maquetador.infrastructure.security.token_ligado import TokenLigado
 from maquetador.infrastructure.security.validador_de_tokens import ValidadorDeTokens
 from maquetador.infrastructure.telemetry import caducidad, telemetria
 
@@ -55,7 +56,12 @@ def crear_servidor(
         # Load shedding: con `concurrentes` llamadas en curso, la siguiente recibe RESOURCE_EXHAUSTED sin esperar
         maximum_concurrent_rpcs=a.concurrentes,
         # Primero la traza (también la de una llamada rechazada); después, quién se conecta y quién llama
-        interceptors=[*telemetria.interceptores(), CertificadoDeCliente(a.clientes), TokenDeServicio(validador)],
+        interceptors=[
+            *telemetria.interceptores(),
+            CertificadoDeCliente(a.clientes),
+            TokenLigado(exigir=a.exigir_cnf),  # ejercicio 1 (RFC 8705): el token, de ESTA conexión
+            TokenDeServicio(validador),
+        ],
     )
     servicer = MaquetadorServicer(maquetar, tiempo_minimo=a.tiempo_minimo, trozo=a.trozo)
     pb_grpc.add_MaquetadorServiceServicer_to_server(servicer, servidor)

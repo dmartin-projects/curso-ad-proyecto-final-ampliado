@@ -127,9 +127,19 @@ Cada servicio tiene su certificado de la CA interna del entorno (`gastos-backend
 2. `cp /tmp/ca-produccion/ca.crt infra/ca/produccion.crt` y `sops encrypt --filename-override infra/secretos/ca-produccion.key --input-type binary --output-type binary /tmp/ca-produccion/ca.key > infra/secretos/ca-produccion.key` (el override, para que se aplique la regla de `.sops.yaml` de ese nombre); después, `rm -rf /tmp/ca-produccion`. Commitea los dos.
 3. `infra/aws/subir-certificados.sh produccion` y desplegar.
 
-**Rotar** (la alerta «Un certificado de mTLS caduca en menos de 14 días» avisa; también si se filtra una clave de servicio): `infra/aws/subir-certificados.sh produccion` y desplegar. Emite certificados y claves nuevos para todos; `desplegar-desde-ssm.sh` los escribe en `tls/<servicio>/` y, como cambia la huella de cada `.env`, `docker compose up -d` recrea los contenedores afectados. Durante esos segundos, un proceso con el certificado viejo y otro con el nuevo se entienden: los dos son de la misma CA. Comprobar: `uv run infra/ca/crear.py caducidad tls/*/tls.crt` en la máquina.
+**Rotar** (la alerta «Un certificado de mTLS caduca en menos de 14 días» avisa; también si se filtra una clave de servicio): `infra/aws/subir-certificados.sh produccion` y desplegar. Emite certificados y claves nuevos para todos; `desplegar-desde-ssm.sh` los escribe en `tls/<servicio>/` y, como cambia la huella de cada `.env`, `docker compose up -d` recrea los contenedores afectados. Durante esos segundos, un proceso con el certificado viejo y otro con el nuevo se entienden: los dos son de la misma CA. Comprobar, en la máquina: `for c in tls/*/tls.crt; do openssl x509 -in "$c" -noout -subject -enddate; done` (en tu Mac, `uv run infra/ca/crear.py caducidad …`).
 
 **Secretos por servicio:** `subir-secretos.sh` sube a `/gastos/<entorno>/<servicio>/` (`backend`, `maquetador`, `estadisticas`) y `desplegar-desde-ssm.sh` escribe `.env`, `.env.maquetador` y `.env.estadisticas`. Si el entorno viene del módulo 86 (parámetros en `/gastos/<entorno>/CLAVE`, sin servicio), sube los secretos con el script nuevo y borra los planos: `aws ssm get-parameters-by-path --path /gastos/<entorno>/ --query 'Parameters[].Name' --output text` (sin `--recursive`: solo los del primer nivel) y `aws ssm delete-parameters --names …`. La Lambda de los tickets ya los lee de `/gastos/<entorno>/backend` (Terraform: `apply`).
+
+### Cambiar de CA sin cortes (módulo 120, ejercicio 2)
+
+Antes de que caduque la CA (5 años; la misma alerta, con `tipo=ca`), o si se filtrara su clave. La CA que firma es la **primera** de `infra/ca/<entorno>.crt`; las que van detrás también son de confianza. Cada paso es `infra/aws/subir-certificados.sh <entorno>` y desplegar:
+
+1. **Confiar en las dos.** `uv run infra/ca/crear.py ca --nombre "Gastos CA interna (produccion, 2031)" --salida /tmp/ca-nueva` (y su clave, cifrada aparte como `ca-produccion-nueva.key`). `infra/ca/produccion.crt` = la vieja **y después** la nueva. Sigue firmando la vieja, pero todos los servicios ya aceptan certificados de las dos.
+2. **Firmar con la nueva.** `infra/ca/produccion.crt` = la nueva y después la vieja; `infra/secretos/ca-produccion.key` = la clave nueva. Mientras se recrean los contenedores, unos tienen certificado de la nueva y otros de la vieja: se entienden, porque todos confían en las dos.
+3. **Retirar la vieja**, cuando todos los certificados sean de la nueva (`openssl x509 -in tls/<servicio>/tls.crt -noout -issuer` en la máquina): `infra/ca/produccion.crt` = solo la nueva. Borra la clave vieja.
+
+Lo prueba `maquetador/tests/infrastructure/grpc/test_ejercicio_120_rotacion.py`, paso a paso. Si la clave de la CA se filtró, no hay rotación tranquila: los tres pasos seguidos, y el paso 3 cuanto antes (mientras la vieja esté en el ca.crt, quien tenga su clave puede emitir certificados que los servicios aceptan).
 
 ## Rotar la clave de los secretos TOTP (módulo 92)
 

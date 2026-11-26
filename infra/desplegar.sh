@@ -56,6 +56,9 @@ $COMPOSE run --rm estadisticas-migrate         # módulo 85: migraciones de Alem
 # volver atrás; quien decide es la comprobación de salud de abajo.
 # shellcheck disable=SC2086
 $COMPOSE up -d --no-deps --remove-orphans $SERVICIOS || echo "⚠️  docker compose up terminó con error"
+# Ejercicio 3 del 120: el maquetador, sin el IMDS (y sin las credenciales del rol de la máquina). Sus IP acaban de
+# cambiar: la regla se rehace aquí
+sudo infra/aws/bloquear-imds.sh "$(valor COMPOSE_PROJECT_NAME | cut -d' ' -f1)" || echo "⚠️  no se pudo bloquear el IMDS al maquetador"
 
 # ── 3. ¿Responde a través de Caddy, con su certificado? ──
 # --resolve: a este mismo servidor, sin depender del DNS (ni de que la máquina se alcance a sí misma por su IP pública)

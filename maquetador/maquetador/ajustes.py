@@ -31,6 +31,9 @@ class Ajustes(BaseSettings):
     # La salud, sin TLS y solo en loopback: el healthcheck de Docker (maquetador/salud.py) no tiene certificado. Por
     # ese puerto solo responde grpc.health.v1: lo demás exige el certificado de un cliente permitido
     direccion_salud: str = "127.0.0.1:50052"
+    # Ejercicio 1 del 120 (RFC 8705): solo tokens ligados al certificado de la conexión (`cnf`). Sin él, los que lo
+    # traen se comprueban igual, y los que no, valen
+    exigir_cnf: bool = False
     # Load shedding: cuántas llamadas atiende a la vez. La siguiente recibe RESOURCE_EXHAUSTED al momento, en vez de
     # esperar en una cola sin fondo hasta que venza su deadline
     concurrentes: int = 4

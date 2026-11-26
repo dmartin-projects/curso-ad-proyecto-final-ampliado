@@ -28,6 +28,9 @@ def tokens_de_servicio() -> ITokenDeServicio:
             "GASTOS_BACKEND_CLAVE_OAUTH: la clave privada de gastos-backend (manage.py generar_clave_de_servicio)"
         )
     if _tokens is None or _ajustes != ajustes:  # (los tests cambian los ajustes: con otros, otro cliente)
+        # Ejercicio 1 del 120: un token endpoint https:// es el del proxy interno con mTLS (RFC 8705): Django pide sus
+        # tokens con su certificado, y el servidor los liga a él
+        verify = tls_de_servicio().contexto_ssl if c["token_url"].startswith("https://") else True
         _tokens, _ajustes = (
             TokensDeServicioOAuth(
                 client_id=c["client_id"],
@@ -35,6 +38,7 @@ def tokens_de_servicio() -> ITokenDeServicio:
                 emisor=c["emisor"],
                 token_url=c["token_url"],
                 transporte=TRANSPORTE,
+                verify=verify,
             ),
             ajustes,
         )

@@ -191,5 +191,6 @@ def pki(tmp_path_factory) -> Pki:
         "otro-servicio": _cliente(ca.emitir(buena, otro_servicio), confianza),  # de la CA, pero no el permitido
         "caducado": _cliente(ca.emitir(buena, backend, ahora=hace_cien_dias), confianza),  # venció hace 10 días
         "el-del-servidor": _cliente(servidor, confianza),  # el del maquetador: solo serverAuth
+        "gastos-backend-otra-clave": _cliente(ca.emitir(buena, backend), confianza),  # ejercicio 1: otra emisión
     }
     return Pki(directorio, clientes)

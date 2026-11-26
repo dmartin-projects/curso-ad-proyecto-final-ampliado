@@ -19,7 +19,7 @@ paquete=$(mktemp)
 trap 'rm -f "$paquete"' EXIT
 printf '%s\n' "$VERSION" > VERSION
 tar -cf "$paquete" VERSION compose.prod.yaml compose.edge.yaml infra/Caddyfile infra/desplegar.sh \
-  infra/aws/desplegar-desde-ssm.sh infra/staging-desde-produccion.sh infra/observabilidad/otelcol.prod.yaml \
+  infra/aws/desplegar-desde-ssm.sh infra/aws/bloquear-imds.sh infra/staging-desde-produccion.sh infra/observabilidad/otelcol.prod.yaml \
   "infra/entornos/$ENTORNO.env"
 rm VERSION
 aws s3 cp "$paquete" "s3://$BUCKET/$ENTORNO/paquetes/$VERSION.tar" --region "$AWS_REGION" --only-show-errors

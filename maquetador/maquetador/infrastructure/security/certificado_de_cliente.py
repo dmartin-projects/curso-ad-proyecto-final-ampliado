@@ -30,7 +30,7 @@ class CertificadoDeCliente(grpc.aio.ServerInterceptor):
         handler = await continuation(details)
         if handler is None or details.method in LIBRES:
             return handler
-        return _envolver(handler, lambda context: self._comprobar(context, details.method))
+        return envolver(handler, lambda context: self._comprobar(context, details.method))
 
     def _comprobar(self, context: grpc.aio.ServicerContext, metodo: str) -> tuple[grpc.StatusCode, str] | None:
         identidades = {i.decode() for i in (context.peer_identities() or ())}
@@ -42,7 +42,7 @@ class CertificadoDeCliente(grpc.aio.ServerInterceptor):
         return None
 
 
-def _envolver(handler: grpc.RpcMethodHandler, comprobar: Callable) -> grpc.RpcMethodHandler:
+def envolver(handler: grpc.RpcMethodHandler, comprobar: Callable) -> grpc.RpcMethodHandler:
     """El mismo handler (mismo tipo y serialización), con `comprobar(context)` antes de la llamada. El de dentro
     puede devolver una respuesta, un iterador asíncrono (stream) o nada (el que solo aborta, del token)."""
 

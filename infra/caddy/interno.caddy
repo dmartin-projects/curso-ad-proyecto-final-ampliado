@@ -1,0 +1,33 @@
+# infra/caddy/interno.caddy — ejercicio 1 del módulo 120: el token endpoint con mTLS (RFC 8705), detrás de un Caddy
+# INTERNO (no el de compose.edge.yaml: este no se publica a Internet). Django (gastos-backend) pide sus tokens aquí con
+# su certificado; Caddy lo verifica con la CA interna y se lo pasa a Django en Client-Cert (RFC 9440), que lo usa para
+# ligar el token (cnf.x5t#S256: oauth/infrastructure/server/certificado_del_cliente.py).
+#
+#   OAUTH_TOKEN_URL_INTERNA=https://token-interno:8444/api/oauth/token/   (el .env de Django)
+#   OAUTH_CLIENT_CERT_DESDE=<la red de Docker en la que solo están este Caddy y web>
+#
+# header_up SUSTITUYE la cabecera: un Client-Cert que mande el cliente no llega nunca a Django (comprobado en
+# m120/salidas/caddy-client-cert.txt). Y como Django solo la acepta de la red del proxy, otro contenedor que hable
+# directamente con web:8000 tampoco puede inventarla.
+{
+	auto_https off
+	admin off
+}
+
+https://token-interno:8444 {
+	tls /run/tls/tls.crt /run/tls/tls.key {
+		protocols tls1.3
+		client_auth {
+			mode require_and_verify
+			trust_pool file /run/tls/ca.crt
+		}
+	}
+	# Solo el token endpoint: lo demás de Django no se sirve por aquí
+	@token path /api/oauth/token/
+	handle @token {
+		reverse_proxy web:8000 {
+			header_up Client-Cert ":{http.request.tls.client.certificate_der_base64}:"
+		}
+	}
+	respond 404
+}

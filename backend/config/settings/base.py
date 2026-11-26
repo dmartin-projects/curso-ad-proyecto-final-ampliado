@@ -427,6 +427,9 @@ GASTOS_BACKEND_TLS_DIR = env(
 # Módulo 119: lo que vive un token de servicio (un JWT: el resource server no pregunta, así que no se puede revocar; con
 # 5 minutos, uno robado sirve poco). Los demás, ACCESS_TOKEN_EXPIRE_SECONDS
 OAUTH_TOKEN_DE_SERVICIO_SEGUNDOS = 300
+# Ejercicio 1 del 120 (RFC 8705 + 9440): de qué redes se acepta la cabecera Client-Cert (las del proxy interno que
+# termina el mTLS del token endpoint). Vacío: de ninguna (los tokens no se ligan a un certificado)
+OAUTH_CLIENT_CERT_DESDE = env.list("OAUTH_CLIENT_CERT_DESDE", default=[])
 
 # ── Social login: Gastos como cliente (Relying Party) de Google, GitHub y Apple (módulo 91) ──
 # Un proveedor aparece en el login solo si tiene client_id. Su redirect URI, la que se registra en su consola, es

@@ -15,6 +15,8 @@ import jwt
 from oauth2_provider.settings import oauth2_settings
 from oauth2_provider.utils import jwk_from_pem
 
+from oauth.infrastructure.server.certificado_del_cliente import huella_del_certificado
+
 TYP = "at+jwt"
 
 
@@ -38,4 +40,8 @@ def firmar(request) -> str:
         "exp": ahora + request.expires_in,  # la vida que ha decidido el servidor (ServidorGastos): 300 s
         "jti": uuid.uuid4().hex,  # para los logs y, si un servicio quiere, para no aceptarlo dos veces
     }
+    # Ejercicio 1 del 120 (RFC 8705): si el cliente llegó con mTLS a través del proxy, el token queda ligado a SU
+    # certificado. Un resource server que lo comprueba no lo acepta por otra conexión, aunque alguien lo robe
+    if huella := huella_del_certificado(request.headers):
+        claims["cnf"] = {"x5t#S256": huella}
     return jwt.encode(claims, pem, algorithm="RS256", headers={"typ": TYP, "kid": _kid(pem)})

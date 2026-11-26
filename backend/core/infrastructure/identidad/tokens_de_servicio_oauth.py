@@ -11,6 +11,7 @@
 # - si el servidor de autorización no contesta y el token que se tiene aún no ha caducado, se sigue usando.
 import os
 import random
+import ssl
 import threading
 import time
 import uuid
@@ -46,6 +47,7 @@ class TokensDeServicioOAuth(ITokenDeServicio):
         token_url: str,
         timeout: float = 5.0,
         transporte: httpx.BaseTransport | None = None,  # los tests: el token endpoint de Django sin red
+        verify: ssl.SSLContext | bool = True,  # ejercicio 1 del 120: con el certificado de mTLS (token endpoint https)
         reloj=time.monotonic,
         azar=random.uniform,
     ):
@@ -53,7 +55,7 @@ class TokensDeServicioOAuth(ITokenDeServicio):
         self._clave = clave_privada  # nunca en un log ni en una excepción
         publica = jwk_publica(clave_privada)
         self._kid, self._alg = publica["kid"], publica["alg"]  # el kid que tiene registrado (RFC 7638: su huella)
-        self._transporte, self._reloj, self._azar = transporte, reloj, azar
+        self._transporte, self._verify, self._reloj, self._azar = transporte, verify, reloj, azar
         self._pid, self._guardados, self._cerrojos, self._cerrojo = None, {}, {}, threading.Lock()
 
     def token(self, audiencia: str | None, scopes: frozenset[str]) -> str:
@@ -121,7 +123,7 @@ class TokensDeServicioOAuth(ITokenDeServicio):
         if audiencia:  # RFC 8707: el servicio al que se va a llamar (el `aud` del token)
             datos["resource"] = audiencia
         try:
-            with httpx.Client(transport=self._transporte, timeout=self.timeout) as http:
+            with httpx.Client(transport=self._transporte, timeout=self.timeout, verify=self._verify) as http:
                 respuesta = http.post(self.token_url, data=datos)
         except httpx.HTTPError as e:
             raise TokenDeServicioNoDisponibleException(f"Token endpoint: {type(e).__name__}") from e

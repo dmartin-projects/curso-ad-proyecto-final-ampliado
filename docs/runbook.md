@@ -248,7 +248,7 @@ La alerta «Un servicio rechaza la identidad de otro» (`401`/`403` en estadíst
 
 ### Un camino con errores o lento
 
-«Falla más del 5 % de las llamadas de un camino» y «La maquetación va lenta»: en «Gastos · servicios», qué camino, qué servicio y qué código. Para la maquetación lenta, `docker stats` del maquetador (CPU: cada PDF son 1-2 s de un núcleo; memoria: el tope es 384 MB) y, el día 1, la cola de encargos (`dc exec rabbitmq rabbitmqctl list_queues -p /servicios name messages consumers`): con la ráfaga, los encargos esperan; no se pierden.
+«Falla más del 5 % de las llamadas de un camino» y «La maquetación va lenta»: en «Gastos · servicios», qué camino, qué servicio y qué código. Para la maquetación lenta, `docker stats` del maquetador (CPU: cada PDF son 1-2 s de un núcleo; memoria: el tope es 512 MB) y, el día 1, la cola de encargos (`dc exec rabbitmq rabbitmqctl list_queues -p /servicios name messages consumers`): con la ráfaga, los encargos esperan; no se pierden.
 
 ### Eventos aparcados en Kafka
 
@@ -260,17 +260,23 @@ Medido en el E2E entre servicios (`e2e-servicios/`, módulo 124), con un proceso
 
 | Proceso | RSS | Tope en `compose.prod.yaml` |
 |---|---|---|
-| `web` (gunicorn + 1 worker de uvicorn) | 380 MB | — (3 workers en producción) |
-| `worker` (Celery, 1 hijo) | 627 MB | 1 GB |
-| `relay`, `informes-respuestas` | 324 MB, 331 MB | 256 MB cada uno |
-| `maquetador` (gRPC, 1 proceso de PDF), `maquetador-cola` | 246 MB, 229 MB | 384 MB cada uno |
-| `estadisticas-interno`, `-api`, `-consumidor` | 126 MB, 131 MB, 118 MB | — |
-| RabbitMQ | 112 MB | — |
-| Kafka (heap de 512 MB) | 688 MB | — |
+| `web` (gunicorn + 1 worker de uvicorn) | 380 MB | 1 GB (con 3 workers) |
+| `worker` (Celery, 1 hijo) | 627 MB | — |
+| `relay`, `informes-respuestas` | 324 MB, 331 MB | 512 MB cada uno |
+| `maquetador` (gRPC), `maquetador-cola`, con 1 proceso de PDF | 246 MB, 229 MB | 512 MB cada uno |
+| `estadisticas-interno`, `-api`, `-consumidor` | 126 MB, 131 MB, 118 MB | 192 MB, 256 MB, 256 MB |
+| RabbitMQ | 112 MB | 512 MB |
+| Kafka (heap de 512 MB; en producción, 384) | 688 MB | 1 GB |
 
-**Ojo con `relay` e `informes-respuestas`:** con los ajustes de desarrollo, cargar Django (con el asistente y todas las apps) ocupa unos 300 MB, por encima de su tope de 256 MB. En producción la imagen no trae lo de desarrollo, pero hay que medirlo en el primer despliegue (`docker stats --no-stream`) antes de fiarse del tope: un proceso que choca con su tope muere (`OOMKilled`) y Docker lo reinicia en bucle (el outbox no pierde nada, pero no publica).
+**Lo que el E2E no mide igual que producción:**
 
-**Coste en AWS: 0 $ más.** Ni ALB, ni NAT, ni MSK, ni Private CA, ni Secrets Manager: todo va en la EC2 y en el clúster de Aurora que ya existen, y SSM Parameter Store estándar no cobra. Lo que sube es la memoria de la `m7i-flex.large` (8 GB, a 0,107 $/h mientras existe): los procesos nuevos de la Parte 9 (`maquetador`, `maquetador-cola`, `informes-respuestas` y `estadisticas-interno`) suman unos 0,93 GB medidos por entorno (1,15 GB con sus topes), el doble con staging. Antes de encender staging con la Parte 9, `free -m` en la máquina con producción en marcha: si no quedan 1,2 GB libres, no cabe.
+- **El maquetador, con un proceso de PDF.** En producción son dos (`MAQUETADOR_PROCESOS`, 2 por defecto): el servidor (o el consumidor) y los dos procesos, maquetando a la vez, ocupan 250-300 MiB, y 310-360 con un mes de 500 movimientos (medido como `docker stats`: la memoria del cgroup sin la caché inactiva).
+- **La web, con un worker.** Cada worker de uvicorn es un Django entero (unos 260 MB de PSS en reposo con `prod.py`, más al atender), y en producción son tres: unos 0,8 GB en reposo, cerca de su tope de 1 GB con carga.
+- **Los ajustes de desarrollo.** `relay` e `informes-respuestas` cargan Django entero, con el asistente y todas las apps: unos 280 MB de RSS solo al arrancar con `prod.py`.
+
+En el primer despliegue, `docker stats --no-stream` con todo en marcha y después de un informe: un proceso que choca con su tope muere (`OOMKilled` en `docker inspect`) y Docker lo reinicia en bucle (el *outbox* no pierde nada, pero no publica).
+
+**Coste en AWS: 0 $ más.** Ni ALB, ni NAT, ni MSK, ni Private CA, ni Secrets Manager: todo va en la EC2 y en el clúster de Aurora que ya existen, y SSM Parameter Store estándar no cobra. Lo que sube es la memoria de la `m7i-flex.large` (8 GB, a 0,107 $/h mientras existe): los procesos nuevos de la Parte 9 (`maquetador`, `maquetador-cola`, `informes-respuestas` y `estadisticas-interno`) suman unos 0,93 GB medidos por entorno (algo más de 1 GB con los dos procesos de PDF de cada maquetador; 1,7 GB con sus topes), el doble con staging. Antes de encender staging con la Parte 9, `free -m` en la máquina con producción en marcha: si no quedan 1,2 GB libres, no cabe.
 
 ## Rotar la clave de los secretos TOTP (módulo 92)
 

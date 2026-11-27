@@ -157,7 +157,7 @@ def test_ambos_lleva_el_chat_y_consultar_sql_aunque_este_apagada(settings):  # m
         assert "resumen_mes" in nombres and "grafico" in nombres
 
 
-def test_un_modelo_sin_precio_no_deja_arrancar(settings):  # revisión del 98: si no, no contaría para la cuota
+def test_un_modelo_sin_precio_no_deja_arrancar(settings):  # módulo 98: si no, no contaría para la cuota
     from asistente.infrastructure.tarifas.comprobar_precios import modelos_con_precio
 
     assert modelos_con_precio() == []

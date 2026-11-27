@@ -185,6 +185,18 @@ def test_un_429_no_se_reintenta_y_dice_cuanto_esperar():
     assert len(servidor.peticiones) == 1
 
 
+@pytest.mark.parametrize("tipo", ["application/json", "text/html"])
+def test_un_200_que_no_es_json_es_un_modelo_no_disponible(tipo):
+    """Un proxy entre medias que contesta una página de error con un 200. Con application/json, el SDK lanza el
+    JSONDecodeError de la librería estándar; con otro tipo, devuelve el texto tal cual. Ninguno de los dos sale."""
+
+    def servidor(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, text="<html>Mantenimiento</html>", headers={"content-type": tipo})
+
+    with pytest.raises(LLMNoDisponibleException, match="no es JSON"):
+        adapter(servidor).generar(peticion())
+
+
 def test_un_fallo_de_red_se_reintenta_y_acaba_siendo_transitorio():
     servidor = Servidor(httpx2.ConnectError("sin red"), httpx2.ReadTimeout("lento"))
 

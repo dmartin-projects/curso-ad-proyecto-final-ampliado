@@ -88,6 +88,10 @@ class OpenAICompatibleLLM(ILLM):
             raise LLMNoDisponibleException(f"{self._modelo}: {_describir(e)}") from e
         except openai.APIError as e:  # el resto (una respuesta que el SDK no valida…): tampoco sale del port
             raise _traducir_otro(e, self._modelo) from e
+        except ValueError as e:  # un 200 que no es JSON (un proxy que contesta HTML): el JSONDecodeError del SDK
+            raise LLMNoDisponibleException(f"{self._modelo}: respuesta que no es JSON") from e
+        if not isinstance(completion, ChatCompletion):  # con otro content-type, el SDK devuelve el texto tal cual
+            raise LLMNoDisponibleException(f"{self._modelo}: respuesta que no es JSON")
         return _respuesta(completion, self._modelo, int((time.perf_counter() - inicio) * 1000))
 
     def generar_en_streaming(self, peticion: PeticionLLM, al_texto: Callable[[str], None]) -> RespuestaLLM:

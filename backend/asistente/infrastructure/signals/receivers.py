@@ -1,4 +1,4 @@
-# asistente/infrastructure/signals/receivers.py — lo que el asistente escucha de otras apps (revisión del 100b)
+# asistente/infrastructure/signals/receivers.py — lo que el asistente escucha de otras apps (módulo 100b)
 """Adapters de entrada, como las tareas: traducen un evento de otra app a un use case del asistente.
 
 Los privados de quien se va: nadie más puede verlos ni borrarlos (ni el administrador), así que se borran.

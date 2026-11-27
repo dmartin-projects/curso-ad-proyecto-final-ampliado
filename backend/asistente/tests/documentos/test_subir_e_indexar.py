@@ -120,7 +120,7 @@ def test_renunciar_lo_deja_ilegible_con_el_motivo_sin_abrirlo():
 
 
 def test_los_vectores_se_calculan_fuera_de_la_transaccion_que_bloquea_el_documento():
-    """Revisión del 100b: con cientos de trozos son segundos de CPU; mientras, cambiar o borrar el documento esperaría."""
+    """Con cientos de trozos son segundos de CPU: dentro del bloqueo, cambiar o borrar el documento esperaría."""
 
     class Vigilado(EmbeddingsFake):
         def documentos(self, textos):

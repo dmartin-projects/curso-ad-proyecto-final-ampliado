@@ -897,7 +897,7 @@ def indexar_documento() -> IIndexarDocumentoUseCase:
     )
 
 
-def borrar_privados_de_quien_se_va() -> IBorrarPrivadosDeQuienSeVaUseCase:  # revisión del 100b
+def borrar_privados_de_quien_se_va() -> IBorrarPrivadosDeQuienSeVaUseCase:  # módulo 100b
     return BorrarPrivadosDeQuienSeVaUseCase(
         documentos=DocumentoCommandRepositoryORM(),
         indice=IndiceDeDocumentosPG(),

@@ -266,7 +266,7 @@ class ResponderPreguntaUseCase(IResponderPreguntaUseCase):
             "archivos": observador.archivos,
             "propuestas": observador.propuestas,
             "recuerdos": observador.recuerdos,
-            "fuentes": observador.fuentes,  # ejercicio 2 del 100
+            "fuentes": observador.fuentes,  # módulo 100b: las citas, enlazadas también al volver a abrirla
             "consultas": observador.consultas,  # módulo 101
             "avisos": observador.avisos,  # módulo 102
             # Módulo 97: las cifras, como tarjetas bajo la respuesta. Solo las que están en el texto (estructurar.py)

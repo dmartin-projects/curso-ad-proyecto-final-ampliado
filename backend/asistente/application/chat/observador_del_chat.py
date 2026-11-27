@@ -38,7 +38,7 @@ class ObservadorDelChat(IObservadorAgente):
         self.archivos: list[dict] = []
         self.propuestas: list[dict] = []
         self.recuerdos: list[dict] = []  # módulo 99
-        self.fuentes: list[dict] = []  # ejercicio 2 del 100
+        self.fuentes: list[dict] = []  # módulo 100b: lo que se puede citar en esta respuesta (y lo que se compara)
         self.consultas: list[dict] = []  # módulo 101: "ver los datos"
         self.avisos: list[str] = []  # módulo 102: lo que se ha retirado por seguridad
 

@@ -1,4 +1,4 @@
-"""Revisión del 100b: los privados de quien sale del hogar (o borra su cuenta) no se quedan para siempre."""
+"""Módulo 100b: los privados de quien sale del hogar (o borra su cuenta) no se quedan para siempre."""
 
 import pytest
 

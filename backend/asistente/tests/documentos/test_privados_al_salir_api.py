@@ -1,4 +1,4 @@
-"""Revisión del 100b, de punta a punta: salir del hogar (la API de hogares) o borrar la cuenta se lleva los privados."""
+"""Módulo 100b, de punta a punta: salir del hogar (la API de hogares) o borrar la cuenta se lleva los privados."""
 
 from datetime import UTC, datetime
 

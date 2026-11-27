@@ -34,13 +34,11 @@ export interface RecuerdoDelChat {
   texto: string;
 }
 
-/**
- * Ejercicio 2 del 100: una sección de la ayuda que el asistente ha usado para contestar. Módulo 100b: o un trozo de un
- * documento del hogar, con su documento y su página (`fuente` es entonces la cita, «D12·p3»).
- */
+/** Una fuente citada en la respuesta. Módulo 100b: un trozo de un documento del hogar, con su documento y su página
+ * (`fuente` es entonces la cita, «D12·p3»). Se llama así porque el ejercicio 2 del 100 la usa para la ayuda. */
 export interface FuenteDeAyuda {
-  fuente: string; // documento#sección, o la cita D12·p3
-  titulo: string; // el del documento
+  fuente: string; // la cita D12·p3 (o, en la ayuda, documento#sección)
+  titulo: string; // el nombre del documento
   documento?: number; // solo las de documentos del hogar (módulo 100b)
   pagina?: number;
   fragmento?: string; // lo que dice ese trozo: de dónde sale el dato

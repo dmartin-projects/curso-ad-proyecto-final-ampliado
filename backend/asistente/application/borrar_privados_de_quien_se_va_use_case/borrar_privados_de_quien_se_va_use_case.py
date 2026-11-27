@@ -1,10 +1,11 @@
 # asistente/application/borrar_privados_de_quien_se_va_use_case/borrar_privados_de_quien_se_va_use_case.py
-"""Revisión del 100b: los privados de quien sale de un hogar (o borra su cuenta).
+"""Módulo 100b: los privados de quien sale de un hogar (o borra su cuenta).
 
 Un privado solo lo ve y lo borra quien lo subió (ni el administrador: documento_del_hogar.py). Si esa persona ya no está
-en el hogar, nadie puede verlo ni borrarlo, y el archivo y sus trozos se quedarían para siempre. Es un problema de
-derecho de supresión (módulo 107), no solo de producto: se borran. Lo que compartió con el hogar se queda (es del
-hogar). No es una acción de una persona: lo lanza un evento de hogares o el borrado de la cuenta (sin Actor)."""
+en el hogar, nadie puede verlo ni borrarlo, y el archivo y sus trozos se quedarían para siempre. Guardar datos
+personales que ya no sirven a nadie va contra el RGPD (módulo 29), no solo contra el producto: se borran. Lo que
+compartió con el hogar se queda (es del hogar). No es una acción de una persona: lo lanza un evento de hogares o el
+borrado de la cuenta (sin Actor)."""
 
 from asistente.application.borrar_privados_de_quien_se_va_use_case.dtos.borrar_privados_de_quien_se_va_input_dto import (
     BorrarPrivadosDeQuienSeVaInputDTO,

@@ -1,4 +1,4 @@
-"""Revisión del 100b: un documento que agota la memoria del worker cada vez que se abre (un "poison message")."""
+"""Módulo 100b: un documento que agota la memoria del worker cada vez que se abre (un "poison message")."""
 
 import io
 

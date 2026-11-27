@@ -84,8 +84,8 @@ def _escaneado_de(paginas: int) -> bytes:
 
 
 def test_un_escaneado_que_no_cabe_en_el_tiempo_queda_ilegible_con_el_motivo():
-    """Revisión del 100b: un escaneado largo no cabía en los 300 s de las tareas y se quedaba "leyéndolo" para siempre.
-    Ahora el extractor tiene su presupuesto: al pasarlo, ILEGIBLE (el use case lo guarda) con un motivo."""
+    """Un escaneado largo no cabe en los 300 s de las tareas: sin más, se quedaría "leyéndolo" para siempre. El
+    extractor tiene su presupuesto: al pasarlo, ILEGIBLE (el use case lo guarda) con un motivo."""
     ahora = [0.0]
 
     def ocr(png):

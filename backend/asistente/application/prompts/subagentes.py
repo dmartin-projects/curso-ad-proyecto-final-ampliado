@@ -1,7 +1,8 @@
 # asistente/application/prompts/subagentes.py — el orquestador y sus subagentes (módulo 105)
 #
 # Cada subagente, un prompt corto con UNA especialidad y sus tools; el orquestador no tiene tools de datos: reparte
-# encargos y escribe el informe con lo que le devuelven. Fijos (sin huecos): el contexto del hogar va en el mensaje.
+# encargos y escribe el informe con lo que le devuelven. Fijos (sin huecos): el contexto del hogar va delante, en las
+# instrucciones del asistente (instrucciones_de).
 from asistente.domain.vo.plantilla_de_prompt import PlantillaDePrompt
 
 ORQUESTADOR = PlantillaDePrompt(

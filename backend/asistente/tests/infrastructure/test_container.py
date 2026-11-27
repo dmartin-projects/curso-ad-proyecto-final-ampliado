@@ -14,7 +14,7 @@ from asistente.infrastructure.tarifas.tarifas_desde_ajustes import TarifasDesdeA
 from asistente.infrastructure.telemetria.llm_medido import LLMMedido
 
 
-def test_sin_clave_no_arranca(settings):
+def test_sin_clave_no_se_monta_el_llm(settings):
     settings.GROQ_API_KEY = ""
     with pytest.raises(ImproperlyConfigured, match="Falta GROQ_API_KEY"):
         container.llm()

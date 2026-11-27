@@ -2,6 +2,8 @@
 contesta con el formato real de Groq; se comprueba la traducción en los dos sentidos y qué se reintenta."""
 
 import json
+from datetime import UTC, datetime, timedelta
+from email.utils import format_datetime
 
 import httpx2
 import pytest
@@ -185,6 +187,33 @@ def test_un_429_no_se_reintenta_y_dice_cuanto_esperar():
     assert len(servidor.peticiones) == 1
 
 
+def test_retry_after_en_milisegundos_gana_a_los_segundos():
+    """retry-after-ms es más preciso: si vienen las dos, como en el SDK, vale esa."""
+    error = {"error": {"message": "Rate limit reached", "type": "tokens", "code": "rate_limit_exceeded"}}
+    servidor = Servidor((429, error, {"retry-after-ms": "1500", "retry-after": "9"}))
+
+    with pytest.raises(LLMNoDisponibleException) as e:
+        adapter(servidor).generar(peticion())
+    assert e.value.reintentar_en == 1.5
+
+
+def test_retry_after_como_fecha_http():
+    error = {"error": {"message": "Rate limit reached", "type": "tokens", "code": "rate_limit_exceeded"}}
+    dentro_de_un_minuto = format_datetime(datetime.now(UTC) + timedelta(seconds=60), usegmt=True)
+    servidor = Servidor((429, error, {"retry-after": dentro_de_un_minuto}))
+
+    with pytest.raises(LLMNoDisponibleException) as e:
+        adapter(servidor).generar(peticion())
+    assert 55 < e.value.reintentar_en <= 60
+
+
+def test_una_respuesta_sin_choices_es_un_modelo_no_disponible():
+    servidor = Servidor({"id": "c1", "object": "chat.completion", "created": 1, "model": MODELO, "choices": []})
+
+    with pytest.raises(LLMNoDisponibleException, match="sin choices"):
+        adapter(servidor).generar(peticion())
+
+
 @pytest.mark.parametrize("tipo", ["application/json", "text/html"])
 def test_un_200_que_no_es_json_es_un_modelo_no_disponible(tipo):
     """Un proxy entre medias que contesta una página de error con un 200. Con application/json, el SDK lanza el
@@ -246,21 +275,3 @@ def test_un_4xx_es_culpa_de_la_peticion_y_no_se_reintenta(status):
     with pytest.raises(PeticionLLMException, match=f"{status} model_not_found The model `gpt-9` does not exist"):
         adapter(servidor).generar(peticion())
     assert len(servidor.peticiones) == 1
-
-
-def test_retry_after_en_las_tres_formas_que_lee_el_sdk():
-    """Revisión del 94: segundos, milisegundos y fecha HTTP; con una fecha, antes daba None (y el circuito no se abría
-    el tiempo pedido)."""
-    from datetime import UTC, datetime, timedelta
-    from email.utils import format_datetime
-
-    from asistente.infrastructure.llm.openai_compatible_llm import _retry_after
-
-    def con(**cabeceras):
-        return httpx2.Response(429, headers={k.replace("_", "-"): v for k, v in cabeceras.items()})
-
-    assert _retry_after(con(retry_after="7")) == 7
-    assert _retry_after(con(retry_after_ms="1500", retry_after="9")) == 1.5
-    dentro_de_un_minuto = format_datetime(datetime.now(UTC) + timedelta(seconds=60), usegmt=True)
-    assert 55 < _retry_after(con(retry_after=dentro_de_un_minuto)) <= 60
-    assert _retry_after(con(retry_after="manana")) is None and _retry_after(con()) is None

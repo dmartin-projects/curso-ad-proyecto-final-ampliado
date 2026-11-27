@@ -14,19 +14,26 @@ def texto_plano(texto: str) -> str:
 
 
 def en_markdown(d: ConversacionDetalleOutputDTO) -> str:
-    """Las preguntas y las respuestas, como se leen en el chat: sin tool calls ni resultados (son internos), con los
-    gráficos por su título, las propuestas con su estado y los adjuntos por su nombre. Las preguntas y respuestas son
-    Markdown (el chat también lo pinta); lo demás, texto plano."""
+    """Las preguntas y las respuestas, como se leen en el chat: sin tool calls ni resultados (son internos), con las
+    cifras, los gráficos por su título, los archivos por su nombre (sin la URL: caduca), las propuestas con su estado y
+    los adjuntos por su nombre. Las preguntas y respuestas son Markdown (el chat también lo pinta); lo demás, texto
+    plano."""
     lineas = [f"# {texto_plano(d.conversacion.titulo) or 'Conversación'}", ""]
     for m in d.mensajes:
         quien = "Tú" if m.rol == "usuario" else "Asistente"
         adjunto = f" (adjunto: {texto_plano(m.nombre_adjunto)})" if m.nombre_adjunto else ""
         lineas += [f"**{quien}**{adjunto}:", "", m.texto or "_(sin respuesta)_", ""]
+        lineas += [
+            f"- {texto_plano(c['concepto'])}: {texto_plano(c['importe'])}" for c in m.datos.get("cifras", [])
+        ]  # ejercicio 3
         lineas += [f"- Gráfico: {texto_plano(g['titulo'])}" for g in m.datos.get("graficos", [])]
+        lineas += [
+            f"- Archivo: {texto_plano(a['nombre'])} ({a['filas']} filas)" for a in m.datos.get("archivos", [])
+        ]  # ejercicio 3
         lineas += [
             f"- Propuesta ({p.get('estado', 'pendiente')}): {texto_plano(p['resumen'])}"
             for p in m.datos.get("propuestas", [])
         ]
-        if m.datos.get("graficos") or m.datos.get("propuestas"):
+        if any(m.datos.get(clave) for clave in ("cifras", "graficos", "archivos", "propuestas")):
             lineas.append("")
     return "\n".join(lineas).rstrip() + "\n"

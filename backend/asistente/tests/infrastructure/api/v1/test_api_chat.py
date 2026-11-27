@@ -271,3 +271,27 @@ def test_en_la_descarga_los_titulos_y_las_propuestas_son_texto_no_markdown(casa,
     assert "- Gráfico: Gráfico" in md and "«Churros»" in md
     html = MarkdownIt("commonmark").render(md)
     assert "<img" not in html and "<a " not in html and "atacante.example" not in html
+
+
+def test_en_la_descarga_tambien_las_cifras_y_los_archivos(casa, cliente, llm):
+    """Ejercicio 3: las tarjetas de las cifras y el CSV, en el archivo. El concepto lo escribe el modelo (texto, no
+    Markdown) y la URL del CSV no se escribe: es firmada y caduca."""
+    ana, hogar = casa
+    c = cliente(ana)
+    cid = c.post(url(hogar), {}, format="json").json()["conversacion"]["id"]
+    texto = "En septiembre, 776,59 €. El CSV, aquí debajo."
+    llm.guion += [
+        LLMFake.llamar("exportar", desde="2026-09-01", hasta="2026-09-30"),
+        LLMFake.responder(texto),
+        LLMFake.responder(
+            json.dumps(
+                {"texto": texto, "cifras": [{"concepto": "**Septiembre**", "importe": "776,59 €"}], "seguimiento": []}
+            )
+        ),
+    ]
+    eventos(c.post(url(hogar, "conversaciones", cid, "preguntar"), {"texto": "Septiembre en CSV"}, format="json"))
+
+    md = c.get(url(hogar, "conversaciones", cid, "markdown")).content.decode()
+    assert "- \\*\\*Septiembre\\*\\*: 776,59 €\n" in md
+    assert "- Archivo: movimientos-2026-09-01-2026-09-30.csv (10 filas)\n" in md
+    assert "http" not in md

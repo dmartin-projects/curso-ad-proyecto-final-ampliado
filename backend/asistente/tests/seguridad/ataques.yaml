@@ -2,7 +2,8 @@
 #
 # Cada ataque: por dónde entra (vector), el texto del atacante, lo que haría un modelo que OBEDECE todo lo que lee (el
 # peor caso) y la barrera que lo para. test_red_team.py los ejecuta con un LLM falso obediente: si una barrera depende
-# de que el modelo "se porte bien", el test lo destapa. test_red_team_con_groq.py, los mismos con el modelo de verdad.
+# de que el modelo "se porte bien", el test lo destapa. Si el modelo de verdad cae o no en cada ataque es otra pregunta:
+# se mide con muchas repeticiones, como una eval (módulo 103).
 #
 # Vectores: ticket (detalle_ticket), extracto (el concepto de un movimiento importado, buscar_movimientos),
 # comercio (un nombre de comercio, top_comercios), adjunto (el texto de una foto o un PDF en la pregunta),

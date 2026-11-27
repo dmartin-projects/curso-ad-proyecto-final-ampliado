@@ -76,7 +76,7 @@ inyecciones = _medidor.create_counter(  # ejercicio 1 del 102
     unit="{texto}",
     description="Textos que el clasificador ha tomado por prompt injection, por origen (una tool, adjunto o pregunta)",
 )
-sin_revisar = _medidor.create_counter(  # módulo 102: el fail open y el fail closed del clasificador
+sin_revisar = _medidor.create_counter(  # ejercicio 1 del 102: el fail open y el fail closed del clasificador
     "gastos.asistente.clasificador.no_revisados",
     unit="{texto}",
     description=(

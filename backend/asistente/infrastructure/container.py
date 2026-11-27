@@ -667,7 +667,8 @@ def _contar_inyeccion(origen: str, puntuacion: float) -> None:
 
 
 def _contar_no_revisado(origen: str, resultado: str) -> None:
-    """Módulo 102: lo que pasa sin revisar (o se retira sin saber si era una inyección), por origen y resultado."""
+    """Ejercicio 1 del 102: lo que pasa sin revisar (o se retira sin saber si era una inyección), por origen y
+    resultado."""
     instrumentos.sin_revisar.add(1, {"origen": origen, "resultado": resultado})
 
 

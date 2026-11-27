@@ -39,7 +39,7 @@ class CompararMesesTool(Tool):
         en_b = {c.categoria: c.total for c in b.por_categoria}
         filas = [(n, en_a.get(n, Decimal(0)), en_b.get(n, Decimal(0))) for n in en_a | en_b]
         filas.sort(key=lambda f: abs(f[1] - f[2]), reverse=True)
-        return {
+        resultado = {
             "mes": str(mes),
             "con": str(con),
             "gastos": {"mes": euros(a.gastos), "con": euros(b.gastos), "diferencia": euros(a.gastos - b.gastos)},
@@ -47,3 +47,10 @@ class CompararMesesTool(Tool):
                 {"categoria": n, "mes": euros(x), "con": euros(y), "diferencia": euros(x - y)} for n, x, y in filas
             ],
         }
+        if en_curso := next((m for m in (mes, con) if m.contiene(contexto.hoy)), None):
+            # Un mes a medias contra uno entero: la diferencia no es "gastamos menos", es "aún no ha acabado"
+            resultado["nota"] = (
+                f"{en_curso} va hasta el día {contexto.hoy.day}: no está completo. Para saber cómo acabará, "
+                "usa prevision_fin_de_mes."
+            )
+        return resultado

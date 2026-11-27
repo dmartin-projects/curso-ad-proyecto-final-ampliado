@@ -60,6 +60,12 @@ class DiasFestivosTool(Tool):
                 "El calendario de festivos no responde ahora. No los des de memoria: dile al usuario que no puedes "
                 "consultarlo en este momento."
             ) from e
+        con_propios = sorted({c for f in todos for c in f.comunidades})
+        if args.comunidad and args.comunidad not in con_propios:  # el formato vale, pero la comunidad no existe
+            raise ToolException(
+                f"No hay ninguna comunidad «{args.comunidad}» en el calendario de {anio}. Las que hay: "
+                f"{', '.join(con_propios)}."
+            )
         return {
             "anio": anio,
             "hoy": str(hoy),

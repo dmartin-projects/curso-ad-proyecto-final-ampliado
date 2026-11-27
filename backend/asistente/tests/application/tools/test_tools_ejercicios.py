@@ -59,6 +59,15 @@ def test_festivos_argumentos_que_el_modelo_puede_corregir():
         festivos(anio=1990)
 
 
+def test_festivos_una_comunidad_que_no_existe_es_un_error_con_las_que_hay():
+    """ES-ZZ cumple el formato, pero no es ninguna comunidad: sin el error, saldrían solo los nacionales y el modelo
+    los presentaría como los de esa comunidad."""
+    with pytest.raises(
+        ToolException, match=r"No hay ninguna comunidad «ES-ZZ» en el calendario de 2026\. Las que hay: ES-CT, ES-MD\."
+    ):
+        festivos(comunidad="ES-ZZ")
+
+
 def test_festivos_sin_servicio_no_se_inventan():
     caido = FestivosFake(fallo=ServicioExternoNoDisponibleException("Nager.Date", "ConnectError"))
     with pytest.raises(ToolException, match="No los des de memoria"):
@@ -91,6 +100,15 @@ def test_comparar_meses_sin_mes_el_en_curso_con_el_anterior_y_nunca_consigo_mism
     assert (tool.ejecutar(contexto(), CompararMesesArgumentos()))["con"] == str(SEPTIEMBRE)
     with pytest.raises(ToolException, match="el mismo mes"):
         tool.ejecutar(contexto(), CompararMesesArgumentos(mes=str(OCTUBRE), con=str(OCTUBRE)))
+
+
+def test_comparar_meses_con_el_mes_en_curso_lo_dice():
+    tool = CompararMesesTool(finanzas=Mundo().finanzas)
+    r = tool.ejecutar(contexto(), CompararMesesArgumentos())  # hoy es 29 de octubre: octubre con septiembre
+    assert r["nota"] == (
+        "2026-10 va hasta el día 29: no está completo. Para saber cómo acabará, usa prevision_fin_de_mes."
+    )
+    assert "nota" not in tool.ejecutar(contexto(), CompararMesesArgumentos(mes="2026-09"))
 
 
 def test_cada_argumento_dice_lo_que_hace_sin_el():

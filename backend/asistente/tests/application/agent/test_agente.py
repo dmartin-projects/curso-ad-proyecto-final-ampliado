@@ -8,6 +8,7 @@ import pytest
 from asistente.application.agent.agente import BLOQUEADA, SIN_TERMINAR, Agente
 from asistente.application.agent.limites import Limites
 from asistente.application.ports.i_observador_agente import IObservadorAgente
+from asistente.application.prompts.sistema import SISTEMA
 from asistente.application.tools.sin_argumentos import SinArgumentos
 from asistente.application.tools.tool import Tool
 from asistente.domain.enums.motivo_fin import MotivoFin
@@ -281,6 +282,33 @@ def test_si_se_acaba_el_tiempo_la_siguiente_vuelta_es_la_ultima(mundo):
     assert (r.motivo, r.texto, r.duracion_ms) == (MotivoParada.FIN, "Con lo que tengo: 0 €.", 61000)
 
 
+def caro(nombre, **args):
+    """Una vuelta que pide una tool y gasta 2.800 tokens (2.500 de entrada y 300 de salida)."""
+    r = LLMFake.llamar(nombre, **args)
+    return RespuestaLLM(r.mensaje, r.motivo, Uso(2500, 300), r.modelo)
+
+
+def test_pasado_el_presupuesto_de_tokens_la_siguiente_vuelta_es_la_ultima(mundo):
+    guion = [
+        caro("resumen_mes", mes="2026-08"),
+        caro("resumen_mes", mes="2026-09"),
+        LLMFake.responder("Con lo que tengo…"),
+    ]
+    agente, llm = mundo.agente(guion, limites=Limites(max_tokens_por_pregunta=5000))
+
+    r = agente.responder(PREGUNTA, contexto())
+
+    # 2.800 tras la primera vuelta (sigue), 5.600 tras la segunda (se pasa): la tercera, sin tools
+    assert [p.usar_tools for p in llm.peticiones] == [True, True, False]
+    assert (r.motivo, r.uso.total) == (MotivoParada.FIN, 5720)
+
+
+def test_sin_presupuesto_no_hay_limite_de_tokens(mundo):
+    agente, llm = mundo.agente([caro("resumen_mes"), LLMFake.responder("ok")])
+    agente.responder(PREGUNTA, contexto())
+    assert [p.usar_tools for p in llm.peticiones] == [True, True]
+
+
 def test_un_resultado_enorme_se_recorta_con_un_aviso(mundo):
     class Enorme(Tool):
         nombre, descripcion = "enorme", "Devuelve mucho."
@@ -332,6 +360,31 @@ def test_el_observador_ve_cada_paso(mundo):
     Agente(llm=llm, tools=mundo.tools(), observador=Apuntador()).responder(PREGUNTA, contexto())
 
     assert pasos == [("respuesta", "tools"), ("llamada", "resumen_mes"), ("resultado", False), ("respuesta", "fin")]
+
+
+def test_una_linea_de_log_por_pregunta_sin_la_pregunta(mundo, caplog):
+    agente, _ = mundo.agente([LLMFake.llamar("resumen_mes"), LLMFake.responder("812 €")])
+
+    with caplog.at_level(logging.INFO, logger="asistente.application.agent.agente"):
+        agente.responder(PREGUNTA, contexto())
+
+    (registro,) = caplog.records
+    assert registro.getMessage() == "Pregunta respondida: fin en 2 vueltas y 0 ms"
+    assert registro.asistente == {
+        "usuario_id": 7,
+        "hogar_id": 3,
+        "motivo": "fin",
+        "iteraciones": 2,
+        "tools": ["resumen_mes"],
+        "modelos": ["fake"],
+        "tokens_entrada": 200,
+        "tokens_salida": 30,
+        "tokens_razonamiento": 0,
+        "tokens_cache": 0,
+        "duracion_ms": 0,
+        "prompt": SISTEMA.version,  # módulo 96: la que contestó
+    }
+    assert "Cuánto" not in str(registro.__dict__)  # ni la pregunta ni la respuesta
 
 
 def test_los_limites_tienen_sentido():

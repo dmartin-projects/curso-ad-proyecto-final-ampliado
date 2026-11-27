@@ -12,8 +12,9 @@ class Limites:
         60.0  # pasado este tiempo, la siguiente vuelta es la última (sin tools): contesta con lo que tiene
     )
     max_caracteres_resultado: int = 6000  # ~1.500 tokens por resultado de tool: una red de seguridad
-    # Ejercicio 1: pasados estos tokens (entrada + salida, sumando todas las vueltas), la siguiente vuelta es la última
-    max_tokens: int | None = None
+    # Entrada + salida de TODAS las vueltas (no solo la salida, como max_tokens_por_vuelta): pasados, la siguiente
+    # vuelta es la última. None: sin tope
+    max_tokens_por_pregunta: int | None = None
     # Módulo 96: tokens (estimados) del historial que viaja en cada llamada; lo que no quepa, fuera (ventana.py)
     max_tokens_historial: int = 3000
     # Módulo 99: tokens (estimados) de los resultados de tools de ESTA pregunta; pasados, los más antiguos se retiran

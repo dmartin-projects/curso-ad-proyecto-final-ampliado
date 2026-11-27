@@ -171,7 +171,8 @@ class Agente:
 
         for iteracion in range(1, self.limites.max_iteraciones + 1):
             sin_tiempo = self.cronometro() - inicio >= self.limites.segundos
-            sin_tokens = self.limites.max_tokens is not None and uso.total >= self.limites.max_tokens  # ejercicio 1
+            tope = self.limites.max_tokens_por_pregunta
+            sin_tokens = tope is not None and uso.total >= tope
             ultima = iteracion == self.limites.max_iteraciones or sin_tiempo or sin_tokens
             if sin_tiempo:
                 logger.warning("Agente: %.0f s y sin terminar; última vuelta, sin tools", self.limites.segundos)
@@ -362,8 +363,8 @@ class Agente:
 
 
 def _registrar(r: ResultadoAgente, contexto: ContextoPregunta) -> None:
-    """Ejercicio 3: UNA línea de log por pregunta, con todo lo que hace falta para buscarla y para sumar (coste, cuotas,
-    tools más usadas). Sin la pregunta ni la respuesta: son datos del hogar (privacidad, módulo 107)."""
+    """UNA línea de log por pregunta, con lo que hace falta para buscarla y para sumar (coste, cuotas, tools más
+    usadas). Sin la pregunta ni la respuesta: son datos del hogar, y el log lo lee más gente que el chat."""
     logger.info(
         "Pregunta respondida: %s en %s vueltas y %s ms",
         r.motivo,

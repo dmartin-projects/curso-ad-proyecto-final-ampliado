@@ -394,7 +394,7 @@ def _festivos(base_url: str) -> FestivosNager:
 def agente(observador: IObservadorAgente | None = None, modelo: str | None = None, chat: bool = False) -> Agente:
     limites = Limites(
         segundos=settings.ASISTENTE_SEGUNDOS_POR_PREGUNTA,
-        max_tokens=settings.ASISTENTE_TOKENS_POR_PREGUNTA,
+        max_tokens_por_pregunta=settings.ASISTENTE_TOKENS_POR_PREGUNTA,
         max_tokens_por_vuelta=settings.ASISTENTE_TOKENS_POR_VUELTA,
     )
     return Agente(
@@ -611,7 +611,8 @@ def _text_to_sql() -> list[Tool]:
 def agente_sql() -> Agente:
     """El de la comparación (manage.py comparar_sql_y_tools): el mismo bucle y el mismo prompt, con UNA tool."""
     limites = Limites(
-        segundos=settings.ASISTENTE_SEGUNDOS_POR_PREGUNTA, max_tokens=settings.ASISTENTE_TOKENS_POR_PREGUNTA
+        segundos=settings.ASISTENTE_SEGUNDOS_POR_PREGUNTA,
+        max_tokens_por_pregunta=settings.ASISTENTE_TOKENS_POR_PREGUNTA,
     )
     return Agente(
         llm=llm(),
@@ -626,7 +627,8 @@ def agente_ambos() -> Agente:
     """Lo que se despliega con ASISTENTE_TEXT_TO_SQL: las tools del chat Y consultar_sql. En la comparación, para ver
     cuál elige el modelo cuando las dos sirven, y cuánto cuesta llevar todas las declaraciones."""
     limites = Limites(
-        segundos=settings.ASISTENTE_SEGUNDOS_POR_PREGUNTA, max_tokens=settings.ASISTENTE_TOKENS_POR_PREGUNTA
+        segundos=settings.ASISTENTE_SEGUNDOS_POR_PREGUNTA,
+        max_tokens_por_pregunta=settings.ASISTENTE_TOKENS_POR_PREGUNTA,
     )
     catalogo = [t for t in tools(chat=True) if t.nombre != "consultar_sql"]  # encendida o no: al final, como en el chat
     return Agente(

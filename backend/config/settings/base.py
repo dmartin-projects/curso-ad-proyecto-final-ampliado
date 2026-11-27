@@ -587,8 +587,8 @@ ASISTENTE_MODELOS_RESERVA = env.list("ASISTENTE_MODELOS_RESERVA", default=["open
 # Módulo 97: el modelo de las tareas fáciles (títulos; resúmenes en el 99): más rápido, más barato y con su propia cuota
 ASISTENTE_MODELO_AUXILIAR = env("ASISTENTE_MODELO_AUXILIAR", default="openai/gpt-oss-20b")
 ASISTENTE_SEGUNDOS_POR_PREGUNTA = env.float("ASISTENTE_SEGUNDOS_POR_PREGUNTA", default=60.0)
-# Ejercicio 1 del 94: tokens (entrada + salida) por pregunta; pasados, la siguiente vuelta es la última. Con la capa
-# gratuita de Groq (8.000 por minuto), una pregunta que pasa de aquí deja sin cuota a las demás de ese minuto.
+# Tokens (entrada + salida) por pregunta; pasados, la siguiente vuelta es la última (Limites.max_tokens_por_pregunta).
+# Con la capa gratuita de Groq (8.000 por minuto), una pregunta que pasa de aquí deja sin cuota a las demás del minuto
 ASISTENTE_TOKENS_POR_PREGUNTA = env.int("ASISTENTE_TOKENS_POR_PREGUNTA", default=10000)
 # Lo que puede escribir el modelo en cada vuelta, razonamiento incluido (Limites.max_tokens_por_vuelta)
 ASISTENTE_TOKENS_POR_VUELTA = env.int("ASISTENTE_TOKENS_POR_VUELTA", default=4096)

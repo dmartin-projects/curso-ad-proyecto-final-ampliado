@@ -49,7 +49,7 @@ def test_precio_de_un_modelo_y_coste_desconocido(settings):
     assert container.precio("modelo-nuevo") is None
 
 
-def test_el_agente_con_sus_tools_y_el_tiempo_de_los_ajustes(settings):
+def test_el_agente_con_sus_tools_y_los_limites_de_los_ajustes(settings):
     settings.GROQ_API_KEY, settings.ASISTENTE_SEGUNDOS_POR_PREGUNTA = "clave", 45
     agente = container.agente()
     assert list(agente.tools) == [
@@ -69,7 +69,7 @@ def test_el_agente_con_sus_tools_y_el_tiempo_de_los_ajustes(settings):
         "listar_cuentas",
         "listar_miembros",
     ]
-    assert (agente.limites.segundos, agente.limites.max_tokens) == (45, 10000)
+    assert (agente.limites.segundos, agente.limites.max_tokens_por_pregunta) == (45, 10000)
 
 
 def test_el_chat_ademas_con_las_de_su_canal(settings):

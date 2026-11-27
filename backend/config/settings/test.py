@@ -23,6 +23,10 @@ EVENTOS_EXIGIR_TRANSACCION = True  # módulo 85: un evento fuera de atomic() rom
 EXIGIR_CASOS_DE_USO = True  # módulo 88: una escritura sin use case (sin sus eventos) rompe el test
 # Módulo 90: una clave de firma nueva en cada ejecución (cada worker de xdist, la suya); nada que configurar
 OAUTH2_PROVIDER["OIDC_RSA_PRIVATE_KEY"] = nueva_clave_pem()
+# Módulo 94: los cassettes del agente se grabaron sin tope de salida por vuelta, y el body de la petición tiene que
+# coincidir byte a byte. Al volver a grabarlos con Groq, esta línea sobra: test_cada_vuelta_lleva_su_tope_de_salida
+# ya comprueba con el fake que el tope viaja
+ASISTENTE_TOKENS_POR_VUELTA = None
 # Módulo 92: una clave nueva para cifrar los secretos TOTP; las de los tests nunca han cifrado nada fuera de ellos
 MFA_CLAVES = [Fernet.generate_key().decode()]
 
@@ -34,9 +38,6 @@ ASISTENTE_DETECTOR_INYECCION = ""
 ASISTENTE_MCP_URL = "http://testserver/api/mcp"
 # Módulo 101: el rol del text-to-SQL (la contraseña la pone un fixture de sesión con ALTER ROLE)
 ASISTENTE_SQL_PASSWORD = "gastos-asistente-sql-test"
-# Los cassettes del chat se grabaron sin tope por vuelta, y el body de la petición tiene que coincidir: al volver a
-# grabarlos con Groq, quitar esta línea (el test del Agente con fakes ya comprueba que el tope viaja)
-ASISTENTE_TOKENS_POR_VUELTA = None
 
 # Módulo 119: la clave de gastos-backend, nueva en cada ejecución (la pública se registra en cada test que la usa:
 # oauth/tests/infrastructure/servicio.py), y su token endpoint en el host del cliente de pruebas

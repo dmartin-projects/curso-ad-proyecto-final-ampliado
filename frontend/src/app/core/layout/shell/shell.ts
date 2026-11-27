@@ -15,6 +15,7 @@ import { Campana } from '../../notificaciones/campana/campana';
 import { Sincronizacion } from '../../tiempo-real/sincronizacion';
 import { HogarStore } from '../../hogar/hogar-store';
 import { ModoTema, Tema } from '../../tema/tema';
+import { enfocarContenidoAlNavegar } from './foco';
 
 const EN_BARRA = 4;
 
@@ -79,7 +80,9 @@ export default class Shell {
   protected readonly enMas = computed(() => this.resto.some((s) => s.ruta === this.seccion()));
 
   constructor() {
-    inject(Sincronizacion).iniciar(inject(DestroyRef)); // el WebSocket vive mientras el armazón (la sesión) existe
+    const destroyRef = inject(DestroyRef);
+    inject(Sincronizacion).iniciar(destroyRef); // el WebSocket vive mientras el armazón (la sesión) existe
+    enfocarContenidoAlNavegar(this.router, destroyRef); // ejercicio 3
   }
 
   /**

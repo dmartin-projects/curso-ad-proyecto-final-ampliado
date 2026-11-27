@@ -7,8 +7,9 @@
 3. la pregunta se guarda ANTES de llamar al modelo: si algo falla, se ve qué se preguntó;
 4. el agente responde con el historial, en streaming; cada paso sale por el emisor (ObservadorDelChat), y un archivo
    exportado queda ligado a la pregunta en cuanto se guarda (si la pregunta no termina, se borra con la conversación);
-5. la respuesta se guarda con sus turnos intermedios (ocultos), los artefactos, sus cifras y las preguntas de seguimiento;
-6. tras la primera respuesta, el título, con el modelo auxiliar;
+5. tras la primera respuesta, el título, con el modelo auxiliar;
+6. la respuesta se guarda con sus turnos intermedios (ocultos), los artefactos, sus cifras y las preguntas de
+   seguimiento, y el título con ella, en la misma transacción;
 7. lo gastado, por modelo, se apunta SIEMPRE (también si se cancela o falla a mitad): se ha pagado (módulo 98);
 8. módulo 99: viaja con la memoria (los recuerdos de la persona y el resumen de lo antiguo), y al terminar se programa
    la compactación (resumir lo antiguo, si hace falta, fuera de la respuesta);

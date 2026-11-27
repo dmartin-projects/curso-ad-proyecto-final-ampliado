@@ -54,7 +54,7 @@ export class AsistenteApi {
     );
   }
 
-  /** Ejercicio 3 del 97: por la API (con el JWT), no con un <a href>, que no lleva la cabecera Authorization. */
+  /** Por la API (con el JWT), no con un <a href>, que no lleva la cabecera Authorization. */
   markdown(hogarId: number, id: number) {
     return this.http
       .get(`${this.base(hogarId)}/conversaciones/${id}/markdown/`, {

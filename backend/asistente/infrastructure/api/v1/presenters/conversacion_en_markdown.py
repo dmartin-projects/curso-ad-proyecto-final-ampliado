@@ -1,4 +1,4 @@
-# asistente/infrastructure/api/v1/presenters/conversacion_en_markdown.py — una conversación, en Markdown (módulo 97, ejercicio 3)
+# asistente/infrastructure/api/v1/presenters/conversacion_en_markdown.py — una conversación, en Markdown (módulo 97)
 import re
 
 from asistente.application.shared.dtos.conversacion_detalle_output_dto import ConversacionDetalleOutputDTO

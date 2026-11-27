@@ -85,7 +85,7 @@ class ConversacionViewSet(HogarDesdeUrlMixin, viewsets.ViewSet):
 
     @extend_schema(responses={(200, "text/markdown"): str})
     @action(detail=True, methods=["get"])
-    def markdown(self, request, *args, **kwargs):  # ejercicio 3: la conversación, para guardarla o compartirla
+    def markdown(self, request, *args, **kwargs):  # la conversación, para guardarla o compartirla
         leida = self._leer(consultas.id_de_la_url(self))
         respuesta = HttpResponse(en_markdown(leida), content_type="text/markdown; charset=utf-8")
         respuesta["Content-Disposition"] = f'attachment; filename="conversacion-{leida.conversacion.id}.md"'

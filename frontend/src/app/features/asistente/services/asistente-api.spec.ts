@@ -43,18 +43,8 @@ describe('AsistenteApi.preguntar (SSE con HttpClient, módulo 97)', () => {
   });
 });
 
-describe('AsistenteApi, ejercicios del 97', () => {
+describe('AsistenteApi, la descarga en Markdown (módulo 97)', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: proveedoresDeTest() }));
-
-  it('busca con ?q= sin espacios, y sin q si no hay nada que buscar', () => {
-    const api = TestBed.inject(AsistenteApi);
-    const http = TestBed.inject(HttpTestingController);
-    api.conversaciones(3, 5, '  cafe ').subscribe();
-    api.conversaciones(3, null, '   ').subscribe();
-    const [con, sin] = http.match((r) => r.url.endsWith('/conversaciones/'));
-    expect([con.request.params.get('q'), con.request.params.get('carpeta')]).toEqual(['cafe', '5']);
-    expect(sin.request.params.keys()).toEqual([]);
-  });
 
   it('la conversación en Markdown, con el nombre que da el servidor', () => {
     const api = TestBed.inject(AsistenteApi);
@@ -66,6 +56,20 @@ describe('AsistenteApi, ejercicios del 97', () => {
         headers: { 'Content-Disposition': 'attachment; filename="conversacion-7.md"' },
       });
     expect(nombre).toBe('conversacion-7.md');
+  });
+});
+
+describe('AsistenteApi, ejercicios del 97', () => {
+  beforeEach(() => TestBed.configureTestingModule({ providers: proveedoresDeTest() }));
+
+  it('busca con ?q= sin espacios, y sin q si no hay nada que buscar', () => {
+    const api = TestBed.inject(AsistenteApi);
+    const http = TestBed.inject(HttpTestingController);
+    api.conversaciones(3, 5, '  cafe ').subscribe();
+    api.conversaciones(3, null, '   ').subscribe();
+    const [con, sin] = http.match((r) => r.url.endsWith('/conversaciones/'));
+    expect([con.request.params.get('q'), con.request.params.get('carpeta')]).toEqual(['cafe', '5']);
+    expect(sin.request.params.keys()).toEqual([]);
   });
 
   it('renombrar una carpeta es un PATCH con el nombre', () => {

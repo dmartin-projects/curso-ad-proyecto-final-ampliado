@@ -113,7 +113,7 @@ test('detener una respuesta a medias', async ({ page }) => {
   }).toPass({ timeout: 20_000 }); // cada recarga arranca la app entera: unos segundos con `ng serve`
 });
 
-test('ejercicios del 97: buscar, renombrar una carpeta y descargar en Markdown', async ({
+test('buscar y renombrar una carpeta (ejercicios del 97), y descargar en Markdown', async ({
   page,
 }) => {
   await abrirAsistente(page);

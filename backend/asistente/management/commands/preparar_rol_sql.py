@@ -1,13 +1,14 @@
-# asistente/management/commands/preparar_rol_sql.py — el login del rol del text-to-SQL (módulos 101 y 86)
+# asistente/management/commands/preparar_rol_sql.py — el login del rol del text-to-SQL (módulo 101)
 """manage.py preparar_rol_sql — tras migrate. El rol lo crea la migración SIN login: una contraseña no va en una
 migración (quedaría en el repositorio y en cada base de datos).
 
-- Con contraseña (ASISTENTE_SQL_PASSWORD, PostgreSQL propio): rotarla es cambiar la variable y volver a ejecutar esto.
 - Con IAM (DB_IAM, Aurora, módulo 86): no hay contraseña. El rol entra con un token, como la app, y para eso
   necesita el rol `rds_iam` de Aurora. Quién puede entrar lo decide entonces la política de IAM (rds-db:connect).
+- Con contraseña (ASISTENTE_SQL_PASSWORD, un PostgreSQL propio: desarrollo, tests, E2E): rotarla es cambiar la
+  variable y volver a ejecutar esto.
 
 El usuario de la app necesita CREATEROLE (o ser el dueño del rol) para cambiarle el login, y con IAM, poder dar
-`rds_iam` (GRANT rds_iam TO gastos WITH ADMIN OPTION, en el script que prepara Aurora)."""
+`rds_iam` (GRANT rds_iam TO gastos WITH ADMIN OPTION, en el script que prepara Aurora: §9)."""
 
 import psycopg
 from django.conf import settings

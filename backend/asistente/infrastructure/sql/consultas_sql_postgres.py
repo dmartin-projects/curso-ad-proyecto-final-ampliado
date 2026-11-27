@@ -10,10 +10,11 @@
 3. Row Level Security: el rol ve las filas del hogar escrito en `asistente_sql.contexto` para el pid de ESTA conexión,
    una tabla que el rol no puede ni leer ni escribir (la escribe aquí la conexión de la aplicación, antes, y la borra
    después);
-4. la transacción: solo lectura, `statement_timeout` y un LIMIT por fuera (y nunca más filas de las que se leen).
+4. la transacción: solo lectura, `statement_timeout` y un LIMIT por fuera (PostgreSQL no manda más filas de las que
+   pide el LIMIT).
 
-Los ejercicios añaden: límites en el propio rol que un COMMIT no quita (ejercicio 1), el coste estimado con EXPLAIN
-(ejercicio 2: lo absurdo ni se ejecuta) y una línea de log y una medida por consulta (ejercicio 3).
+Los ejercicios añaden: el coste estimado con EXPLAIN (ejercicio 2: lo absurdo ni se ejecuta) y una línea de log y una
+medida por consulta (ejercicio 3).
 """
 
 import hashlib
@@ -146,7 +147,7 @@ def _contexto(pid: int, hogar_id: int | None) -> None:
 
     `desde`, para limpiar: si un proceso muere entre el INSERT y el finally (un SIGKILL, el time limit de Celery), su
     fila se queda. No expone nada (cada consulta hace su upsert antes de leer), pero la tabla crecería: cada INSERT se
-    lleva de paso las de hace más de un minuto (con el ejercicio 1, el techo del propio rol es de 10 s)."""
+    lleva de paso las de hace más de un minuto (el techo del propio rol es de 10 s: §3.1)."""
     conexion = connections["default"]
     if conexion.in_atomic_block:
         raise RuntimeError("consultar_sql dentro de una transacción: el rol no vería el contexto (y daría cero filas)")

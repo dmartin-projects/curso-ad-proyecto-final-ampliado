@@ -20,7 +20,7 @@ La aplicación (el dueño de las tablas) no se ve afectada: el dueño se salta l
 from django.conf import settings
 from django.db import migrations
 
-ROL = settings.ASISTENTE_SQL_USUARIO  # gastos_asistente_sql; en staging, otro (módulo 86)
+ROL = settings.ASISTENTE_SQL_USUARIO  # gastos_asistente_sql; en staging, gastos_staging_asistente_sql (§9)
 TABLAS = ["finanzas_movimiento", "finanzas_categoria", "finanzas_cuenta", "finanzas_presupuesto", "finanzas_comercio"]
 
 # Lo que pg_dump no guarda (es de la base de datos, no de sus objetos): también lo usa manage.py rehacer_rol_sql
@@ -111,7 +111,7 @@ REVOKE USAGE ON SCHEMA public FROM {ROL};
 class Migration(migrations.Migration):
     dependencies = [
         ("asistente", "0004b_documentos"),
-        ("finanzas", "0005_comercio_unico_por_hogar"),  # el comercio ya es de un hogar (módulo 70)
+        ("finanzas", "0005_comercio_unico_por_hogar"),  # el comercio ya es de un hogar (módulo 72)
     ]
 
     operations = [migrations.RunSQL(ADELANTE, ATRAS)]

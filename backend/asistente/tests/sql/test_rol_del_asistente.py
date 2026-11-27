@@ -10,10 +10,11 @@ dentro de su transacción."""
 from datetime import date
 from decimal import Decimal
 
+import psycopg
 import pytest
 
 from asistente.domain.exceptions.consulta_sql_exception import ConsultaSQLException
-from asistente.infrastructure.sql.consultas_sql_postgres import ConsultasSQLPostgres
+from asistente.infrastructure.sql.consultas_sql_postgres import ConsultasSQLPostgres, _datos_de_conexion
 from conftest import CategoriaFactory, CuentaFactory, HogarFactory, MovimientoFactory
 
 pytestmark = [
@@ -189,3 +190,22 @@ def test_con_iam_la_tool_esta_disponible_sin_contrasena(settings):
     assert not ConsultasSQLPostgres().disponible()
     settings.DB_IAM = True
     assert ConsultasSQLPostgres().disponible()
+
+
+def test_el_rol_lleva_sus_limites_y_no_crea_tablas_temporales():
+    with psycopg.connect(**_datos_de_conexion(), autocommit=True) as conexion:
+        ajustes = dict(conexion.execute(
+            "select name, setting from pg_settings where name in "
+            "('default_transaction_read_only', 'statement_timeout', 'idle_in_transaction_session_timeout')"
+        ).fetchall())  # fmt: skip
+        assert ajustes == {
+            "default_transaction_read_only": "on",
+            "statement_timeout": "10000",  # milisegundos: el techo, aunque la consulta se salga de su transacción
+            "idle_in_transaction_session_timeout": "15000",
+        }
+        with pytest.raises(psycopg.errors.ReadOnlySqlTransaction):  # de entrada, solo lectura
+            conexion.execute("create temp table relleno as select generate_series(1, 10)")
+        # Y aunque una consulta colara un BEGIN READ WRITE (un SET lo puede todo): sin TEMPORARY, ni así
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), conexion.transaction():
+            conexion.execute("set transaction read write")
+            conexion.execute("create temp table relleno as select generate_series(1, 10)")

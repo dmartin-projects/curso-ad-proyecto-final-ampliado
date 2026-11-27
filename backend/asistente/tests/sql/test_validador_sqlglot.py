@@ -19,7 +19,7 @@ from asistente.infrastructure.sql.validador_sqlglot import validar_arbol
         ("select * from dblink('host=otra', 'select 1') as t(x int)", "(?i)dblink"),
         ("with b as (delete from movimientos returning *) select * from b", "DELETE"),
         ("select * into copia from movimientos", "INTO"),
-        # Lo que cualquier rol de PostgreSQL puede leer o hacer, y la RLS no cubre (revisión del 101, §7)
+        # Lo que cualquier rol de PostgreSQL puede leer o hacer, y la RLS no cubre (módulo 101, §7)
         ("select table_name, column_name from information_schema.columns", "Solo las vistas"),
         ("select relname from pg_catalog.pg_class", "Solo las vistas"),
         ("select query from pg_stat_activity", "Solo las vistas"),

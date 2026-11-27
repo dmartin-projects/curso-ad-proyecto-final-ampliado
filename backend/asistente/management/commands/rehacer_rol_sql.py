@@ -9,7 +9,7 @@ pero no lo que es del cluster ni los permisos sobre la propia base de datos:
 
 Sin el rol, pg_restore no puede crear sus GRANT ni sus políticas: la RLS quedaría activada sin políticas (el rol no
 vería nada: falla cerrado) y django_migrations diría que todo está aplicado, así que migrate no lo arreglaría.
-Después de restaurar, preparar_rol_sql le pone la contraseña (lo hace el servicio migrate al desplegar)."""
+Después de restaurar, preparar_rol_sql le da el login (lo hace el servicio migrate al desplegar)."""
 
 from importlib import import_module
 
@@ -17,7 +17,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.db import connection
 
-ROL = settings.ASISTENTE_SQL_USUARIO  # gastos_asistente_sql; en staging, otro (módulo 86)
+ROL = settings.ASISTENTE_SQL_USUARIO  # gastos_asistente_sql; en staging, gastos_staging_asistente_sql (§9)
 
 DEL_CLUSTER = f"""
 DO $$ BEGIN

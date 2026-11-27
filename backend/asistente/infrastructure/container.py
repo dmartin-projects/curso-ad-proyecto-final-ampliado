@@ -350,7 +350,7 @@ def tools(chat: bool = False) -> list[Tool]:
         BuscarAyudaTool(buscador=buscador_de_ayuda()),  # módulo 100
         BuscarEnDocumentosTool(buscador=buscador_de_documentos()),  # módulo 100b
         BuscarEnConversacionesTool(consultas=ConversacionQueryServiceORM()),  # módulo 105: la memoria
-        *_text_to_sql(),  # módulo 101: solo si se enciende (ASISTENTE_TEXT_TO_SQL) y el rol tiene contraseña
+        *_text_to_sql(),  # módulo 101: solo si se enciende (ASISTENTE_TEXT_TO_SQL) y el rol puede entrar
         *_remotas(),  # módulo 104: las tools aprobadas de otros servidores MCP
     ]
 

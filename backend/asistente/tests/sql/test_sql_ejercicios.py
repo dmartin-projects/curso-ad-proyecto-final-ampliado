@@ -1,39 +1,16 @@
-"""Ejercicios del módulo 101: los límites del rol, el coste estimado antes de ejecutar y la auditoría."""
+"""Ejercicios del módulo 101: el coste estimado antes de ejecutar y la auditoría."""
 
 import logging
 from datetime import date
 from decimal import Decimal
 
-import psycopg
 import pytest
 
 from asistente.domain.exceptions.consulta_sql_exception import ConsultaSQLException
-from asistente.infrastructure.sql.consultas_sql_postgres import ConsultasSQLPostgres, _datos_de_conexion
+from asistente.infrastructure.sql.consultas_sql_postgres import ConsultasSQLPostgres
 from conftest import CategoriaFactory, CuentaFactory, HogarFactory, MovimientoFactory
 
 METRICA = "gastos.asistente.consultas_sql"
-
-
-# ── Ejercicio 1: límites en el rol, que un COMMIT no quita ──
-@pytest.mark.django_db(transaction=True)
-@pytest.mark.usefixtures("rol_sql")
-def test_el_rol_lleva_sus_limites_y_no_crea_tablas_temporales():
-    with psycopg.connect(**_datos_de_conexion(), autocommit=True) as conexion:
-        ajustes = dict(conexion.execute(
-            "select name, setting from pg_settings where name in "
-            "('default_transaction_read_only', 'statement_timeout', 'idle_in_transaction_session_timeout')"
-        ).fetchall())  # fmt: skip
-        assert ajustes == {
-            "default_transaction_read_only": "on",
-            "statement_timeout": "10000",  # milisegundos: el techo, aunque la consulta se salga de su transacción
-            "idle_in_transaction_session_timeout": "15000",
-        }
-        with pytest.raises(psycopg.errors.ReadOnlySqlTransaction):  # de entrada, solo lectura
-            conexion.execute("create temp table relleno as select generate_series(1, 10)")
-        # Y aunque una consulta colara un BEGIN READ WRITE (un SET lo puede todo): sin TEMPORARY, ni así
-        with pytest.raises(psycopg.errors.InsufficientPrivilege), conexion.transaction():
-            conexion.execute("set transaction read write")
-            conexion.execute("create temp table relleno as select generate_series(1, 10)")
 
 
 # ── Ejercicios 2 y 3, contra PostgreSQL ──

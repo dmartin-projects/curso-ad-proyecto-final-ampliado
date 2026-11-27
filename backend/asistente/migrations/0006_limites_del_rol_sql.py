@@ -1,4 +1,4 @@
-# Ejercicio 1 del 101: límites en el PROPIO rol, que una consulta no puede quitar saliéndose de su transacción.
+# asistente/migrations/0006_limites_del_rol_sql.py — límites en el PROPIO rol (módulo 101)
 """La transacción de cada consulta es de solo lectura y con statement_timeout (consultas_sql_postgres.py), pero son
 ajustes de ESA transacción: un COMMIT colado (el protocolo extendido ya lo impide) los quitaría. Los del rol se aplican a
 cada conexión nueva del rol, también fuera de cualquier transacción:
@@ -15,7 +15,7 @@ sentencia, un SELECT. Esto es la red por debajo.
 from django.conf import settings
 from django.db import migrations
 
-ROL = settings.ASISTENTE_SQL_USUARIO  # gastos_asistente_sql; en staging, otro (módulo 86)
+ROL = settings.ASISTENTE_SQL_USUARIO  # gastos_asistente_sql; en staging, gastos_staging_asistente_sql (§9)
 
 ADELANTE = f"""
 ALTER ROLE {ROL} SET default_transaction_read_only = on;

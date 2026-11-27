@@ -145,6 +145,7 @@ class Agente:
         mensajes = [*memoria, *ventana(historial, presupuesto)]
         nuevos, llamadas, modelos = [], [], []
         uso = Uso()
+        prevista = 0  # ejercicio 1: lo que costará, como mínimo, la vuelta siguiente
         artefactos: list[Artefacto] = []
         usos_por_tool: Counter[str] = Counter()
         ya_llamadas: set[tuple[str, str]] = set()
@@ -172,7 +173,7 @@ class Agente:
         for iteracion in range(1, self.limites.max_iteraciones + 1):
             sin_tiempo = self.cronometro() - inicio >= self.limites.segundos
             tope = self.limites.max_tokens_por_pregunta
-            sin_tokens = tope is not None and uso.total >= tope
+            sin_tokens = tope is not None and uso.total + prevista >= tope
             ultima = iteracion == self.limites.max_iteraciones or sin_tiempo or sin_tokens
             if sin_tiempo:
                 logger.warning("Agente: %.0f s y sin terminar; última vuelta, sin tools", self.limites.segundos)
@@ -203,6 +204,8 @@ class Agente:
             self.observador.respuesta(r)
             uso += r.uso
             modelos.append(r.modelo)
+            # La siguiente petición reenvía todo lo de esta y lo que el modelo ha escrito (sin su razonamiento)
+            prevista = r.uso.entrada + r.uso.salida - r.uso.razonamiento
 
             if not r.llamadas:  # ha contestado (o no puede seguir): fin
                 forma = None
@@ -365,7 +368,8 @@ class Agente:
 def _registrar(r: ResultadoAgente, contexto: ContextoPregunta) -> None:
     """UNA línea de log por pregunta, con lo que hace falta para buscarla y para sumar (coste, cuotas, tools más
     usadas). Sin la pregunta ni la respuesta: son datos del hogar, y el log lo lee más gente que el chat."""
-    logger.info(
+    logger.log(
+        logging.INFO if r.motivo == MotivoParada.FIN else logging.WARNING,  # ejercicio 3: lo que no acaba bien, avisa
         "Pregunta respondida: %s en %s vueltas y %s ms",
         r.motivo,
         r.iteraciones,

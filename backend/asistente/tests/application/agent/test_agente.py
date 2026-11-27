@@ -289,18 +289,14 @@ def caro(nombre, **args):
 
 
 def test_pasado_el_presupuesto_de_tokens_la_siguiente_vuelta_es_la_ultima(mundo):
-    guion = [
-        caro("resumen_mes", mes="2026-08"),
-        caro("resumen_mes", mes="2026-09"),
-        LLMFake.responder("Con lo que tengo…"),
-    ]
+    guion = [caro("resumen_mes", mes="2026-08"), LLMFake.responder("Con lo que tengo…")]
     agente, llm = mundo.agente(guion, limites=Limites(max_tokens_por_pregunta=5000))
 
     r = agente.responder(PREGUNTA, contexto())
 
-    # 2.800 tras la primera vuelta (sigue), 5.600 tras la segunda (se pasa): la tercera, sin tools
-    assert [p.usar_tools for p in llm.peticiones] == [True, True, False]
-    assert (r.motivo, r.uso.total) == (MotivoParada.FIN, 5720)
+    # 2.800 gastados y, como mínimo, otros 2.800 en la siguiente: 5.600 no caben, así que la segunda ya es la última
+    assert [p.usar_tools for p in llm.peticiones] == [True, False]
+    assert (r.motivo, r.uso.total) == (MotivoParada.FIN, 2920)
 
 
 def test_sin_presupuesto_no_hay_limite_de_tokens(mundo):

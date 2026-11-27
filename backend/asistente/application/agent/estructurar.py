@@ -15,6 +15,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, ValidationError
 from asistente.application.ports.i_llm import ILLM
 from asistente.application.prompts.estructura import ESTRUCTURA
 from asistente.application.tools.esquema_json import esquema_json
+from asistente.domain.enums.rol_mensaje import RolMensaje
 from asistente.domain.exceptions.llm_exception import LLMException
 from asistente.domain.read_models.cifra import Cifra
 from asistente.domain.read_models.respuesta_estructurada import RespuestaEstructurada
@@ -76,6 +77,23 @@ def _cifras_del_texto(cifras: list[_CifraJSON], texto: str) -> tuple[Cifra, ...]
     return buenas
 
 
+def _normalizada(pregunta: str) -> str:
+    """«¿Y en agosto?» y «y en agosto» son la misma pregunta."""
+    return " ".join(re.sub(r"[¿?¡!.,]", " ", pregunta).casefold().split())
+
+
+def _seguimiento(preguntas: list[str], mensajes: tuple[Mensaje, ...]) -> tuple[str, ...]:
+    """Ejercicio 3: sin repetidas ni las que el usuario ya ha hecho en la conversación (un botón así da la misma
+    respuesta otra vez). Se filtra ANTES de quedarse con MAX_SEGUIMIENTO: una repetida no ocupa el sitio de otra."""
+    vistas = {_normalizada(m.texto) for m in mensajes if m.rol == RolMensaje.USUARIO}
+    nuevas = []
+    for pregunta in preguntas:
+        if (normal := _normalizada(pregunta)) not in vistas:
+            vistas.add(normal)
+            nuevas.append(pregunta)
+    return tuple(nuevas[:MAX_SEGUIMIENTO])
+
+
 def estructurar(llm: ILLM, mensajes: tuple[Mensaje, ...]) -> tuple[RespuestaEstructurada | None, RespuestaLLM | None]:
     """`mensajes` acaba con la respuesta del modelo. Si algo falla, (None, …): el texto sigue siendo la respuesta."""
     peticion = PeticionLLM(
@@ -95,7 +113,7 @@ def estructurar(llm: ILLM, mensajes: tuple[Mensaje, ...]) -> tuple[RespuestaEstr
         RespuestaEstructurada(
             texto=datos.texto,
             cifras=_cifras_del_texto(datos.cifras, mensajes[-1].texto),  # contra la respuesta ORIGINAL
-            seguimiento=tuple(datos.seguimiento[:MAX_SEGUIMIENTO]),
+            seguimiento=_seguimiento(datos.seguimiento, mensajes),
         ),
         r,
     )

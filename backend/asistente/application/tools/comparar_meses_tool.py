@@ -1,4 +1,4 @@
-# asistente/application/tools/comparar_meses_tool.py — dos meses, categoría a categoría, en una llamada (módulo 95, ejercicio 2)
+# asistente/application/tools/comparar_meses_tool.py — dos meses, categoría a categoría, en una llamada (módulo 95)
 from decimal import Decimal
 
 from pydantic import Field

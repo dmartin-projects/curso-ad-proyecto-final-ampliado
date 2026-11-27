@@ -1,4 +1,4 @@
-# asistente/domain/read_models/festivo.py — un día festivo oficial (módulo 95, ejercicio 1)
+# asistente/domain/read_models/festivo.py — un día festivo oficial (módulo 95)
 from dataclasses import dataclass
 from datetime import date
 

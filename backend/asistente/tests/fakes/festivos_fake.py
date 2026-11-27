@@ -1,4 +1,4 @@
-# asistente/tests/fakes/festivos_fake.py — IFestivos con un calendario fijo (módulo 95, ejercicio 1)
+# asistente/tests/fakes/festivos_fake.py — IFestivos con un calendario fijo (módulo 95)
 from asistente.application.ports.i_festivos import IFestivos
 
 

@@ -1,4 +1,4 @@
-# asistente/application/tools/prevision_fin_de_mes_tool.py — ¿cuánto llevaremos a fin de mes? (módulo 95; ejercicio 2)
+# asistente/application/tools/prevision_fin_de_mes_tool.py — ¿cuánto llevaremos a fin de mes? (módulo 95)
 from asistente.application.agent.contexto_pregunta import ContextoPregunta
 from asistente.application.ports.i_consultas_de_finanzas import IConsultasDeFinanzas
 from asistente.application.tools.formato import euros

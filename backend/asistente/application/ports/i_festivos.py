@@ -1,4 +1,4 @@
-# asistente/application/ports/i_festivos.py — el calendario de festivos oficiales (módulo 95, ejercicio 1)
+# asistente/application/ports/i_festivos.py — el calendario de festivos oficiales (módulo 95)
 from abc import ABC, abstractmethod
 
 from asistente.domain.read_models.festivo import Festivo

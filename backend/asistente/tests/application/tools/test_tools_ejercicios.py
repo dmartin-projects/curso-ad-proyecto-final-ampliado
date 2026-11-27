@@ -1,5 +1,5 @@
-"""Módulo 95, ejercicios: dias_festivos (un servicio externo más, detrás de su port) y comparar_meses (una tool que
-ahorra una vuelta), y el presupuesto de lo que ocupa el catálogo en cada llamada."""
+"""Módulo 95: dias_festivos (un servicio externo más, detrás de su port) y comparar_meses (una tool que ahorra una
+vuelta); y los ejercicios: el presupuesto de lo que ocupa el catálogo en cada llamada."""
 
 import json
 from datetime import date

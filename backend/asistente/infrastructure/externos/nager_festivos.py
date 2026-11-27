@@ -1,4 +1,4 @@
-# asistente/infrastructure/externos/nager_festivos.py — IFestivos con Nager.Date (módulo 95, ejercicio 1)
+# asistente/infrastructure/externos/nager_festivos.py — IFestivos con Nager.Date (módulo 95)
 """Nager.Date (date.nager.at) publica, sin clave, los festivos oficiales de unos cien países: los nacionales y los
 regionales, NO los locales de cada municipio. El mismo patrón que Frankfurter: ServicioHttp (timeout corto, reintentos
 de lo transitorio, circuit breaker), caché (el calendario de un año casi no cambia: un día) y los fallos traducidos a

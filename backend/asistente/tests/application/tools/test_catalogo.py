@@ -8,7 +8,7 @@ from asistente.tests.fakes.mundo import Mundo
 CATALOGO = Mundo().catalogo(chat=True)  # el del chat: el de consulta y las de su canal
 
 
-def test_veintidos_tools_sin_nombres_repetidos():  # 11 del 95 y 2 de sus ejercicios, 5 del 97, 2 del 99, 1 del 100 y 1 del 100b
+def test_veintidos_tools_sin_nombres_repetidos():  # 13 del 95, 5 del 97, 2 del 99, 1 del 100 y 1 del 100b
     nombres = [t.nombre for t in CATALOGO]
     assert len(nombres) == len(set(nombres)) == 22
 

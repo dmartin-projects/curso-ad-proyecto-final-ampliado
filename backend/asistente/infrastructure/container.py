@@ -359,7 +359,7 @@ def _de_consulta(finanzas: ConsultasEnFinanzas) -> list[Tool]:
     return [
         ResumenMesTool(finanzas=finanzas),
         GastoPorCategoriaTool(finanzas=finanzas),
-        CompararMesesTool(finanzas=finanzas),  # ejercicio 2 del 95
+        CompararMesesTool(finanzas=finanzas),
         BuscarMovimientosTool(finanzas=finanzas),
         TendenciaTool(finanzas=finanzas),
         TopComerciosTool(finanzas=finanzas),
@@ -369,7 +369,7 @@ def _de_consulta(finanzas: ConsultasEnFinanzas) -> list[Tool]:
         DetalleTicketTool(tickets=TicketsEnTickets()),
         TipoDeCambioTool(divisas=_tipo_de_cambio(settings.ASISTENTE_FRANKFURTER_URL)),
         CompararConIpcTool(finanzas=finanzas, precios=_indice_de_precios(settings.ASISTENTE_EUROSTAT_URL)),
-        DiasFestivosTool(festivos=_festivos(settings.ASISTENTE_NAGER_URL)),  # ejercicio 1 del 95
+        DiasFestivosTool(festivos=_festivos(settings.ASISTENTE_NAGER_URL)),
         ListarCuentasTool(finanzas=finanzas),  # módulo 97
         ListarMiembrosTool(membresias=MembresiasEnHogares()),
     ]

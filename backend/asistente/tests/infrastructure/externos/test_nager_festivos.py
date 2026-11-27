@@ -1,4 +1,4 @@
-"""Módulo 95, ejercicio 1: el adapter de Nager.Date. Sin red para los casos raros; con un cassette, de verdad."""
+"""Módulo 95: el adapter de Nager.Date. Sin red para los casos raros; con un cassette, de verdad."""
 
 from datetime import date
 

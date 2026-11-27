@@ -1,4 +1,4 @@
-# asistente/application/tools/dias_festivos_tool.py — los festivos de un año, nacionales y de una comunidad (módulo 95, ejercicio 1)
+# asistente/application/tools/dias_festivos_tool.py — los festivos de un año, nacionales y de una comunidad (módulo 95)
 import re
 from typing import Annotated
 

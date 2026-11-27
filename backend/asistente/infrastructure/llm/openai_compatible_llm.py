@@ -139,7 +139,7 @@ def _juntar(trozos, modelo: str, emitir: Callable[[str], None], inicio: float) -
     texto, razonamiento, final, servido = [], [], None, modelo
     llamadas: dict[int, dict] = {}
     uso = Uso()
-    c: ChatCompletionChunk
+    c: ChatCompletionChunk | None = None
     for c in trozos:
         if time.perf_counter() - inicio > MAX_RESPUESTA_S:
             raise LLMNoDisponibleException(f"{modelo}: la respuesta pasa de {MAX_RESPUESTA_S} s")
@@ -164,6 +164,8 @@ def _juntar(trozos, modelo: str, emitir: Callable[[str], None], inicio: float) -
             if tc.function and tc.function.arguments:
                 llamada["argumentos"].append(tc.function.arguments)
         final = eleccion.finish_reason or final
+    if c is None:  # ni un trozo: un 200 que no es SSE (un proxy que contesta HTML), y el SDK no lanza nada
+        raise LLMNoDisponibleException(f"{modelo}: respuesta que no es un stream (SSE)")
     tools = tuple(
         LlamadaTool(id=ll["id"], nombre=ll["nombre"], argumentos="".join(ll["argumentos"]) or "{}")
         for _, ll in sorted(llamadas.items())

@@ -192,6 +192,18 @@ def test_un_error_con_codigo_de_peticion_dentro_del_stream_es_de_la_peticion():
         adapter(servidor).generar_en_streaming(PETICION, lambda _: None)
 
 
+@pytest.mark.parametrize("tipo", ["application/json", "text/html"])
+def test_un_200_que_no_es_sse_es_un_modelo_no_disponible(tipo):
+    """Como sin streaming: un proxy que contesta una página con un 200. El SDK no encuentra ningún evento (ninguna
+    línea data:) y no lanza nada; sin ningún trozo, no hay respuesta que devolver."""
+
+    def servidor(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, text="<html>Mantenimiento</html>", headers={"content-type": tipo})
+
+    with pytest.raises(LLMNoDisponibleException, match="no es un stream"):
+        adapter(servidor).generar_en_streaming(PETICION, lambda _: None)
+
+
 def test_una_respuesta_sin_choices_es_un_modelo_no_disponible():
     respuesta = {"id": "c1", "object": "chat.completion", "created": 1, "model": MODELO, "choices": []}
     servidor = Servidor((200, respuesta))

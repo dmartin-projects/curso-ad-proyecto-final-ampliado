@@ -1,4 +1,4 @@
-# asistente/domain/vo/ayuda_consultada.py — lo que deja buscar_ayuda para la interfaz y la contabilidad (100, ej. 1 y 2)
+# asistente/domain/vo/ayuda_consultada.py — lo que deja buscar_ayuda fuera del modelo (módulo 100)
 from dataclasses import dataclass
 
 from asistente.domain.vo.respuesta_llm import RespuestaLLM

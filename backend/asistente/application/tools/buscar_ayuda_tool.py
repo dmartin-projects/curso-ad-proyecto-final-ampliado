@@ -33,7 +33,7 @@ class BuscarAyudaTool(Tool):
 
     def ejecutar(self, contexto: ContextoPregunta, args: BuscarAyudaArgumentos) -> ConArtefacto:
         r = self.buscador.buscar(args.pregunta)
-        # Ejercicios 1 y 2: las secciones, para que la interfaz las enseñe; las llamadas al modelo, para apuntarlas
+        # Para fuera del modelo: las secciones encontradas y las llamadas al modelo auxiliar, que se pagan
         artefacto = AyudaConsultada(tuple(dict.fromkeys((p.fuente, p.titulo) for p in r.pasajes)), r.llamadas)
         if not r.pasajes:
             return ConArtefacto(

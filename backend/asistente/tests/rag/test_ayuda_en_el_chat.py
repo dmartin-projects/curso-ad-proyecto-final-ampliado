@@ -1,5 +1,4 @@
-"""Módulo 100, ejercicios 1 y 2: lo que gasta buscar_ayuda, en el libro de cuentas (canal «ayuda»), y las secciones
-citadas, para la interfaz."""
+"""Módulo 100: lo que gasta buscar_ayuda, en el libro de cuentas (canal «ayuda»)."""
 
 import json
 
@@ -12,7 +11,7 @@ from asistente.tests.fakes.llm_fake import LLMFake
 from core.tests.fakes.unidad_de_trabajo_fake import UnidadDeTrabajoFake
 
 
-def test_la_ayuda_se_cita_y_se_paga_aparte():
+def test_la_ayuda_se_paga_aparte():
     chat = Chat(
         [
             LLMFake.llamar("buscar_ayuda", pregunta="¿cómo subo un ticket?"),
@@ -31,7 +30,7 @@ def test_la_ayuda_se_cita_y_se_paga_aparte():
     )
     chat.preguntar("¿Cómo subo un ticket?")
 
-    [datos] = [d for t, d in chat.emisor.eventos if t == "fuentes"]
+    [datos] = [d for t, d in chat.emisor.eventos if t == "fuentes"]  # ejercicio 2
     assert len(datos["fuentes"]) == 2 and all(f["titulo"] for f in datos["fuentes"])
     assert chat.conversaciones.visibles(chat.conversacion.id)[-1].datos["fuentes"] == datos["fuentes"]
     ayuda = [c for c in chat.consumos.consumos if str(c.canal) == "ayuda"]

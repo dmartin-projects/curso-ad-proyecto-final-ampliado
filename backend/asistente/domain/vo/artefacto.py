@@ -7,7 +7,7 @@ from asistente.domain.vo.grafico import Grafico
 from asistente.domain.vo.propuesta_preparada import PropuestaPreparada
 from asistente.domain.vo.recuerdo_guardado import RecuerdoGuardado
 
-# el recuerdo: módulo 99; la ayuda consultada: ejercicios del 100; la consulta SQL: módulo 101; el contenido retirado: 102
+# el recuerdo: módulo 99; la ayuda consultada: módulo 100; la consulta SQL: módulo 101; el contenido retirado: 102
 Artefacto = (
     Grafico
     | ArchivoExportado

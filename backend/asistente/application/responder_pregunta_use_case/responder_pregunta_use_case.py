@@ -178,7 +178,7 @@ class ResponderPreguntaUseCase(IResponderPreguntaUseCase):
             raise
         finally:
             self._apuntar(contador, contexto, CanalDeConsumo.CHAT)
-            self._apuntar(contador.ayuda, contexto, CanalDeConsumo.AYUDA)  # ejercicio 1 del 100
+            self._apuntar(contador.ayuda, contexto, CanalDeConsumo.AYUDA)  # módulo 100
 
         titulo = None
         primera = not conversacion.resumen and not any(m.rol == RolMensaje.USUARIO for m in historial)

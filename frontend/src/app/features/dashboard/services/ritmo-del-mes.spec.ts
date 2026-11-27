@@ -208,4 +208,30 @@ describe('ritmoDelMes', () => {
       expect(r.alFinal).toBeNull();
     });
   });
+
+  describe('ejercicio 2: ¿qué día se acaba el presupuesto?', () => {
+    const conGasto = (gastado: string, hoy: string) =>
+      ritmoDelMes(
+        dashboard({ gastos: gastado, presupuestos: [presupuesto('Súper', '400.00', gastado)] }),
+        hoy,
+      ) as RitmoConTope;
+
+    it('el día en que, a este ritmo, se llega al tope', () => {
+      // 339,13 en 15 días: 22,61 al día; los 400 se alcanzan el día 17,69 → el 18
+      expect(conGasto('339.13', '2026-11-15').seAcabaEl).toBe(18);
+    });
+
+    it('si se llega justo a fin de mes, o después, no se acaba: null', () => {
+      expect(conGasto('200.00', '2026-11-15').seAcabaEl).toBeNull(); // 400 el día 30: justo
+      expect(conGasto('100.00', '2026-11-15').seAcabaEl).toBeNull(); // 200 a fin de mes
+    });
+
+    it('si ya se ha pasado, tampoco: lo dice el estado', () => {
+      expect(conGasto('420.00', '2026-11-15').seAcabaEl).toBeNull();
+    });
+
+    it(`sin previsión (antes del día ${DIAS_PARA_PREVER}), sin día`, () => {
+      expect(conGasto('300.00', '2026-11-06').seAcabaEl).toBeNull();
+    });
+  });
 });

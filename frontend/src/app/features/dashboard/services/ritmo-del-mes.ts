@@ -84,6 +84,12 @@ export function ritmoDelMes(d: Dashboard, hoy: string): RitmoDelMes {
       ? euros(Math.round((enPresupuestosC * diasDelMes) / dia))
       : null;
 
+  // Ejercicio 2: el día en que, a este ritmo, lo gastado en presupuestos llega al tope (null si no llega este mes)
+  const seAcabaEl =
+    alFinal !== null && enPresupuestosC <= topeC && enPresupuestosC * diasDelMes > topeC * dia
+      ? Math.ceil((topeC * dia) / enPresupuestosC)
+      : null;
+
   const previsto: PuntoDeSerie[] = Array.from({ length: diasDelMes }, (_, i) => ({
     fecha: fechaDe(mes, i + 1),
     valor: euros(Math.round((topeC * (i + 1)) / diasDelMes)),
@@ -116,6 +122,7 @@ export function ritmoDelMes(d: Dashboard, hoy: string): RitmoDelMes {
     alDia,
     previstoHoy: euros(previstoHoyC),
     alFinal,
+    seAcabaEl,
     diferencia: euros(enPresupuestosC - previstoHoyC),
     estado: estadoDe(enPresupuestosC, previstoHoyC, topeC),
     previsto,

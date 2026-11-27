@@ -50,6 +50,10 @@
             de los <span class="tabular-nums">{{ r.tope | currency }}</span> presupuestados.
           </p>
         }
+        @if (r.seAcabaEl !== null) {
+          <!-- Ejercicio 2: el aviso con fecha, que se entiende mejor que una cifra -->
+          <p class="frase">A este ritmo, el presupuesto se acaba el día {{ r.seAcabaEl }}.</p>
+        }
       } @else {
         <p class="frase">
           Gastasteis <span class="tabular-nums">{{ r.gastadoEnPresupuestos | currency }}</span> de

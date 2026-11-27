@@ -52,6 +52,11 @@ export interface RitmoConTope extends RitmoComun {
    * null en meses pasados o futuros y en la primera semana (DIAS_PARA_PREVER).
    */
   alFinal: number | null;
+  /**
+   * Ejercicio 2: el día del mes en que, a este ritmo, lo gastado en presupuestos llega al tope. null si no llega
+   * antes de fin de mes, si ya se ha pasado (lo dice el estado) o cuando no hay previsión (alFinal null).
+   */
+  seAcabaEl: number | null;
   /** gastadoEnPresupuestos − previstoHoy: positivo, se va por encima */
   diferencia: number;
   estado: Estado;

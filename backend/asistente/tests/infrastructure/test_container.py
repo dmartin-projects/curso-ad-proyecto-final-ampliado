@@ -129,6 +129,25 @@ def test_claude_por_el_nombre_del_modelo_y_con_su_clave(settings):
     assert container.precio("claude-haiku-5-5").cache < container.precio("claude-haiku-5-5").entrada
 
 
+def test_con_claude_de_principal_el_auxiliar_y_el_clasificador_piden_la_clave_de_groq(settings):
+    """Módulo 106: cambiar ASISTENTE_MODELO no mueve el auxiliar ni el clasificador, que siguen en Groq."""
+    settings.ASISTENTE_MODELO, settings.ASISTENTE_MODELOS_RESERVA = "claude-sonnet-5-5", []
+    settings.GROQ_API_KEY, settings.ANTHROPIC_API_KEY = "", "clave-anthropic"
+    settings.ASISTENTE_MODELO_AUXILIAR = "openai/gpt-oss-20b"
+    settings.ASISTENTE_DETECTOR_INYECCION = "meta-llama/llama-prompt-guard-2-86m"
+    container.llm()  # el principal tiene su clave
+    with pytest.raises(ImproperlyConfigured, match="Falta GROQ_API_KEY: .* openai/gpt-oss-20b"):
+        container.llm_auxiliar()
+    with pytest.raises(ImproperlyConfigured, match="Falta GROQ_API_KEY para el clasificador"):
+        container.vigilante()
+
+    # Todo en Claude y sin clasificador (una decisión explícita): ya no hace falta la de Groq
+    settings.ASISTENTE_MODELO_AUXILIAR, settings.ASISTENTE_DETECTOR_INYECCION = "claude-haiku-5-5", ""
+    auxiliar, principal = (m.modelo for m, _ in container.llm_auxiliar().dentro.modelos)
+    assert (auxiliar, principal) == ("claude-haiku-5-5", "claude-sonnet-5-5")
+    assert container.vigilante() is None
+
+
 def test_ambos_lleva_el_chat_y_consultar_sql_aunque_este_apagada(settings):  # módulo 101, la comparación
     settings.GROQ_API_KEY = "clave"
     for encendida in (False, True):
@@ -147,7 +166,7 @@ def test_un_modelo_sin_precio_no_deja_arrancar(settings):  # revisión del 98: s
     assert error.id == "asistente.E001" and "modelo-nuevo" in error.msg
 
 
-def test_unos_precios_de_hace_mas_de_seis_meses_avisan():  # revisión del 106: son datos que caducan
+def test_unos_precios_de_hace_mas_de_seis_meses_avisan():  # módulo 106: son datos que caducan
     from datetime import date
 
     from asistente.infrastructure.tarifas.comprobar_precios import precios_al_dia

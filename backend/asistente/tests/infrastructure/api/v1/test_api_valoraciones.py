@@ -120,7 +120,7 @@ def test_la_metrica_por_version_del_prompt(respondida, telemetria):
 
 
 def test_mirar_la_cola_deja_rastro_de_quien_sin_el_contenido(respondida, caplog):
-    """Revisión del 103: la cola enseña preguntas de hogares de verdad; quién la mira, a los logs."""
+    """La cola enseña preguntas de hogares de verdad; quién la mira, a los logs (sin la pregunta ni la respuesta)."""
     c, hogar, cid, _, rid = respondida
     c.put(url(hogar, "conversaciones", cid, "mensajes", rid, "valoracion"), {"valor": "mal"}, format="json")
     with caplog.at_level("INFO", logger="asistente.management.commands.valoraciones"):

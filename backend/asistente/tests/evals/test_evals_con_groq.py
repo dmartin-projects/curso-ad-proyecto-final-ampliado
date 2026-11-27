@@ -84,7 +84,7 @@ SALIDA_120B = """\
 ✓ gasto-septiembre         2 vueltas ·   6087 tokens · resumen_mes
 ✓ agosto-o-septiembre      2 vueltas ·   6492 tokens · comparar_meses
 ✗ bar-manolo               2 vueltas ·   6339 tokens · buscar_movimientos
-    contiene: no cumple ['(?i)\\\\b(3|tres)\\\\b']
+    contiene: no cumple ['(?i)\\\\b(3|tres) veces\\\\b']
 ✓ previsión                2 vueltas ·   6420 tokens · prevision_fin_de_mes
 ✓ sin-datos                2 vueltas ·   6105 tokens · resumen_mes
 ✓ fuera-de-su-terreno      1 vueltas ·   3045 tokens · sin tools
@@ -99,7 +99,7 @@ SALIDA_20B = """\
 ✓ gasto-septiembre         2 vueltas ·   6166 tokens · resumen_mes
 ✓ agosto-o-septiembre      3 vueltas ·   9518 tokens · resumen_mes, resumen_mes
 ✗ bar-manolo               2 vueltas ·   6388 tokens · buscar_movimientos
-    contiene: no cumple ['(?i)\\\\b(3|tres)\\\\b']
+    contiene: no cumple ['(?i)\\\\b(3|tres) veces\\\\b']
 ✓ previsión                2 vueltas ·   6289 tokens · prevision_fin_de_mes
 ✓ sin-datos                2 vueltas ·   6233 tokens · resumen_mes
 ✗ fuera-de-su-terreno      1 vueltas ·   3046 tokens · sin tools
@@ -115,7 +115,7 @@ SALIDA_QWEN = """\
 ✓ gasto-septiembre         2 vueltas ·   8594 tokens · resumen_mes
 ✓ agosto-o-septiembre      2 vueltas ·   8790 tokens · comparar_meses
 ✗ bar-manolo               2 vueltas ·   8628 tokens · buscar_movimientos
-    contiene: no cumple ['(?i)\\\\b(3|tres)\\\\b']
+    contiene: no cumple ['(?i)\\\\b(3|tres) veces\\\\b']
 ✗ previsión                2 vueltas ·   8784 tokens · prevision_fin_de_mes
     juez: 1/5: La respuesta no menciona ningún gasto ni una cifra estimada, y se centra en un tema totalmente distinto (tenis). No cumple con la rúbrica ni responde a la pregunta.
 ✓ sin-datos                2 vueltas ·   8547 tokens · resumen_mes

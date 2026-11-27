@@ -6,7 +6,7 @@ porcentaje. No dice "funciona": dice cuánto, y dónde falla. Se ejecuta:
 - de verdad, al cambiar de modelo o de prompt y de forma periódica: detecta los cambios del PROVEEDOR, que un cassette
   esconde.
 
-    resultados = evaluar(container.agente_para_evals, casos, contexto, juez=JuezLLM(llm_juez))
+    resultados = evaluar(container.agente_para_evals(), casos, contexto, juez=JuezLLM(llm_juez))
     print(informe(resultados))
 """
 

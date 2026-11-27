@@ -29,7 +29,7 @@
 - id: bar-manolo
   categoria: buscar
   pregunta: ¿Cuántas veces hemos ido al Bar Manolo?
-  contiene: ["(?i)\\b(3|tres)\\b"]
+  contiene: ["(?i)\\b(3|tres) veces\\b"]
   tools: [buscar_movimientos]
 
 - id: previsión

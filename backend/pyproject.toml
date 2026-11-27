@@ -246,7 +246,7 @@ forbidden_modules = ["pydantic", "openai", "anthropic", "httpx2", "tenacity", "m
 id = "asistente-proveedores"
 name = "Solo infrastructure/llm habla con el proveedor del LLM (y, desde el módulo 95, infrastructure/externos con los servicios de las tools)"
 type = "forbidden"
-source_modules = ["asistente.infrastructure.container", "asistente.infrastructure.finanzas", "asistente.infrastructure.hogares", "asistente.infrastructure.tickets", "asistente.infrastructure.api", "asistente.infrastructure.database", "asistente.infrastructure.storage", "asistente.infrastructure.documentos", "asistente.management"]
+source_modules = ["asistente.application", "asistente.infrastructure.container", "asistente.infrastructure.finanzas", "asistente.infrastructure.hogares", "asistente.infrastructure.tickets", "asistente.infrastructure.api", "asistente.infrastructure.database", "asistente.infrastructure.storage", "asistente.infrastructure.documentos", "asistente.management"]
 forbidden_modules = ["openai", "anthropic", "httpx2", "httpx", "tenacity"]
 allow_indirect_imports = true
 

@@ -61,3 +61,17 @@ def test_el_agente_la_pide_al_final_y_la_suma_al_coste(mundo):
     assert r.estructurada.cifras == (Cifra("Gasto de septiembre", "812,40 €"),)
     assert (r.iteraciones, r.uso) == (2, Uso(400, 70))
     assert [m.texto for m in llm.peticiones[1].mensajes] == ["¿Cuánto gastamos en septiembre?", "Gastasteis 812,40 €."]
+
+
+def test_solo_las_cifras_que_estan_en_el_texto_con_cualquier_separador():
+    conversacion = (
+        Mensaje.usuario("¿Cuánto gastamos en septiembre?"),
+        Mensaje.modelo(texto="En septiembre gastasteis **776,59 €**; lo que más, Supermercado: 461,35 €."),
+    )
+    cifras = (
+        ("Gasto de septiembre", "776.59 €"),  # otro separador: es la misma
+        ("Supermercado", "461,35 €"),
+        ("Resto", "315,24 €"),  # 776,59 - 461,35: calculada al estructurar, no dicha
+    )
+    forma, _ = estructurar(LLMFake([LLMFake.responder(json_de(texto="…", cifras=cifras))]), conversacion)
+    assert forma.cifras == (Cifra("Gasto de septiembre", "776.59 €"), Cifra("Supermercado", "461,35 €"))

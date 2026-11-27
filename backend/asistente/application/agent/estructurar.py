@@ -67,8 +67,8 @@ def _numeros(texto: str) -> set[str]:
 
 
 def _cifras_del_texto(cifras: list[_CifraJSON], texto: str) -> tuple[Cifra, ...]:
-    """Ejercicio 3: una cifra cuyo número no está en la respuesta no es una cifra de la respuesta (el modelo la ha
-    calculado o inventado al estructurar). Se descarta: la interfaz no puede resaltar lo que el usuario no ha leído."""
+    """Una cifra cuyo número no está en la respuesta no es una cifra de la respuesta (el modelo la ha calculado o
+    inventado al estructurar). Se descarta: la interfaz no puede resaltar lo que el usuario no ha leído."""
     en_el_texto = _numeros(texto)
     buenas = tuple(Cifra(c.concepto, c.importe) for c in cifras if _numeros(c.importe) <= en_el_texto)
     if len(buenas) < len(cifras):

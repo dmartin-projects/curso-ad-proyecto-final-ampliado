@@ -72,7 +72,8 @@ class PreguntarView(HogarDesdeUrlMixin, APIView):
         datos = PreguntaSerializer(data=request.data)
         datos.is_valid(raise_exception=True)
         hogar_id, actor = self.hogar.pk, self.actor
-        # Módulo 107: apagado, o sin ningún modelo disponible: un 503 ahora, no una pregunta que falla a los 30 s
+        # Módulo 107: apagado, sin configurar o sin ningún modelo disponible: un 503 ahora, no una pregunta que falla
+        # dentro del stream
         if not (estado := container.obtener_estado().ejecutar(ObtenerEstadoInputDTO(hogar_id, actor))).activo:
             raise AsistenteNoDisponibleException(estado.motivo)
         # La conversación, de quien pregunta: el 404, ahora (después del 200 ya no se puede)

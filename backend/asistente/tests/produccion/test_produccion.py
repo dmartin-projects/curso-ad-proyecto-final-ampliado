@@ -75,7 +75,7 @@ def test_sin_clave_503_con_un_mensaje_corto_y_el_detalle_solo_en_el_log(casa, cl
 def test_claude_de_principal_sin_clave_de_groq_es_sin_configurar_si_el_auxiliar_o_el_clasificador_son_de_groq(
     casa, cliente, settings, caplog
 ):
-    # Módulo 106: con Claude de principal y sin reserva, el auxiliar y el clasificador siguen en Groq si no se cambian
+    # Con Claude de principal (106) y sin reserva, el auxiliar y el clasificador siguen en Groq si no se cambian
     ana, hogar = casa
     settings.GROQ_API_KEY, settings.ANTHROPIC_API_KEY = "", "clave"
     settings.ASISTENTE_MODELO, settings.ASISTENTE_MODELOS_RESERVA = "claude-sonnet-5-5", []

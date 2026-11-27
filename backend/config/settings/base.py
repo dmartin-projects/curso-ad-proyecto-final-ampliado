@@ -646,7 +646,7 @@ ASISTENTE_MCP_LLAMADAS_POR_MINUTO = env.int("ASISTENTE_MCP_LLAMADAS_POR_MINUTO",
 # igual). Para un incidente de seguridad, un gasto que se dispara o un proveedor que cambia sus condiciones
 ASISTENTE_ACTIVO = env.bool("ASISTENTE_ACTIVO", default=True)
 # Módulo 107: la retención (RGPD). Las conversaciones que nadie toca en estos días se borran, con sus archivos. El
-# aviso de privacidad lo dice; quien quiera guardarlas más, las descarga en Markdown (ejercicio 3 del 97)
+# aviso de privacidad lo dice; quien quiera guardarlas más, las descarga en Markdown (97, §8.1)
 ASISTENTE_RETENCION_DIAS = env.int("ASISTENTE_RETENCION_DIAS", default=365)
 # Ejercicio 2 del 105: los tokens de todo un análisis del mes (orquestador y especialistas); se para al pasarlo
 ASISTENTE_ANALISIS_MAX_TOKENS = env.int("ASISTENTE_ANALISIS_MAX_TOKENS", default=60_000)

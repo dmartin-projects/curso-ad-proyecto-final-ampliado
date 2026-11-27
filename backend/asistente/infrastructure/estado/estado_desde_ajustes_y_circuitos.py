@@ -5,8 +5,8 @@
   que se dispara, el proveedor que cambia de condiciones). Se aplica al reiniciar los procesos, en segundos; o sin
   reiniciar, `manage.py interruptor_asistente apagar` (ejercicio 1: una fila en la base de datos, hasta que alguien lo
   encienda);
-- todos los modelos de la cadena con el circuito abierto (módulo 94): Groq no responde. Mejor un 503 inmediato que una
-  pregunta que espera 30 s a que fallen todos;
+- todos los modelos de la cadena con el circuito abierto (módulo 94): Groq no responde. Mejor un 503 antes de empezar
+  que una pregunta que se guarda y falla dentro del stream;
 - un modelo de la cadena, el auxiliar o el clasificador sin su clave (GROQ_API_KEY, o ANTHROPIC_API_KEY para los
   "claude-…"): si no, la
   pregunta empezaría (el 200 ya enviado) y reventaría al crear el cliente. Quien usa la app ve "falta configuración";

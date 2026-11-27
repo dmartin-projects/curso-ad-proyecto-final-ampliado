@@ -656,7 +656,7 @@ ASISTENTE_MAX_DOCUMENTOS = env.int("ASISTENTE_MAX_DOCUMENTOS", default=100)
 # Módulo 98: el proveedor, como lo nombran las convenciones GenAI de OpenTelemetry (gen_ai.provider.name)
 ASISTENTE_PROVEEDOR = env("ASISTENTE_PROVEEDOR", default="groq")
 # Las cuotas de cada plan: tokens al día por persona (entrada + salida) y dólares al mes por hogar. Una pregunta del chat
-# gasta entre 3.000 y 15.000 tokens (módulo 96): el básico da para unas 10 preguntas al día por persona.
+# gasta entre 3.000 y 15.000 tokens (módulo 96), unos 6.000 una normal: el básico da para unas 13 al día por persona.
 ASISTENTE_PLANES = {
     "basico": {"tokens_dia_persona": 80_000, "coste_mes_hogar": "0.50"},
     "plus": {"tokens_dia_persona": 400_000, "coste_mes_hogar": "5.00"},

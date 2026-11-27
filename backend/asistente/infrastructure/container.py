@@ -541,7 +541,7 @@ def asignar_plan() -> IAsignarPlanUseCase:
     return AsignarPlanUseCase(planes=PlanDelHogarRepositoryORM(), uow=UnidadDeTrabajoDjango())
 
 
-def contar_hogares_sin_cuota() -> IContarHogaresSinCuotaUseCase:  # ejercicio 2 del 98
+def contar_hogares_sin_cuota() -> IContarHogaresSinCuotaUseCase:
     return ContarHogaresSinCuotaUseCase(
         consumos=ConsumoQueryServiceORM(),
         planes=PlanDelHogarRepositoryORM(),

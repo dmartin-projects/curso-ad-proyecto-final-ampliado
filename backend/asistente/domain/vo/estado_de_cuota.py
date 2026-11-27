@@ -38,7 +38,7 @@ class EstadoDeCuota:
     def exigir(self, ahora: datetime) -> None:
         """Se comprueba ANTES de preguntar, con lo gastado hasta ahora: una pregunta empezada termina aunque se pase
         (cortarla a medias sería pagar por nada). Por eso la última del día puede pasarse un poco; el límite por
-        pregunta (Limites.max_tokens, módulo 94) acota cuánto."""
+        pregunta (Limites.max_tokens_por_pregunta, módulo 94) acota cuánto."""
         if self.agotada_hogar:
             raise CuotaAgotadaException(
                 MENSAJES_AGOTADA["hogar"],

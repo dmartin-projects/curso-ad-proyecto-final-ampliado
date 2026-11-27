@@ -1,4 +1,4 @@
-# asistente/application/contar_hogares_sin_cuota_use_case/dtos/contar_hogares_sin_cuota_input_dto.py (98, ejercicio 2)
+# asistente/application/contar_hogares_sin_cuota_use_case/dtos/contar_hogares_sin_cuota_input_dto.py (módulo 98)
 from dataclasses import dataclass
 
 

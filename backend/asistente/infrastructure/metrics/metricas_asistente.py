@@ -1,8 +1,8 @@
-# asistente/infrastructure/metrics/metricas_asistente.py — los hogares sin cuota (98, ejercicio 2) y las valoraciones
-# de la última semana por versión del prompt (103)
+# asistente/infrastructure/metrics/metricas_asistente.py — los hogares sin cuota (98) y las valoraciones de la última
+# semana por versión del prompt (103)
 #
-# Como los tickets atascados (módulo 84): un gauge observable que se LEE al exportar, con el mismo valor en todos los
-# procesos (en Grafana, max()).
+# Como los tickets atascados (módulo 84): un gauge observable que se LEE al exportar. Lo exporta un solo proceso
+# (metricas_globales(), módulo 84); en Grafana, max(), por si un despliegue deja dos a la vez.
 
 from django.db import connection
 from opentelemetry import metrics
@@ -57,7 +57,7 @@ def _disponible(_opciones):
 
 
 def registrar() -> None:
-    if not telemetria.metricas_globales():  # un solo proceso las exporta (Beat, en producción)
+    if not telemetria.metricas_globales():  # un solo proceso las exporta (Beat, en producción; módulo 84)
         return
     metrics.get_meter("gastos.asistente").create_observable_gauge(
         "gastos.asistente.hogares_sin_cuota",

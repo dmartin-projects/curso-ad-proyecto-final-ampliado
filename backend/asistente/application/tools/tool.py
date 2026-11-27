@@ -33,7 +33,7 @@ class Tool(ABC):
     persiste: ClassVar[bool] = False
     # Módulo 104: sus argumentos salen de Gastos (a otro servidor): tras leer terceros, tampoco se puede usar
     envia_fuera: ClassVar[bool] = False
-    # Llama a un servicio de fuera (Frankfurter, Eurostat, Nager.Date): en MCP, openWorldHint (revisión del 104)
+    # Llama a un servicio de fuera (Frankfurter, Eurostat, Nager.Date): en MCP, openWorldHint (módulo 104)
     mundo_abierto: ClassVar[bool] = False
 
     def disponible(self, contexto: ContextoPregunta) -> bool:

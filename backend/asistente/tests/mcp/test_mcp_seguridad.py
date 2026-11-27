@@ -75,7 +75,7 @@ def test_el_recurso_se_compara_exacto_despues_de_normalizarlo(casa):
 
 
 def test_un_recurso_que_no_se_pidio_al_autorizar_no_se_concede_en_el_canje(casa):
-    """La persona consintió sin ver «Solo en: …/api/mcp»: pedirlo después es invalid_target."""
+    """La persona consintió sin recurso (la autorización no lo llevaba): pedirlo después es invalid_target."""
     ana, _ = casa
     navegador = con_sesion(ana)
     verifier, challenge = pkce()

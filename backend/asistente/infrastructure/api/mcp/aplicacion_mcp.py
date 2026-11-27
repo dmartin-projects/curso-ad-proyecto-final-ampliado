@@ -10,8 +10,8 @@ por Vercel (módulo 86), en el mismo origen que el authorization server (/api/oa
 
 STATELESS (sin sesión del lado del servidor) y con respuestas JSON: con el protocolo de 2026-07-28 cada petición se
 basta a sí misma, así que cualquier worker de gunicorn puede contestarla (ni sesiones pegajosas en Caddy ni estado
-compartido). El gestor del SDK necesita un "lifespan" que lo arranque; aquí, uno por petición: así funciona igual con
-uvicorn (producción) que con daphne (runserver, E2E), que no tiene lifespan.
+compartido). El gestor del SDK necesita un "lifespan" que lo arranque, y esta app no lo recibe (va dentro de
+config/asgi.py, no arriba del todo): se abre uno por petición.
 
 Fuera de Django, lo que su ASGIHandler hace en cada petición hay que hacerlo a mano:
 - un ThreadSensitiveContext: sync_to_async(thread_sensitive=True) (los tokens, las tools) usa el hilo de ESTA petición.

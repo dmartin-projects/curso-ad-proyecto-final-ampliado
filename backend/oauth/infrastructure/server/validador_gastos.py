@@ -98,8 +98,8 @@ class ValidadorGastos(OAuth2Validator):
     def _check_and_set_request_resource(self, request):
         """Módulo 104 (RFC 8707 y MCP): `resource` va en la autorización Y en el canje. DOT ya impide pedir en el canje
         (o en el refresh) un recurso distinto del concedido, pero si lo concedido no tenía recurso, acepta cualquiera:
-        una app conectada para la API conseguiría tokens del servidor MCP sin que la persona viera nunca «Solo en:
-        …/api/mcp» en la pantalla de consentimiento. Sin recurso concedido, pedir uno es invalid_target."""
+        una app conectada para la API conseguiría tokens del servidor MCP sin que la persona consintiera ese recurso al
+        autorizar (la autorización no lo llevaba). Sin recurso concedido, pedir uno es invalid_target."""
         if request.grant_type == "authorization_code":
             concesion = get_grant_model().objects.filter(code=request.code, application=request.client).first()
             concedido = (concesion.resource or []) if concesion else []

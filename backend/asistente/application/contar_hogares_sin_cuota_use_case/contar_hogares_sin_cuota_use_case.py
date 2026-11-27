@@ -28,10 +28,11 @@ class ContarHogaresSinCuotaUseCase(IContarHogaresSinCuotaUseCase):
     def ejecutar(self, entrada: ContarHogaresSinCuotaInputDTO) -> int:
         ahora = self.reloj.ahora()
         inicio = datetime(ahora.year, ahora.month, 1, tzinfo=ahora.tzinfo)
-        minimo = min(self.tarifas.cuota(p).coste_mes_hogar for p in Plan)
+        f = entrada.fraccion
+        minimo = f * min(self.tarifas.cuota(p).coste_mes_hogar for p in Plan)
         # solo se mira el plan de los que han gastado al menos la cuota más pequeña: los demás no pueden haberla agotado
         return sum(
             1
             for hogar_id, coste in self.consumos.coste_por_hogar(inicio).items()
-            if coste >= minimo and coste >= self.tarifas.cuota(self.planes.plan_de(hogar_id)).coste_mes_hogar
+            if coste >= minimo and coste >= f * self.tarifas.cuota(self.planes.plan_de(hogar_id)).coste_mes_hogar
         )

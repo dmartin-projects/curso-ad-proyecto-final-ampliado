@@ -4,6 +4,8 @@
 # Como los tickets atascados (módulo 84): un gauge observable que se LEE al exportar. Lo exporta un solo proceso
 # (metricas_globales(), módulo 84); en Grafana, max(), por si un despliegue deja dos a la vez.
 
+from decimal import Decimal
+
 from django.db import connection
 from opentelemetry import metrics
 from opentelemetry.metrics import Observation
@@ -25,6 +27,17 @@ def _observar(_opciones):
         return
     finally:
         if not connection.in_atomic_block:  # el hilo del SDK no pasa por el ciclo de una petición
+            connection.close()
+
+
+def _cerca(_opciones):
+    """Ejercicio 2: los que ya han gastado el 80 % de la cuota del mes. Un aviso antes de que nadie se quede sin."""
+    try:
+        yield Observation(container.contar_hogares_sin_cuota().ejecutar(ContarHogaresSinCuotaInputDTO(Decimal("0.8"))))
+    except Exception:
+        return
+    finally:
+        if not connection.in_atomic_block:
             connection.close()
 
 
@@ -64,6 +77,12 @@ def registrar() -> None:
         callbacks=[_observar],
         unit="{hogar}",
         description="Hogares que ya han gastado la cuota del mes de su plan",
+    )
+    metrics.get_meter("gastos.asistente").create_observable_gauge(
+        "gastos.asistente.hogares_cerca_de_cuota",
+        callbacks=[_cerca],
+        unit="{hogar}",
+        description="Hogares que ya han gastado el 80 % de la cuota del mes de su plan (98, ejercicio 2)",
     )
     metrics.get_meter("gastos.asistente").create_observable_gauge(
         "gastos.asistente.valoraciones",

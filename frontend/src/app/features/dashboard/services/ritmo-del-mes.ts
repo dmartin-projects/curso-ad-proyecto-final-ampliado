@@ -13,15 +13,15 @@ import { diasDelMes as diasDe, estadoDe } from '../../../shared/utils/ritmo';
  * Función pura (sin Angular, sin fecha del sistema): todo lo que necesita entra por parámetro, así que se
  * prueba con Vitest sin TestBed ni relojes falsos.
  *
- * Se calcula en céntimos (enteros): sumar 1.10 + 2.20 en coma flotante da 3.3000000000000007.
+ * Se calcula en céntimos (enteros): sumar 1.10 + 2.20 en coma flotante da 3.3000000000000003.
  */
 
 const centimos = (importe: string | number) => Math.round(Number(importe) * 100);
 const euros = (c: number) => c / 100;
 
 /**
- * Ejercicio 2 del módulo 108: con menos de una semana de datos, un solo gasto grande (la compra del mes el día 2)
- * dispara la previsión de fin de mes. Antes de ese día no se enseña.
+ * Con menos de una semana de datos, un solo gasto grande (la compra del mes el día 2) dispara la previsión de fin
+ * de mes. Antes de ese día no se enseña.
  */
 export const DIAS_PARA_PREVER = 7;
 
@@ -78,7 +78,7 @@ export function ritmoDelMes(d: Dashboard, hoy: string): RitmoDelMes {
   const alDia =
     momento === 'pasado' || quedanC <= 0 ? null : euros(Math.floor(quedanC / diasQueFaltan));
 
-  // Ejercicio 2: si se sigue gastando como hasta hoy, ¿dónde acaba el mes? Solo tiene sentido en el mes en curso
+  // Si se sigue gastando como hasta hoy, ¿dónde acaba el mes? Solo tiene sentido en el mes en curso
   const alFinal =
     momento === 'actual' && dia >= DIAS_PARA_PREVER
       ? euros(Math.round((enPresupuestosC * diasDelMes) / dia))

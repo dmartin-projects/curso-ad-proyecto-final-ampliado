@@ -57,7 +57,7 @@ describe('ritmoDelMes', () => {
     expect(r.alDia).toBe(30);
   });
 
-  it('suma en céntimos: 1,10 + 2,20 son 3,30 exactos (en coma flotante, 3,3000000000000007)', () => {
+  it('suma en céntimos: 1,10 + 2,20 son 3,30 exactos (en coma flotante, 3,3000000000000003)', () => {
     const r = ritmoDelMes(
       dashboard({
         presupuestos: [presupuesto('A', '1.10', '0.00'), presupuesto('B', '2.20', '0.00')],
@@ -179,7 +179,7 @@ describe('ritmoDelMes', () => {
     expect(ritmoDelMes(dashboard({ mes: '2026-12-01' }), '2026-11-14').acumulado).toEqual([]);
   });
 
-  describe('ejercicio 2: a este ritmo, ¿dónde acaba el mes?', () => {
+  describe('a este ritmo, ¿dónde acaba el mes?', () => {
     const conGasto = (gastado: string) =>
       dashboard({ gastos: gastado, presupuestos: [presupuesto('Todo', '600.00', gastado)] });
 

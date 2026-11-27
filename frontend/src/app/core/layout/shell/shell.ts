@@ -83,7 +83,7 @@ export default class Shell {
   }
 
   /**
-   * Ejercicio 3: mover el foco, no solo hacer scroll. Con <base href="/">, un href="#contenido" se resuelve a
+   * Mover el foco, no solo hacer scroll. Con <base href="/">, un href="#contenido" se resuelve a
    * /#contenido: el navegador saldría de la ruta actual y recargaría la app. Por eso se evita la navegación y el
    * foco se mueve a mano.
    */

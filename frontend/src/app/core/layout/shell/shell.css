@@ -83,7 +83,7 @@ main.con-barra {
   padding-bottom: calc(88px + env(safe-area-inset-bottom));
 }
 
-/* Ejercicio 3: fuera de la vista hasta que recibe el foco (no display:none, que lo sacaría del tabulador) */
+/* Fuera de la vista hasta que recibe el foco (no display:none, que lo sacaría del tabulador) */
 .saltar {
   position: fixed;
   top: 0.5rem;

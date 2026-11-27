@@ -1,16 +1,48 @@
-"""Ejercicios del módulo 101: el coste estimado antes de ejecutar y la auditoría."""
+"""Ejercicios del módulo 101: un COMMIT colado contra los límites del rol, el coste estimado antes de ejecutar y la
+auditoría."""
 
 import logging
 from datetime import date
 from decimal import Decimal
 
+import psycopg
 import pytest
 
 from asistente.domain.exceptions.consulta_sql_exception import ConsultaSQLException
-from asistente.infrastructure.sql.consultas_sql_postgres import ConsultasSQLPostgres
+from asistente.infrastructure.sql.consultas_sql_postgres import ConsultasSQLPostgres, _datos_de_conexion
 from conftest import CategoriaFactory, CuentaFactory, HogarFactory, MovimientoFactory
 
 METRICA = "gastos.asistente.consultas_sql"
+
+
+# ── Ejercicio 1: un COMMIT colado, contra la red de debajo (los límites del rol, §3.1) ──
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("rol_sql")
+def test_un_commit_colado_no_se_lleva_los_limites_del_rol():
+    """Lo que haría una consulta con un COMMIT dentro si llegara por el protocolo SIMPLE (sin parámetros, varias
+    sentencias): quitarse el solo lectura y el timeout de SU transacción y confirmarla. Lo que viene detrás vuelve a
+    empezar con los ajustes del rol."""
+    with psycopg.connect(**_datos_de_conexion()) as conexion, conexion.cursor() as c:
+        c.execute(
+            "SET TRANSACTION READ WRITE; SET LOCAL statement_timeout = 0; COMMIT; "
+            "SELECT current_setting('transaction_read_only'), current_setting('statement_timeout')"
+        )
+        while c.nextset():  # varias sentencias, varios resultados: el que importa es el último
+            pass
+        assert c.fetchone() == ("on", "10s")  # la transacción siguiente, otra vez con la red
+        conexion.rollback()
+        with pytest.raises(psycopg.errors.ReadOnlySqlTransaction):
+            c.execute("SELECT 1; COMMIT; CREATE TABLE asistente_sql.robada AS SELECT 1")
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("rol_sql")
+def test_un_set_de_sesion_si_la_quita_por_eso_solo_llega_una_sentencia():
+    """La red no es la barrera: son ajustes USERSET, y un SET de la sesión (no LOCAL) los cambia hasta que se cierra
+    la conexión. Por eso lo que de verdad protege es que llegue UNA sentencia, un SELECT (el protocolo extendido)."""
+    with psycopg.connect(**_datos_de_conexion(), autocommit=True) as conexion:
+        conexion.execute("SET statement_timeout = 0")
+        assert conexion.execute("SHOW statement_timeout").fetchone() == ("0",)
 
 
 # ── Ejercicios 2 y 3, contra PostgreSQL ──

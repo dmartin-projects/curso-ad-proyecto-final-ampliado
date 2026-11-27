@@ -28,6 +28,16 @@ def test_el_csv_de_un_filtro_el_mismo_que_el_de_la_pantalla(casa):
     assert [f[2] for f in filas[1:]] == ["-121,35", "-287,90"]
 
 
+def test_pasado_el_maximo_de_filas_el_csv_se_corta_y_lo_dice(casa, monkeypatch):
+    monkeypatch.setattr("asistente.infrastructure.finanzas.exportador_en_finanzas.MAX_FILAS", 1)
+    ana, hogar = casa
+    almacen = AlmacenDeArchivosFake()
+    filtro = FiltroDeMovimientos(date(2026, 9, 1), date(2026, 9, 30), texto="Mercadona")  # dos filas
+    a = ExportadorEnFinanzas(almacen=almacen).exportar(Actor(ana.pk, Rol.LECTOR), hogar.pk, filtro, "m.csv")
+    assert (a.filas, a.recortado) == (1, True)
+    assert len(list(csv.reader(io.StringIO(almacen.archivos[a.ruta].decode("utf-8-sig")), delimiter=";"))) == 2
+
+
 def test_sin_filas_no_hay_archivo(casa):
     ana, hogar = casa
     almacen = AlmacenDeArchivosFake()

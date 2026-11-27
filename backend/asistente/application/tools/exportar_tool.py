@@ -45,7 +45,7 @@ class ExportarTool(Tool):
         )
         if not archivo.filas:  # sin filas no hay archivo: que el modelo lo diga, no que ofrezca un CSV vacío
             return {"filas": 0, "nota": "No hay movimientos con ese filtro: no se ha preparado ningún archivo."}
-        return ConArtefacto(
-            {"archivo": archivo.nombre, "filas": archivo.filas, "nota": "Listo: la interfaz enseña el enlace."},
-            archivo,
-        )
+        nota = "Listo: la interfaz enseña el enlace."
+        if archivo.recortado:  # que el modelo lo diga: quien lo descarga cree que lleva todos
+            nota += f" Solo las primeras {archivo.filas} filas: para todas, la pantalla de movimientos."
+        return ConArtefacto({"archivo": archivo.nombre, "filas": archivo.filas, "nota": nota}, archivo)

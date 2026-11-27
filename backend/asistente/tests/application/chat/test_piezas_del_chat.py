@@ -63,12 +63,14 @@ def test_el_observador_emite_y_corta_si_la_persona_se_ha_ido():
                 "nombre": "m.csv",
                 "ruta": "asistente/3/x",
                 "filas": 4,
+                "recortado": False,
                 "url": "https://almacen.example/asistente/3/x?firma=fake",
             },
         ),
         ("texto", {"delta": "En septiembre"}),
     ]
-    assert o.archivos == [{"nombre": "m.csv", "ruta": "asistente/3/x", "filas": 4}]  # se guarda sin la URL: caduca
+    # se guarda sin la URL: caduca
+    assert o.archivos == [{"nombre": "m.csv", "ruta": "asistente/3/x", "filas": 4, "recortado": False}]
     try:
         o.texto(" gastasteis")
     except PreguntaCanceladaException:

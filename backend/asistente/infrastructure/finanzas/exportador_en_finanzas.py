@@ -35,10 +35,10 @@ class ExportadorEnFinanzas(IExportadorDeMovimientos):
         salida = io.StringIO()
         escritor = csv.writer(salida, delimiter=";")
         escritor.writerow(["fecha", "concepto", "importe", "cuenta", "categoría", "etiquetas"])
-        n = 0
+        n, recortado = 0, False
         for n, f in enumerate(filas, start=1):
             if n > MAX_FILAS:
-                n = MAX_FILAS
+                n, recortado = MAX_FILAS, True
                 break
             escritor.writerow(
                 [
@@ -53,4 +53,4 @@ class ExportadorEnFinanzas(IExportadorDeMovimientos):
         if not n:
             return ArchivoExportado(nombre, "", 0)
         ruta = self.almacen.guardar(f"asistente/{hogar_id}/exportaciones", salida.getvalue().encode("utf-8-sig"))
-        return ArchivoExportado(nombre, ruta, n)
+        return ArchivoExportado(nombre, ruta, n, recortado)

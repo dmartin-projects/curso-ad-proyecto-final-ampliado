@@ -53,6 +53,14 @@ def test_exportar_deja_el_archivo_fuera_del_modelo(mundo):
     assert (hogar_id, filtro.desde, actor.rol) == (HOGAR, date(2026, 9, 1), "lector")  # con el Actor del agente
 
 
+def test_exportar_recortado_se_lo_dice_al_modelo(mundo):
+    mundo.exportador.filas, mundo.exportador.recortado = 20_000, True
+    r = tool(mundo, "exportar").ejecutar(contexto(), ExportarArgumentos(desde="2026-01-01", hasta="2026-09-30"))
+    assert r.para_el_modelo["nota"] == (
+        "Listo: la interfaz enseña el enlace. Solo las primeras 20000 filas: para todas, la pantalla de movimientos."
+    )
+
+
 def test_exportar_sin_filas_no_ofrece_un_archivo_vacio(mundo):
     mundo.exportador.filas = 0
     r = tool(mundo, "exportar").ejecutar(contexto(), ExportarArgumentos(texto="nada"))

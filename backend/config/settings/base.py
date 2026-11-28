@@ -434,8 +434,8 @@ GASTOS_BACKEND_TLS_DIR = env(
     "GASTOS_BACKEND_TLS_DIR", default=str(BASE_DIR.parent / "infra" / "local" / "ca" / "backend")
 )
 
-# Módulo 119: lo que vive un token de servicio (un JWT: el resource server no pregunta, así que no se puede revocar; con
-# 5 minutos, uno robado sirve poco). Los demás, ACCESS_TOKEN_EXPIRE_SECONDS
+# Módulo 119: lo que vive un token de servicio (un JWT: el resource server no pregunta, así que no se entera de una
+# revocación; con 5 minutos, uno robado sirve poco). Los demás, ACCESS_TOKEN_EXPIRE_SECONDS
 OAUTH_TOKEN_DE_SERVICIO_SEGUNDOS = 300
 # Ejercicio 1 del 123: los clientes cuyo token exchange es SUPLANTACIÓN (impersonation) y no delegación: el token sale
 # sin `act`, como si lo hubiera pedido la persona. Vacío: ninguno (y así se queda; es para ver la diferencia)

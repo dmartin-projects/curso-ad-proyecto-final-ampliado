@@ -13,7 +13,7 @@ from oauth.infrastructure.server.intercambio_de_tokens import GRANT, Intercambio
 class ServidorGastos(Server):
     def __init__(self, request_validator, token_expires_in=None, *args, **kwargs):
         def vida(request) -> int:
-            # Los de servicio (un JWT que nadie puede revocar: el resource server no pregunta), 5 minutos; los opacos,
+            # Los de servicio (un JWT cuya revocación no ve nadie: el resource server no pregunta), 5 minutos; los opacos,
             # los de siempre (ACCESS_TOKEN_EXPIRE_SECONDS)
             if getattr(request, "audiencia_de_servicio", None):
                 return settings.OAUTH_TOKEN_DE_SERVICIO_SEGUNDOS

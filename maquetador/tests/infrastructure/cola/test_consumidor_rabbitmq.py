@@ -151,6 +151,36 @@ async def test_agotados_los_reintentos_contesta_que_se_puede_volver_a_encargar(v
     assert respuesta.type == mensajes.FALLIDA and json.loads(respuesta.body)["reintentable"] is True
 
 
+async def test_un_error_inesperado_devuelve_el_encargo_y_el_delivery_limit_lo_aparta_a_la_dlq(vhost, almacen):
+    """Un fallo del código: el encargo vuelve a la cola, y tras cinco devoluciones (delivery-limit 5), a la sexta, la
+    política lo manda a la DLQ. Con reject: desde RabbitMQ 4.3, un nack con requeue no cuenta para el límite."""
+    trabajo, cuerpo = encargo(almacen)
+    c = consumidor(ajustes(vhost, almacen))
+    await c.conectar()
+    resultados = []
+    original = c.procesar
+
+    async def roto(entrante):
+        raise RuntimeError("un fallo del código")
+
+    async def contando(entrante):
+        resultados.append(await original(entrante))
+
+    c._procesar, c.procesar = roto, contando
+    parar = asyncio.Event()
+    tarea = asyncio.create_task(c.escuchar(parar))
+    await publicar_encargo(vhost, mensaje(cuerpo, trabajo))
+    for _ in range(100):
+        if await contar(vhost, "maquetador.encargos.dlq"):
+            break
+        await asyncio.sleep(0.1)
+    en_dlq = await contar(vhost, "maquetador.encargos.dlq")
+    await terminar(c, parar, tarea)
+
+    assert en_dlq == 1 and resultados == ["devuelto"] * 6
+    assert almacen.peticiones == 0
+
+
 # ── Lo que el broker no deja hacer (ataques) ──
 async def test_el_maquetador_no_puede_encargarse_trabajos(vhost):
     with pytest.raises(aiormq.exceptions.ChannelAccessRefused, match="write access to exchange 'maquetador.encargos'"):

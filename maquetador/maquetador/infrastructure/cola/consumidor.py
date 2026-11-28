@@ -17,7 +17,8 @@
 #    encargo. Si cae entre las dos, RabbitMQ lo entrega otra vez y se repite entero: al menos una vez, e idempotente
 #    por la clave del trabajo (application/atender_encargo_use_case).
 # Un error que no se espera (un fallo del código) devuelve el encargo a la cola: el delivery-limit de la quorum queue
-# lo acaba llevando a la DLQ si se repite.
+# lo acaba llevando a la DLQ si se repite. Con reject: desde RabbitMQ 4.3, un nack con requeue no cuenta para el límite
+# (y el encargo volvería para siempre); un reject con requeue, sí.
 #
 # Lo que se ve desde fuera (módulo 124): el span de cada encargo, hijo del de la publicación del relay de Django (el
 # traceparent de las cabeceras), y el de la publicación de la respuesta, su hijo, cuyo traceparent viaja en las
@@ -153,7 +154,7 @@ class ConsumidorDeEncargos:
                 resultado = await self._procesar(m)
             except Exception:
                 logger.exception("Encargo %s: error inesperado; vuelve a la cola", m.message_id)
-                await m.nack(requeue=True)
+                await m.reject(requeue=True)  # no nack: desde la 4.3 no cuenta para el delivery-limit
                 resultado = "devuelto"
             span.set_attribute("gastos.resultado", resultado)
             if resultado != "maquetado":  # dlq, reintento o devuelto: el encargo no salió a la primera

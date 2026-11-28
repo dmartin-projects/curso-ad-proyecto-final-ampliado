@@ -59,6 +59,11 @@ for servicio, (env, con_tls) in SERVICIOS.items():
         check=True, capture_output=True, text=True,
     )
     parametros = {p["Name"].rsplit("/", 1)[1]: p["Value"] for p in json.loads(salida.stdout)["Parameters"]}
+    # Antes de escribir nada: un entorno que viene del 86 tiene los secretos de Django en /gastos/<entorno>/CLAVE, y
+    # aquí solo estarían los TLS_*. Sin esto, el .env se reescribiría sin DJANGO_SECRET_KEY ni GHCR_TOKEN
+    if servicio == "backend" and "DJANGO_SECRET_KEY" not in parametros:
+        sys.exit(f"❌ /gastos/{entorno}/backend/ no tiene DJANGO_SECRET_KEY: infra/aws/subir-secretos.sh {entorno} "
+                 "(desde el módulo 120, los secretos van por servicio). El .env no se ha tocado")
     if servicio in USUARIOS_KAFKA:
         parametros.setdefault("KAFKA_USUARIO", USUARIOS_KAFKA[servicio])
     leidos[servicio] = dict(parametros)

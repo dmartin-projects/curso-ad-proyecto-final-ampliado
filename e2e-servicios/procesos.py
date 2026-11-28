@@ -212,7 +212,9 @@ def procesos(c: dict) -> dict[str, tuple[list[str], Path, dict]]:
 _SOLO_METRICAS = "import time\nwhile True: time.sleep(60)"
 
 
-def esperar(url: str, *, segundos: float = 90, **kwargs) -> None:
+# 180 s: la primera vez cada entorno compila su bytecode mientras arrancan los diez procesos, y en una máquina de 2 CPU
+# la API de estadísticas llegó a tardar más de 90 s en contestar. Sin error en su log, es que no le dio tiempo.
+def esperar(url: str, *, segundos: float = 180, **kwargs) -> None:
     fin = time.monotonic() + segundos
     while time.monotonic() < fin:
         try:

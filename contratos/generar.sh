@@ -13,7 +13,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 generar() { # $1: el proyecto (la carpeta de su pyproject.toml); $2: el paquete donde va el código generado
-    rm -rf "$1/$2"
+    rm -rf "${1:?}/${2:?}" # :? por si acaso: con los dos vacíos, sería rm -rf /
     mkdir -p "$1/$2"
     (cd "$1" && uv run --frozen python -m grpc_tools.protoc -I"$2=../contratos" \
         --python_out=. --pyi_out=. --grpc_python_out=. ../contratos/gastos/maquetador/v1/maquetador.proto)

@@ -29,7 +29,7 @@ class Ajustes(BaseSettings):
     # mTLS (módulo 120): el directorio con ca.crt (las CA en las que confía), tls.crt y tls.key (su certificado y su
     # clave), como los deja infra/ca/crear.py. Sin valor por defecto: el servidor no tiene un modo sin TLS
     tls_dir: Path
-    # Las identidades (el CN y el SAN del certificado de cliente) que pueden llamar: además del token, la conexión
+    # Las identidades (el SAN del certificado de cliente) que pueden llamar: además del token, la conexión
     # tiene que venir de uno de ellos. Un certificado válido de la CA pero de otro servicio, PERMISSION_DENIED
     clientes: frozenset[str] = frozenset({"gastos-backend"})
     # La salud, sin TLS y solo en loopback: el healthcheck de Docker (maquetador/salud.py) no tiene certificado. Por

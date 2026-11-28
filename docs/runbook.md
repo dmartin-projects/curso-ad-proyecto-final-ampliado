@@ -198,7 +198,7 @@ RabbitMQ habla **solo TLS** (5671, el certificado `rabbitmq` de la CA interna, e
 Lo que hay que hacer una vez por entorno, en este orden, la primera vez que se despliega una versión con la Parte 9 (cada paso tiene su apartado arriba; aquí solo el orden y la comprobación):
 
 1. **La CA y los certificados** («Los certificados de mTLS», «La primera vez»): `infra/ca/<entorno>.crt` y `infra/secretos/ca-<entorno>.key` commiteados y `infra/aws/subir-certificados.sh <entorno>`.
-2. **Los secretos por servicio en SSM.** `infra/aws/subir-secretos.sh <entorno>` sube a `/gastos/<entorno>/<servicio>/` (`backend`, `maquetador`, `estadisticas`, `relay`, `respuestas`, `kafka-admin`…). Si el entorno viene del módulo 86, quedan los planos (`/gastos/<entorno>/CLAVE`, sin servicio): `aws ssm get-parameters-by-path --path /gastos/<entorno>/ --query 'Parameters[].Name' --output text` (sin `--recursive`: solo el primer nivel), compáralos con `infra/secretos/plantilla.env` y bórralos con `aws ssm delete-parameters --names …`; después, `terraform apply` (la Lambda de los tickets lee de `/gastos/<entorno>/backend`). Hasta borrarlos no pasa nada: `desplegar-desde-ssm.sh` ya no los lee, pero un secreto viejo olvidado en SSM es un secreto de más.
+2. **Los secretos por servicio en SSM.** `infra/aws/subir-secretos.sh <entorno>` sube a `/gastos/<entorno>/<servicio>/` (`backend`, `maquetador`, `estadisticas`, `relay`, `respuestas` y `kafka`). Si el entorno viene del módulo 86, quedan los planos (`/gastos/<entorno>/CLAVE`, sin servicio): `aws ssm get-parameters-by-path --path /gastos/<entorno>/ --query 'Parameters[].Name' --output text` (sin `--recursive`: solo el primer nivel), compáralos con `infra/secretos/plantilla.env` y bórralos con `aws ssm delete-parameters --names …`; después, `terraform apply` (la Lambda de los tickets lee de `/gastos/<entorno>/backend`). Hasta borrarlos no pasa nada: `desplegar-desde-ssm.sh` ya no los lee, pero un secreto viejo olvidado en SSM es un secreto de más.
 3. **La clave de gastos-backend** (módulo 119): `uv run python manage.py generar_clave_de_servicio --jwks gastos-backend.jwks.json` en tu máquina; la línea `GASTOS_BACKEND_CLAVE_OAUTH=…`, con `sops edit infra/secretos/<entorno>.env`, y `subir-secretos.sh` otra vez.
 4. **Kafka y RabbitMQ con los volúmenes vacíos** («Kafka: usuarios, ACLs y certificado» y «RabbitMQ: usuarios, colas y DLQ», «El primer despliegue»).
 5. **Desplegar** (`git tag` o, a mano, `VERSION=… ./infra/desplegar.sh`).
@@ -218,15 +218,15 @@ Lo que hay que hacer una vez por entorno, en este orden, la primera vez que se d
 
 ## Parte 9: las rotaciones
 
-Cada una tiene su apartado arriba; todas se hacen sin cortes, en dos o tres despliegues:
+Cada una tiene su apartado arriba (cuatro, de los ejercicios 2 del 90, 119, 120 y 121: si no los hiciste, ese apartado no está); todas se hacen sin cortes, en dos o tres despliegues:
 
 | Qué | Cuándo | Dónde |
 |---|---|---|
-| La clave de gastos-backend (`private_key_jwt`) | Una vez al año, o si se filtra | «Rotar la clave de gastos-backend» |
-| La clave de los ID tokens y de los tokens de servicio (el JWKS) | Una vez al año, o si se filtra | «Rotar la clave de los ID tokens» (la misma clave firma los JWT de servicio y los del token exchange) |
+| La clave de gastos-backend (`private_key_jwt`) | Una vez al año, o si se filtra | «Rotar la clave de gastos-backend» (ejercicio 2 del 119) |
+| La clave de los ID tokens y de los tokens de servicio (el JWKS) | Una vez al año, o si se filtra | «Rotar la clave de los ID tokens» (ejercicio 2 del 90; la misma clave firma los JWT de servicio y los del token exchange) |
 | Los certificados de mTLS | 90 días (la alerta avisa a 14) | «Los certificados de mTLS», «Rotar» |
-| La CA interna | 5 años, o si se filtra su clave | «Cambiar de CA sin cortes» |
-| Las contraseñas de Kafka | Si se filtran, o con la persona que las conocía | «Kafka: rotar una contraseña sin cortes» |
+| La CA interna | 5 años, o si se filtra su clave | «Cambiar de CA sin cortes» (ejercicio 2 del 120) |
+| Las contraseñas de Kafka | Si se filtran, o con la persona que las conocía | «Kafka: rotar una contraseña sin cortes» (ejercicio 2 del 121) |
 | Las contraseñas de RabbitMQ | Ídem | «RabbitMQ: usuarios, colas y DLQ» (las definiciones se reimportan en cada despliegue) |
 
 ## Parte 9: cuando algo falla entre servicios

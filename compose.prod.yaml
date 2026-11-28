@@ -79,7 +79,9 @@ services:
     environment:
       DB_POOL_MAX: "4" # pool de conexiones por proceso (prod.py): ASGI + CONN_MAX_AGE agota PostgreSQL
       # Módulo 86: que uvicorn crea el X-Forwarded-For de Caddy (por defecto solo el de 127.0.0.1). Así los logs
-      # de acceso dicen la IP del navegador, no la de Caddy. Seguro: a la web solo llega Caddy (red interna)
+      # de acceso dicen la IP del navegador, no la de Caddy. Solo para eso: a web:8000 llega también cualquier contenedor
+      # de la red default (estadísticas, que pide ahí el JWKS), y puede poner el suyo. Por eso nada se decide por
+      # REMOTE_ADDR: el throttling y el bloqueo de logins cuentan X-Forwarded-For con NUM_PROXIES
       FORWARDED_ALLOW_IPS: "*"
       OTEL_SERVICE_NAME: gastos-web # módulo 84: cada proceso, con su nombre en Grafana
     healthcheck:

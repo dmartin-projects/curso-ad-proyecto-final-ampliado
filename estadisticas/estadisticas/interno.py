@@ -5,9 +5,10 @@
 #
 # Por qué un proceso aparte y no un segundo puerto en el de la API pública: las rutas internas no existen en la pública
 # (ni un error de Caddy las publica), cada una tiene su configuración de TLS (Caddy termina el TLS público; aquí, mTLS
-# extremo a extremo) y se escalan y reinician por separado. Cuesta un proceso (unos 60-80 MB). Y por qué uvicorn con
-# sus opciones de TLS y no un proxy delante (Caddy, Envoy): el TLS llega hasta el proceso que tiene la ruta; con un
-# proxy, el último salto iría en claro o habría que repetir el mTLS.
+# extremo a extremo) y se escalan y reinician por separado. Cuesta un proceso (unos 130 MB de memoria con OpenTelemetry
+# y los logs por OTLP: 126 MB medidos con docker stats). Y por qué uvicorn con sus opciones de TLS y no un proxy delante
+# (Caddy, Envoy): el TLS llega hasta el proceso que tiene la ruta; con un proxy, el último salto iría en claro o habría
+# que repetir el mTLS.
 import ssl
 
 import uvicorn

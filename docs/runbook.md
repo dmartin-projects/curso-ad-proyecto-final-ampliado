@@ -148,7 +148,7 @@ Cada servicio tiene su certificado de la CA interna del entorno (`gastos-backend
 
 Antes de que caduque la CA (5 años; la misma alerta, con `tipo=ca`), o si se filtrara su clave. La CA que firma es la **primera** de `infra/ca/<entorno>.crt`; las que van detrás también son de confianza. Cada paso es `infra/aws/subir-certificados.sh <entorno>` y desplegar:
 
-1. **Confiar en las dos.** `uv run infra/ca/crear.py ca --nombre "Gastos CA interna (produccion, 2031)" --salida /tmp/ca-nueva` (y su clave, cifrada aparte como `ca-produccion-nueva.key`). `infra/ca/produccion.crt` = la vieja **y después** la nueva. Sigue firmando la vieja, pero todos los servicios ya aceptan certificados de las dos.
+1. **Confiar en las dos.** `uv run infra/ca/crear.py ca --nombre "Gastos CA interna (produccion, 2031)" --salida /tmp/ca-nueva` (y su clave, cifrada aparte: `sops encrypt --filename-override infra/secretos/ca-produccion-nueva.key --input-type binary --output-type binary /tmp/ca-nueva/ca.key > infra/secretos/ca-produccion-nueva.key`, con la regla de `.sops.yaml` de las claves de la CA). `infra/ca/produccion.crt` = la vieja **y después** la nueva. Sigue firmando la vieja, pero todos los servicios ya aceptan certificados de las dos.
 2. **Firmar con la nueva.** `infra/ca/produccion.crt` = la nueva y después la vieja; `infra/secretos/ca-produccion.key` = la clave nueva. Mientras se recrean los contenedores, unos tienen certificado de la nueva y otros de la vieja: se entienden, porque todos confían en las dos.
 3. **Retirar la vieja**, cuando todos los certificados sean de la nueva (`openssl x509 -in tls/<servicio>/tls.crt -noout -issuer` en la máquina): `infra/ca/produccion.crt` = solo la nueva. Borra la clave vieja.
 

@@ -6,7 +6,7 @@
 # Ni GitHub ni la EC2 tienen clave de age: los secretos llegan a SSM con infra/aws/subir-secretos.sh, y de ahí los
 # leen la máquina y la Lambda con su rol. Tras cambiar destinatarios: sops updatekeys <archivo>.
 creation_rules:
-  - path_regex: infra/secretos/ca-(produccion|staging)\.key$
+  - path_regex: infra/secretos/ca-(produccion|staging)(-nueva)?\.key$ # -nueva: la de la CA que la sustituye (ejercicio 2)
     age: age1TU_CLAVE_PUBLICA_PERSONAL
   - path_regex: infra/secretos/produccion\.env$
     age: >-

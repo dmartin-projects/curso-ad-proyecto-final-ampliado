@@ -119,7 +119,7 @@ Los tokens ya emitidos no cambian: los firma el servidor (con la clave de OIDC),
 
 ## La vista previa en nombre de la persona: token exchange (módulo 123)
 
-La vista previa del informe pide la sección de estadísticas **en nombre de la persona que la mira**: Django cambia su token (el JWT de la SPA o el `gst_at_` de una aplicación) por uno para estadísticas (RFC 8693). El *authorization server* solo lo hace para los clientes con política, y `gastos-backend` se registró en el 119 sin ella (denegado por defecto). Una vez por entorno, después de desplegar:
+La vista previa del informe pide la sección de estadísticas **en nombre de la persona que la mira**: Django cambia su token (el JWT de la SPA; el `gst_at_` de una aplicación, con el ejercicio 3: sin él, la vista previa no acepta tokens de aplicación) por uno para estadísticas (RFC 8693). El *authorization server* solo lo hace para los clientes con política, y `gastos-backend` se registró en el 119 sin ella (denegado por defecto). Una vez por entorno, después de desplegar:
 
 ```bash
 docker compose exec web python manage.py intercambios_de_cliente gastos-backend \

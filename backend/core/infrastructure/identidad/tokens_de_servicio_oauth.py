@@ -14,7 +14,8 @@
 # Los tokens en nombre de una persona (en_nombre_de), en cambio, NO se guardan: uno por petición. Una caché por
 # (persona, audiencia, scope) tendría que saber de qué token de partida salió cada uno (de qué sesión: cerrada, el
 # suyo tiene que dejar de usarse; con qué scopes: el de un gst_at_ de solo lectura no puede servir a la SPA ni al
-# revés), así que la clave sería ese token, que solo vive 10 minutos y una petición. Y lo que se ahorra es poco: la
+# revés), así que la clave sería ese token (un secreto usado como clave), y solo serviría mientras viva: las vistas
+# previas repetidas con el mismo access en sus 10 minutos. Y lo que se ahorra es poco: la
 # vista previa es de una persona esperando (como mucho 30 por hora, su throttle) y el intercambio, una petición por
 # la red interna (unos milisegundos). Sin caché, el token delegado no sobrevive a la petición que lo pidió.
 import os

@@ -1,5 +1,5 @@
 # oauth/infrastructure/server/asercion_de_cliente.py — private_key_jwt: el cliente se autentica con un JWT que firma
-# con SU clave privada (RFC 7523 §2.2 y §3, con lo que añade draft-ietf-oauth-rfc7523bis) (módulo 119)
+# con SU clave privada (RFC 7523 §2.2 y §3, con lo que añade el RFC 10070, que lo actualiza) (módulo 119)
 #
 # django-oauth-toolkit 3.4.1 no lo trae (está en el «Unreleased» de su changelog) y oauthlib 4.0 solo tiene el lado
 # del cliente: ValidadorGastos.authenticate_client llama a esto. Cuando una versión de DOT lo incluya, se cambia por el
@@ -16,7 +16,7 @@ import jwt
 from django.core.cache import cache
 
 TIPO = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"  # client_assertion_type (RFC 7523 §2.2)
-TYP = "client-authentication+jwt"  # 7523bis: el tipo explícito (recomendado), para no confundirla con otro JWT
+TYP = "client-authentication+jwt"  # RFC 10070: el tipo explícito (SHOULD), para no confundirla con otro JWT
 ALGORITMOS = ("RS256", "ES256")  # lista blanca: nunca el que diga la cabecera (ni "none", ni HS256 con la pública)
 VIDA_MAXIMA = 60  # segundos: una aserción es para el momento, no para guardarla
 MARGEN = 5  # segundos de diferencia de reloj que se toleran entre las dos máquinas
@@ -69,8 +69,9 @@ def verificar(
     except jwt.PyJWTError as e:
         raise AsercionNoValida(f"firma o claims: {e}") from None
 
-    # 7523bis §4: `aud` es el issuer del servidor, como ÚNICO valor. No la URL del token endpoint (la que pedía el RFC
-    # 7523 original): con varios servidores que se fían de la misma aserción, una hecha para uno valdría en otro
+    # RFC 10070 §4: `aud` es el issuer del servidor, como ÚNICO valor. No la URL del token endpoint (el RFC 7523 la
+    # dejaba usar; el 10070 la prohíbe): el cliente la lee de los metadatos, y un servidor malicioso puede anunciar como
+    # suyo el token endpoint de otro, recibir una aserción con ese `aud` y presentarla allí (audience injection)
     aud = claims["aud"]
     if isinstance(aud, list):
         aud = aud[0] if len(aud) == 1 else None

@@ -420,7 +420,7 @@ def cliente_de_servicio(emisor: str) -> dict:
         # La clave PRIVADA con la que firma sus aserciones (private_key_jwt). En el servidor solo está la pública. En
         # AWS, de SSM como las demás (/gastos/<entorno>/GASTOS_BACKEND_CLAVE_OAUTH): manage.py generar_clave_de_servicio
         "clave": env.str("GASTOS_BACKEND_CLAVE_OAUTH", multiline=True, default=""),
-        "emisor": emisor,  # el `aud` de sus aserciones: el issuer, no la URL del token endpoint (7523bis)
+        "emisor": emisor,  # el `aud` de sus aserciones: el issuer, no la URL del token endpoint (RFC 10070)
         # Adónde pide el token: el token endpoint por la red interna (en producción, http://web:8000/api/oauth/token/)
         "token_url": env("OAUTH_TOKEN_URL_INTERNA", default=f"{emisor}/token/"),
     }

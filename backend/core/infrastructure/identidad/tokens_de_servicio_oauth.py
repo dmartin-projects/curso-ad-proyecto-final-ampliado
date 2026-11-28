@@ -128,7 +128,7 @@ class TokensDeServicioOAuth(ITokenDeServicio, ITokenDelegado):
 
     def _asercion(self) -> str:
         ahora = int(time.time())
-        claims = {  # RFC 7523 §3, con el aud de 7523bis: el issuer del servidor, no la URL de su token endpoint
+        claims = {  # RFC 7523 §3, con el aud del RFC 10070: el issuer del servidor, no la URL de su token endpoint
             "iss": self.client_id,
             "sub": self.client_id,
             "aud": self.emisor,

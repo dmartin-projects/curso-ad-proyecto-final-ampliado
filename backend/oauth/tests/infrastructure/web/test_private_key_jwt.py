@@ -1,4 +1,4 @@
-"""private_key_jwt (RFC 7523 y draft-ietf-oauth-rfc7523bis), módulo 119: el cliente se autentica con una aserción
+"""private_key_jwt (RFC 7523 y el RFC 10070, que lo actualiza), módulo 119: el cliente se autentica con una aserción
 firmada con su clave privada. Cada regla, con su ataque (como los del 90): la aserción que se repite, la que se hizo
 para el token endpoint, la caducada, la de una clave que no está registrada…"""
 
@@ -39,8 +39,9 @@ def test_la_misma_asercion_dos_veces_no(caplog):
 
 
 def test_el_aud_es_el_issuer_y_no_la_url_del_token_endpoint(caplog):
-    """7523bis: con el `aud` del RFC 7523 original (el token endpoint), una aserción hecha para un servidor podría
-    valer en otro que comparta la URL o se fíe de ella. Solo el issuer, como único valor."""
+    """RFC 10070: con el `aud` que dejaba el RFC 7523 (el token endpoint, que el cliente lee de los metadatos), un
+    servidor que anuncia como suyo el endpoint de otro recibe una aserción que vale en ese otro (audience injection).
+    Solo el issuer, como único valor."""
     with caplog.at_level(logging.INFO):
         assert rechazada(pedir(asercion(aud=f"{EMISOR}/token/")))
         assert rechazada(pedir(asercion(aud=f"{EMISOR}/token")))

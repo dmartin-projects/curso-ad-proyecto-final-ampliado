@@ -385,9 +385,8 @@ groups:
             relativeTimeRange: { from: 300, to: 0 }
             datasourceUid: prometheus
             model:
-              # max_over_time: entre dos aperturas el circuito pasa unos segundos semiabierto (vale 0) y el «for» se
-              # reiniciaría con cada llamada de prueba que falla
-              expr: max by (circuito) (max_over_time(gastos_circuito_abierto[2m]))
+              # 1 también semiabierto (metricas_circuitos.py): hasta que una llamada de prueba sale bien, sin huecos
+              expr: max by (circuito) (gastos_circuito_abierto)
               instant: true
           - refId: C
             datasourceUid: __expr__

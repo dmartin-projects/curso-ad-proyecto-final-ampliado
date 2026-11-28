@@ -235,7 +235,7 @@ Cada una tiene su apartado arriba; todas se hacen sin cortes, en dos o tres desp
 
 ### Un circuit breaker abierto
 
-La alerta «Un circuit breaker lleva abierto más de 5 minutos» (`gastos_circuito_abierto{circuito}`): Django ha dejado de llamar a ese destino porque falló cinco veces seguidas, y lo vuelve a probar cada 30 segundos. Mientras, con `circuito="maquetador"` la vista previa contesta 503 (pedir el informe sigue funcionando: va por la cola) y con `circuito="estadisticas"` los informes salen sin la sección, con la nota. No hay que cerrarlo a mano: se cierra solo con la primera llamada de prueba que sale bien. Lo que hay que mirar es el destino:
+La alerta «Un circuit breaker lleva abierto más de 5 minutos» (`gastos_circuito_abierto{circuito}`): Django ha dejado de llamar a ese destino porque falló cinco veces seguidas, y pasados 30 segundos la llamada siguiente hace de prueba (la métrica vale 1 hasta que una sale bien: sin llamadas, el circuito sigue sin cerrar). Mientras, con `circuito="maquetador"` la vista previa contesta 503 (pedir el informe sigue funcionando: va por la cola) y con `circuito="estadisticas"` los informes salen sin la sección, con la nota. No hay que cerrarlo a mano: se cierra solo con la primera llamada de prueba que sale bien. Lo que hay que mirar es el destino:
 
 - `dc ps maquetador estadisticas-interno` y sus logs: ¿arrancado? ¿sin memoria (`OOMKilled` en `docker inspect`)?
 - El motivo exacto de los fallos, en el panel «Errores por tipo (cliente)»: `UNAVAILABLE` (no contesta, o el handshake de mTLS no termina: el certificado), `DEADLINE_EXCEEDED` o `RESOURCE_EXHAUSTED` (no da abasto: la ráfaga del día 1 o un proceso atascado), `502`/`503`/`504` o `ConnectError` en estadísticas.

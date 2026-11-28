@@ -227,7 +227,7 @@
     {
       "id": 6,
       "title": "Circuit breakers abiertos",
-      "description": "1: Django no llama a ese destino (la vista previa contesta 503; el informe sale sin estadísticas). Alerta: más de 5 minutos",
+      "description": "1: Django no llama a ese destino (la vista previa contesta 503; el informe sale sin estadísticas) o aún no ha salido bien la llamada de prueba. Alerta: más de 5 minutos",
       "type": "stat",
       "datasource": {
         "type": "prometheus",

@@ -27,6 +27,12 @@ class CircuitBreaker:
     def abierto(self) -> bool:
         return bool(cache.get(self.clave_abierto))
 
+    @property
+    def cerrado(self) -> bool:
+        """Ni abierto ni semiabierto: desde que se abrió, una llamada de prueba ha salido bien. Semiabierto dura hasta
+        que alguien llama (sin tráfico, indefinidamente): el destino puede seguir caído sin que nadie lo vea (módulo 124)."""
+        return not cache.get_many([self.clave_abierto, self.clave_por_probar])
+
     def llamar(self, funcion, *args, **kwargs):
         if self.abierto:
             raise CircuitoAbiertoException(self.clave_abierto)

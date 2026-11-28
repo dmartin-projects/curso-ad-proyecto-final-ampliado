@@ -60,10 +60,10 @@ class Mundo:
     def informe(self):
         return self.informes.del_mes(1, OCT)
 
-    def bien(self, trabajo):
+    def bien(self, trabajo, pdf=b"%PDF-1.7 informe"):
         """La respuesta buena del maquetador: el PDF ya subido a su clave."""
         clave = self.entregas.clave(1, OCT, trabajo)
-        tamano, sha = self.entregas.subir(clave)
+        tamano, sha = self.entregas.subir(clave, pdf)
         return RespuestaDeMaquetacionInputDTO(trabajo, True, clave=clave, tamano=tamano, sha256=sha)
 
 
@@ -162,6 +162,26 @@ def test_la_respuesta_del_primer_intento_vale_despues_de_un_reenvio(mundo):
     mundo.barrer.ejecutar(BarrerEncargosInputDTO())
     assert mundo.recibir.ejecutar(mundo.bien(t)) == R.ACEPTADA  # la tardía del primero: el mismo trabajo
     assert mundo.recibir.ejecutar(mundo.bien(t)) == R.DESCARTADA  # la del segundo
+
+
+def test_la_respuesta_de_una_subida_ya_sustituida_se_descarta_y_vale_la_siguiente(mundo):
+    """Los PDF no son deterministas: si el trabajo se repite (un reenvío por timeout) antes de que Django lea la
+    primera respuesta, la segunda subida cambia el objeto y la primera ya no cuadra. No es un fallo: se descarta, y
+    vale la respuesta de la subida que está en la clave."""
+    t = mundo.encargar.ejecutar(EncargarInformeInputDTO(1, OCT, usuario_id=7)).trabajo_id
+    primera = mundo.bien(t, b"%PDF-1.7 generado a las 6:00")
+    mundo.reloj.avanzar(TIMEOUT + 1)
+    mundo.barrer.ejecutar(BarrerEncargosInputDTO())
+    segunda = mundo.bien(t, b"%PDF-1.7 generado a las 6:10")  # la misma clave: sobrescribe la primera
+    assert mundo.recibir.ejecutar(primera) == R.DESCARTADA
+    assert mundo.recibir.ejecutar(segunda) == R.ACEPTADA and mundo.informe().estado == E.LISTO
+    assert mundo.eventos.de_tipo(InformeFallidoEvent) == []
+
+
+def test_lo_que_no_es_un_pdf_en_la_clave_si_es_un_fallo(mundo):
+    t = mundo.encargar.ejecutar(EncargarInformeInputDTO(1, OCT)).trabajo_id
+    assert mundo.recibir.ejecutar(mundo.bien(t, b"<html>no soy un PDF")) == R.FALLIDA
+    assert "no es un PDF" in mundo.informe().motivo
 
 
 def test_una_respuesta_despues_de_fallido_se_descarta(mundo):

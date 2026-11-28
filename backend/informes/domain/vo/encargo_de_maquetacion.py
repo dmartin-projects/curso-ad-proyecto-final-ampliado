@@ -15,6 +15,16 @@ class Entrega:
 
 
 @dataclass(frozen=True, slots=True)
+class ProblemaDeEntrega:
+    """Lo que no cuadra entre una respuesta buena y lo que hay en su clave."""
+
+    motivo: str
+    # En la clave hay un PDF, pero no el de esta respuesta: otra subida del mismo trabajo (un reenvío) lo ha
+    # sustituido. Los PDF no son deterministas, así que no es un fallo: la respuesta de esa subida viene detrás
+    sustituida: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class EncargoDeMaquetacion:
     trabajo_id: str  # la clave del trabajo: el correlation_id, y la del objeto en el almacenamiento
     intento: int  # 1, 2…: cada reenvío es otro mensaje (otro message_id) del mismo trabajo

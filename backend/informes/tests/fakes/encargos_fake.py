@@ -4,7 +4,7 @@ import uuid
 
 from informes.application.ports.i_encargos_de_maquetacion import IEncargosDeMaquetacion
 from informes.application.ports.i_entregas import IEntregas
-from informes.domain.vo.encargo_de_maquetacion import Entrega
+from informes.domain.vo.encargo_de_maquetacion import Entrega, ProblemaDeEntrega
 
 
 class EncargosFake(IEncargosDeMaquetacion):
@@ -37,6 +37,10 @@ class EntregasFake(IEntregas):
 
     def comprobar(self, clave, tamano, sha256):
         if clave not in self.objetos:
-            return "no hay nada en la clave"
+            return ProblemaDeEntrega("no hay nada en la clave")
         pdf = self.objetos[clave]
-        return None if (len(pdf), hashlib.sha256(pdf).hexdigest()) == (tamano, sha256) else "no cuadra"
+        if not pdf.startswith(b"%PDF-"):
+            return ProblemaDeEntrega("no es un PDF")
+        if (len(pdf), hashlib.sha256(pdf).hexdigest()) != (tamano, sha256):
+            return ProblemaDeEntrega("no cuadra", sustituida=True)
+        return None

@@ -16,7 +16,7 @@ from django.core.files.storage import default_storage
 
 from core.domain.vo.mes import Mes
 from informes.application.ports.i_entregas import IEntregas
-from informes.domain.vo.encargo_de_maquetacion import Entrega
+from informes.domain.vo.encargo_de_maquetacion import Entrega, ProblemaDeEntrega
 
 TIPO = "application/pdf"
 
@@ -54,15 +54,16 @@ class EntregasEnElAlmacen(IEntregas):
         )
         return Entrega(url=url, clave=clave)
 
-    def comprobar(self, clave: str, tamano: int, sha256: str) -> str | None:
+    def comprobar(self, clave: str, tamano: int, sha256: str) -> ProblemaDeEntrega | None:
         if not self.almacen.exists(clave):
-            return "no hay nada en la clave"
+            return ProblemaDeEntrega("no hay nada en la clave")
         with self.almacen.open(clave, "rb") as f:
             contenido = f.read()
-        if len(contenido) != tamano:
-            return f"{len(contenido)} bytes, no {tamano}"
-        if hashlib.sha256(contenido).hexdigest() != sha256.lower():
-            return "el SHA-256 no es el de la respuesta"
         if not contenido.startswith(b"%PDF-"):
-            return "no es un PDF"
+            return ProblemaDeEntrega("no es un PDF")
+        # Un PDF, pero no el de esta respuesta: otra subida del mismo trabajo lo ha sustituido
+        if len(contenido) != tamano:
+            return ProblemaDeEntrega(f"{len(contenido)} bytes, no {tamano}", sustituida=True)
+        if hashlib.sha256(contenido).hexdigest() != sha256.lower():
+            return ProblemaDeEntrega("el SHA-256 no es el de la respuesta", sustituida=True)
         return None

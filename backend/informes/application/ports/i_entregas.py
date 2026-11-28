@@ -3,7 +3,7 @@ from abc import ABC, abstractmethod
 from datetime import timedelta
 
 from core.domain.vo.mes import Mes
-from informes.domain.vo.encargo_de_maquetacion import Entrega
+from informes.domain.vo.encargo_de_maquetacion import Entrega, ProblemaDeEntrega
 
 
 class IEntregas(ABC):
@@ -21,5 +21,6 @@ class IEntregas(ABC):
         """La URL de subida para esa clave, válida `validez`."""
 
     @abstractmethod
-    def comprobar(self, clave: str, tamano: int, sha256: str) -> str | None:
-        """None si en `clave` hay un PDF con ese tamaño y ese SHA-256; si no, qué no cuadra."""
+    def comprobar(self, clave: str, tamano: int, sha256: str) -> ProblemaDeEntrega | None:
+        """None si en `clave` hay un PDF con ese tamaño y ese SHA-256; si no, qué no cuadra (`sustituida` si hay un
+        PDF, pero con otro tamaño u otro SHA-256)."""

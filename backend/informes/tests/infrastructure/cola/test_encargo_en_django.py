@@ -17,7 +17,7 @@ from informes.domain.bo.informe import Informe
 from informes.domain.enums.estado_del_informe import EstadoDelInforme as E
 from informes.domain.events.informe_fallido_event import InformeFallidoEvent
 from informes.domain.read_models.datos_del_informe import DatosDelInforme, ResumenDelInforme
-from informes.domain.vo.encargo_de_maquetacion import EncargoDeMaquetacion, Entrega
+from informes.domain.vo.encargo_de_maquetacion import EncargoDeMaquetacion, Entrega, ProblemaDeEntrega
 from informes.infrastructure.cache.reservas import reservar
 from informes.infrastructure.cola import mensajes
 from informes.infrastructure.database.models.informe_mensual_model import InformeMensual
@@ -100,9 +100,12 @@ def test_comprobar_mira_lo_que_hay_de_verdad():
     clave = default_storage.save(f"informes/9/{uuid.uuid4().hex}.pdf", ContentFile(pdf))
     e = EntregasEnElAlmacen()
     assert e.comprobar(clave, len(pdf), hashlib.sha256(pdf).hexdigest()) is None
-    assert e.comprobar(clave, 3, hashlib.sha256(pdf).hexdigest()) == f"{len(pdf)} bytes, no 3"
-    assert e.comprobar(clave, len(pdf), "0" * 64) == "el SHA-256 no es el de la respuesta"
-    assert e.comprobar("informes/9/no.pdf", 1, "") == "no hay nada en la clave"
+    # Hay un PDF, pero no el de la respuesta: otra subida del mismo trabajo (sustituida)
+    assert e.comprobar(clave, 3, hashlib.sha256(pdf).hexdigest()) == ProblemaDeEntrega(f"{len(pdf)} bytes, no 3", True)
+    assert e.comprobar(clave, len(pdf), "0" * 64) == ProblemaDeEntrega("el SHA-256 no es el de la respuesta", True)
+    assert e.comprobar("informes/9/no.pdf", 1, "") == ProblemaDeEntrega("no hay nada en la clave")
+    html = default_storage.save(f"informes/9/{uuid.uuid4().hex}.pdf", ContentFile(b"<html>"))
+    assert e.comprobar(html, 6, hashlib.sha256(b"<html>").hexdigest()) == ProblemaDeEntrega("no es un PDF")
 
 
 @pytest.mark.django_db

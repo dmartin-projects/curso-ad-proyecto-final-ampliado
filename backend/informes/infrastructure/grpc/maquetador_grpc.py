@@ -3,7 +3,7 @@
 # Otro adapter del MISMO port que MaquetadorWeasyPrint: el use case no cambia (strangler fig: INFORMES_MAQUETADOR elige
 # uno u otro). Lo que añade una llamada por la red, y que el local no necesitaba:
 # - un deadline en cada llamada (viaja al servidor, que no empieza si no le llega);
-# - reintentos de lo que no llegó a empezar (UNAVAILABLE), en la configuración del canal (retryPolicy);
+# - reintentos de lo que casi siempre no llegó a empezar (UNAVAILABLE), en la configuración del canal (retryPolicy);
 # - un circuit breaker por destino (el de core, en Redis: lo comparten web y workers), que deja de llamar a un
 #   maquetador caído en vez de esperar su deadline en cada petición;
 # - y los fallos traducidos a MaquetadorNoDisponibleException, que el resto de Django entiende.
@@ -42,11 +42,12 @@ from informes.infrastructure.grpc.mensajes import a_peticion
 logger = logging.getLogger(__name__)
 SERVICIO = pb.DESCRIPTOR.services_by_name["MaquetadorService"].full_name  # gastos.maquetador.v1.MaquetadorService
 
-# La service config del canal (gRFC A6). Solo se reintenta UNAVAILABLE: la llamada no llegó a empezar (no hay servidor,
-# o estaba parando), así que repetirla es seguro. DEADLINE_EXCEEDED no: el tiempo ya se ha gastado. RESOURCE_EXHAUSTED
-# tampoco: el servidor dice que está lleno, e insistir es justo lo que no hay que hacer. Una llamada se da por
-# «comprometida» en cuanto llegan las cabeceras o el primer trozo de la respuesta: a partir de ahí ya no se repite. Y
-# los reintentos caben dentro del deadline: no lo alargan.
+# La service config del canal (gRFC A6). Solo se reintenta UNAVAILABLE: casi siempre, la llamada no llegó a empezar (no
+# hay servidor, o estaba parando). gRPC no lo garantiza (también llega si la conexión se corta a mitad), pero maquetar
+# es idempotente: repetirlo no duplica nada (en una operación que escribe, UNAVAILABLE no bastaría). DEADLINE_EXCEEDED
+# no: el tiempo ya se ha gastado. RESOURCE_EXHAUSTED tampoco: el servidor dice que está lleno, e insistir es justo lo
+# que no hay que hacer. Una llamada se da por «comprometida» en cuanto llegan las cabeceras o el primer trozo de la
+# respuesta: a partir de ahí ya no se repite. Y los reintentos caben dentro del deadline: no lo alargan.
 CONFIGURACION = {
     "methodConfig": [
         {
@@ -55,7 +56,7 @@ CONFIGURACION = {
                 "maxAttempts": 3,
                 "initialBackoff": "0.1s",
                 "maxBackoff": "1s",
-                "backoffMultiplier": 2,  # 0,1 s y 0,2 s, con jitter (gRPC espera un tiempo al azar hasta ese máximo)
+                "backoffMultiplier": 2,  # unos 0,1 s y 0,2 s (gRPC varía cada espera un ±20 %: jitter)
                 "retryableStatusCodes": ["UNAVAILABLE"],
             },
         }

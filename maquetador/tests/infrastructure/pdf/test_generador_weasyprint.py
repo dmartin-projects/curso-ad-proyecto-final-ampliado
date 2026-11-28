@@ -30,7 +30,8 @@ def test_en_ingles_con_sus_textos_y_sus_formatos(generado):
 
     assert "Monthly report" in texto and "Casa · October 2026" in texto
     assert "10/02/2026 Muebles Común -1,234.50 €" in texto and "Uncategorized" in texto
-    assert "Generated on Nov 1, 2026, 7:00 AM." in texto or "Generated on Nov 1, 2026, 7:00 AM." in texto
+    # Según la versión de CLDR, Babel separa «AM» con un espacio estrecho (U+202F) o con uno normal
+    assert "Generated on Nov 1, 2026, 7:00\u202fAM." in texto or "Generated on Nov 1, 2026, 7:00 AM." in texto
 
 
 def test_el_nombre_del_hogar_es_texto_no_html(generado):

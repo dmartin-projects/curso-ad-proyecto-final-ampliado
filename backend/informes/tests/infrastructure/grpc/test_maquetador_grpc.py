@@ -111,7 +111,8 @@ def test_el_deadline_viaja_con_la_llamada(servidor):
 
 
 def test_unavailable_se_reintenta_y_acaba_bien(servidor):
-    """retryPolicy de la service config: UNAVAILABLE (no llegó a empezar), hasta 3 intentos con backoff."""
+    """retryPolicy de la service config: UNAVAILABLE (casi siempre, no llegó a empezar; y maquetar es idempotente),
+    hasta 3 intentos con backoff."""
     servicer, destino = servidor
     servicer.fallos = [U, U]
 

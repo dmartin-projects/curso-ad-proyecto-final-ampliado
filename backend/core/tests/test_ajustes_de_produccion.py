@@ -165,6 +165,7 @@ def test_lo_que_se_pide_por_la_red_interna_no_se_redirige_a_https():
     OAUTH_JWKS_URL de estadísticas y el MAQUETADOR_JWKS_URL). Con SECURE_SSL_REDIRECT, un 301 a https://web:8000,
     donde no escucha nadie: httpx no lo sigue (token rechazado) y PyJWKClient sí (y falla el TLS)."""
     internas = ["/api/oauth/token/", "/api/oauth/.well-known/jwks.json", "/api/v1/auth/jwks/", "/health/live/"]
+    internas.append("/api/oauth/introspect/")  # ejercicio 1 del 119: la introspección de estadísticas
     assert _estados_por_http_directo(internas) == dict.fromkeys(internas, 200)
 
 

@@ -27,6 +27,7 @@ SECURE_REDIRECT_EXEMPT = [
     r"^api/v1/auth/jwks/$",
     r"^api/oauth/token/$",
     r"^api/oauth/\.well-known/jwks\.json$",
+    r"^api/oauth/introspect/$",  # ejercicio 1 del 119: estadísticas pregunta por http://web:8000/api/oauth/introspect/
 ]
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
 SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=3600)  # súbelo a 1 año cuando todo funcione

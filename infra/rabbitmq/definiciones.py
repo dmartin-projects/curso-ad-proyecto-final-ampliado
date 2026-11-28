@@ -121,13 +121,19 @@ def desarrollo(directorio: Path = DESARROLLO) -> dict[str, str]:
     os.chmod(directorio, 0o700)
     archivo = directorio / "contrasenas.env"
     contrasenas = {u: v for u, v in leer_env(archivo).items() if v}
+    definiciones = directorio / "definitions.json"
+    if definiciones.is_dir():
+        # El broker arrancó antes que esto: Docker monta un archivo que no existe creando una CARPETA en su sitio. Vacía,
+        # no hay nada que perder (si no lo está, rmdir falla y no se toca)
+        print(f"{definiciones} era una carpeta (la crea Docker si rabbitmq arranca antes): la quito", file=sys.stderr)
+        definiciones.rmdir()
     defs = topologia()
     for u in usuarios(defs):
         contrasenas.setdefault(u, nueva_contrasena())
     _escribir(archivo, "".join(f"{u}={contrasenas[u]}\n" for u in usuarios(defs)))
-    _escribir(directorio / "definitions.json", json.dumps(con_contrasenas(defs, contrasenas), indent=2) + "\n")
+    _escribir(definiciones, json.dumps(con_contrasenas(defs, contrasenas), indent=2) + "\n")
     # El broker lee las definiciones con su usuario (otro uid): el archivo, legible dentro del 0700
-    os.chmod(directorio / "definitions.json", 0o644)
+    os.chmod(definiciones, 0o644)
     for nombre, (usuario, prefijo) in PIEZAS.items():
         _escribir(directorio / nombre, f"{prefijo}_USUARIO={usuario}\n{prefijo}_CONTRASENA={contrasenas[usuario]}\n")
     return contrasenas

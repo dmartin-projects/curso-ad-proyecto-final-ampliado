@@ -22,7 +22,8 @@ services:
   # Módulo 122: el broker de Celery y de los comandos entre servicios, con la seguridad de producción: solo TLS (5671,
   # el certificado de la CA de desarrollo), un usuario por servicio con sus permisos y sin guest. Las definiciones
   # (topología, usuarios y hashes de sus contraseñas) y el certificado salen de `uv run infra/rabbitmq/definiciones.py
-  # desarrollo` y `uv run infra/ca/crear.py desarrollo` (el postCreateCommand), fuera del repositorio.
+  # desarrollo` y `uv run infra/ca/crear.py desarrollo` (el postCreateCommand), fuera del repositorio. Por eso no está en
+  # los runServices del Dev Container (arrancan antes del postCreateCommand): docker compose up -d rabbitmq, en el Mac
   # Panel: https://localhost:15671, con el usuario monitor (solo lectura)
   rabbitmq:
     image: rabbitmq:4.2-management-alpine

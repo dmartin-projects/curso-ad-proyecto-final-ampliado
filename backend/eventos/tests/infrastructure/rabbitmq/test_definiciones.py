@@ -77,6 +77,14 @@ def test_las_de_desarrollo_no_cambian_ni_se_ven(tmp_path):
     assert all(c not in (tmp_path / "definitions.json").read_text() for c in primeras.values())
 
 
+def test_si_docker_dejo_una_carpeta_vacia_en_su_sitio_la_quita(tmp_path):
+    """Con el broker arrancado antes (el bind mount de un archivo que no existe), Docker crea definitions.json como
+    carpeta vacía: no hay nada que perder, y sin esto os.replace fallaría con IsADirectoryError."""
+    (tmp_path / "definitions.json").mkdir()
+    d.desarrollo(tmp_path)
+    assert json.loads((tmp_path / "definitions.json").read_text())["users"]
+
+
 def test_con_vhost_copia_la_topologia_y_los_permisos():
     copia = d.con_vhost(DEFS, "/otro")
     assert {q["vhost"] for q in copia["queues"]} == {"/otro"} and len(copia["queues"]) == 7

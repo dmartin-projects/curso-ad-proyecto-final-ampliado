@@ -3,7 +3,10 @@
   "name": "Gastos",
   "dockerComposeFile": ["../compose.yaml", "compose.yaml"],
   "service": "dev",
-  "runServices": ["db", "redis", "rabbitmq", "s3", "mailpit", "oidc", "dev"],
+  // Sin rabbitmq (módulo 122): monta sus definiciones y su certificado, que crea el postCreateCommand, y Compose arranca
+  // los runServices ANTES (sin ellos no arranca, y Docker deja una carpeta donde iba definitions.json). Lo arrancas tú,
+  // como Kafka, en la terminal del Mac: docker compose up -d rabbitmq
+  "runServices": ["db", "redis", "s3", "mailpit", "oidc", "dev"],
   "workspaceFolder": "/workspace",
   "shutdownAction": "stopCompose",
   "remoteUser": "dev",

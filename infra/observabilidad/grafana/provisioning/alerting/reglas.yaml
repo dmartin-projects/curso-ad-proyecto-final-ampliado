@@ -341,7 +341,11 @@ groups:
             relativeTimeRange: { from: 600, to: 0 }
             datasourceUid: prometheus
             model:
-              expr: sum by (job, gastos_camino, error_type) (increase(gastos_camino_servidor_duracion_seconds_count{error_type=~"401|403|UNAUTHENTICATED|PERMISSION_DENIED"}[10m]))
+              # increase() no ve el primer rechazo: la serie de cada job/camino/código nace con él, ya en 1, y con una
+              # sola subida no hay nada que restar. Por eso, también las series que hace 10 minutos no existían (con
+              # su valor: los rechazos desde que nacieron). En ese orden: «or» se queda con la de la izquierda
+              expr: >-
+                sum by (job, gastos_camino, error_type) ((gastos_camino_servidor_duracion_seconds_count{error_type=~"401|403|UNAUTHENTICATED|PERMISSION_DENIED"} unless gastos_camino_servidor_duracion_seconds_count{error_type=~"401|403|UNAUTHENTICATED|PERMISSION_DENIED"} offset 10m) or increase(gastos_camino_servidor_duracion_seconds_count{error_type=~"401|403|UNAUTHENTICATED|PERMISSION_DENIED"}[10m]))
               instant: true
           - refId: C
             datasourceUid: __expr__
@@ -403,7 +407,9 @@ groups:
             relativeTimeRange: { from: 3600, to: 0 }
             datasourceUid: prometheus
             model:
-              expr: sum(increase(gastos_camino_servidor_duracion_seconds_count{gastos_camino="kafka",error_type="aparcado"}[1h]))
+              # El primer aparcado de cada proceso, también (como en la de rechazos: increase() no ve la serie que nace)
+              expr: >-
+                sum((gastos_camino_servidor_duracion_seconds_count{gastos_camino="kafka",error_type="aparcado"} unless gastos_camino_servidor_duracion_seconds_count{gastos_camino="kafka",error_type="aparcado"} offset 1h) or increase(gastos_camino_servidor_duracion_seconds_count{gastos_camino="kafka",error_type="aparcado"}[1h]))
               instant: true
           - refId: C
             datasourceUid: __expr__

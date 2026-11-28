@@ -1,7 +1,9 @@
-# compose.test.yaml — la infraestructura del E2E entre servicios (módulo 124), sobre la de desarrollo:
+# compose.test.yaml — la infraestructura del E2E entre servicios (módulo 124), sobre la de desarrollo (como el CI; con lo
+# de desarrollo parado: -p gastos-e2e es otro proyecto con los mismos puertos de este equipo; grafana, para mirarlo):
 #   docker compose -p gastos-e2e -f compose.yaml -f compose.eventos.yaml -f compose.observabilidad.yaml \
-#     -f compose.test.yaml up -d --wait rabbitmq kafka s3 collector tempo prometheus loki
-#   (y los usuarios y ACLs de Kafka: uv run infra/kafka/aprovisionar.py aplicar --desde infra/local/kafka)
+#     -f compose.test.yaml up -d --wait db redis rabbitmq kafka s3 collector tempo prometheus loki
+#   uv run infra/kafka/aprovisionar.py aplicar --desde infra/local/kafka     # los usuarios y ACLs de Kafka
+#   docker compose -p gastos-e2e -f compose.yaml exec -T db createdb -U gastos gastos_e2e     # una vez
 #   uv run --project e2e-servicios python e2e-servicios/procesos.py --y-probar
 #
 # RabbitMQ (TLS, un usuario por servicio), Kafka (SASL_SSL, ACLs) y el S3 son los de compose.yaml y

@@ -1,8 +1,11 @@
 # e2e-servicios/procesos.py — el E2E entre servicios con los servicios como PROCESOS de este equipo (módulo 124)
 #
 #   docker compose -p gastos-e2e -f compose.yaml -f compose.eventos.yaml -f compose.observabilidad.yaml \
-#     -f compose.test.yaml up -d --wait rabbitmq kafka s3 collector tempo prometheus loki
+#     -f compose.test.yaml up -d --wait db redis rabbitmq kafka s3 collector tempo prometheus loki
+#   uv run infra/kafka/aprovisionar.py aplicar --desde infra/local/kafka     # los usuarios y ACLs de Kafka
+#   docker compose -p gastos-e2e -f compose.yaml exec -T db createdb -U gastos gastos_e2e     # una vez
 #   uv run --project e2e-servicios python e2e-servicios/procesos.py --y-probar
+# (la orden del CI, .github/workflows/ci.yml; con lo de desarrollo parado: -p gastos-e2e usa los mismos puertos)
 #
 # Los brokers (RabbitMQ con TLS y sus usuarios, Kafka con SASL_SSL y sus ACLs), el S3 y la observabilidad son los de
 # Docker (compose.test.yaml); Django, el maquetador y estadísticas, procesos con SU código y SU entorno de uv, como en

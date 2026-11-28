@@ -38,6 +38,9 @@ ASISTENTE_DETECTOR_INYECCION = ""
 ASISTENTE_MCP_URL = "http://testserver/api/mcp"
 # Módulo 101: el rol del text-to-SQL (la contraseña la pone un fixture de sesión con ALTER ROLE)
 ASISTENTE_SQL_PASSWORD = "gastos-asistente-sql-test"
+# Módulo 118: el PDF, en el proceso, aunque tu .env diga INFORMES_MAQUETADOR=grpc (base.py lo lee): los tests no
+# dependen de tu .env. Los del maquetador lo cambian con el fixture settings
+INFORMES_MAQUETADOR = "local"
 
 # Módulo 119: la clave de gastos-backend, nueva en cada ejecución (la pública se registra en cada test que la usa:
 # oauth/tests/infrastructure/servicio.py), y su token endpoint en el host del cliente de pruebas

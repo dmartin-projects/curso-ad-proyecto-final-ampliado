@@ -134,11 +134,16 @@ Sin ese paso, la vista previa sale igual, sin la sección y con la nota («no es
 
 Cada servicio tiene su certificado de la CA interna del entorno (`gastos-backend`, `maquetador`, `estadisticas-interno`), de 90 días. La clave de la CA está cifrada con SOPS en `infra/secretos/ca-<entorno>.key` (solo con tu clave de age) y su certificado, público, en `infra/ca/<entorno>.crt`. La EC2 nunca tiene la clave de la CA.
 
-**La primera vez** (en tu Mac):
+**La primera vez**, en este orden (primero *staging*, después producción; las órdenes, para producción). Los pasos 1 a 4, en tu Mac:
 
-1. `uv run infra/ca/crear.py ca --nombre "Gastos CA interna (produccion)" --salida /tmp/ca-produccion`
-2. `cp /tmp/ca-produccion/ca.crt infra/ca/produccion.crt` y `sops encrypt --filename-override infra/secretos/ca-produccion.key --input-type binary --output-type binary /tmp/ca-produccion/ca.key > infra/secretos/ca-produccion.key` (el override, para que se aplique la regla de `.sops.yaml` de ese nombre); después, `rm -rf /tmp/ca-produccion`. Commitea los dos.
-3. `infra/aws/subir-certificados.sh produccion` y desplegar.
+1. **La CA del entorno**: `uv run infra/ca/crear.py ca --nombre "Gastos CA interna (produccion)" --salida /tmp/ca-produccion`; después, `cp /tmp/ca-produccion/ca.crt infra/ca/produccion.crt` y `sops encrypt --filename-override infra/secretos/ca-produccion.key --input-type binary --output-type binary /tmp/ca-produccion/ca.key > infra/secretos/ca-produccion.key` (el override, para que se aplique la regla de `.sops.yaml` de ese nombre), y `rm -rf /tmp/ca-produccion`. Commitea los dos.
+2. **`infra/aws/subir-secretos.sh produccion`**: los secretos, a `/gastos/produccion/<servicio>/` («Secretos por servicio», abajo). Si el entorno viene del módulo 86, los parámetros planos siguen ahí y lo desplegado no se entera.
+3. **`infra/aws/subir-certificados.sh produccion`**: emite los certificados y los sube a `/gastos/produccion/<servicio>/TLS_*`.
+4. **`terraform apply`** (en `infra/terraform`): la Lambda de los tickets pasa a leer `/gastos/produccion/backend`, que ya tiene sus secretos desde el paso 2.
+5. **Desplegar** (*staging*, con el *merge* a `main`; producción, con su etiqueta).
+6. **Comprobar** (`dc ps` con `maquetador` y `estadisticas-interno` *healthy*; un informe con la sección de estadísticas y su PDF) y, solo entonces, **borrar los parámetros planos** del 86 con las dos órdenes de `aws ssm` de «Secretos por servicio». Antes del paso 4, la Lambda se quedaría sin secretos.
+
+Si el despliegue llega antes de los pasos 2 y 3, `desplegar-desde-ssm.sh` se para sin tocar el `.env` («no tiene DJANGO_SECRET_KEY» o «Falta …/TLS_CA») y lo desplegado sigue funcionando: se hacen los pasos que faltan y se vuelve a desplegar.
 
 **Rotar** (la alerta «Un certificado de mTLS caduca en menos de 14 días» avisa; también si se filtra una clave de servicio): `infra/aws/subir-certificados.sh produccion` y desplegar. Emite certificados y claves nuevos para todos; `desplegar-desde-ssm.sh` los escribe en `tls/<servicio>/` y, como cambia la huella de cada `.env`, `docker compose up -d` recrea los contenedores afectados. Durante esos segundos, un proceso con el certificado viejo y otro con el nuevo se entienden: los dos son de la misma CA. Comprobar, en la máquina: `for c in tls/*/tls.crt; do openssl x509 -in "$c" -noout -subject -enddate; done` (en tu Mac, `uv run infra/ca/crear.py caducidad …`).
 

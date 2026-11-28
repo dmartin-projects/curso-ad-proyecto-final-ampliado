@@ -4,11 +4,12 @@
 # ligar el token (cnf.x5t#S256: oauth/infrastructure/server/certificado_del_cliente.py).
 #
 #   OAUTH_TOKEN_URL_INTERNA=https://token-interno:8444/api/oauth/token/   (el .env de Django)
-#   OAUTH_CLIENT_CERT_DESDE=<la red de Docker en la que solo están este Caddy y web>
+#   OAUTH_CLIENT_CERT_SECRETO=<el mismo valor en el .env de Django y en el de este Caddy>   (SOPS → SSM, como todos)
 #
 # header_up SUSTITUYE la cabecera: un Client-Cert que mande el cliente no llega nunca a Django (comprobado con
-# Caddy 2.10). Y como Django solo la acepta de la red del proxy, otro contenedor que hable
-# directamente con web:8000 tampoco puede inventarla.
+# Caddy 2.10). Y como Django solo la acepta con el secreto de este Caddy (X-Proxy-Interno), otro contenedor que hable
+# directamente con web:8000 tampoco puede inventarla. Por la IP no valdría: web corre con FORWARDED_ALLOW_IPS="*"
+# (86), y REMOTE_ADDR es lo que diga X-Forwarded-For.
 {
 	auto_https off
 	admin off
@@ -27,6 +28,7 @@ https://token-interno:8444 {
 	handle @token {
 		reverse_proxy web:8000 {
 			header_up Client-Cert ":{http.request.tls.client.certificate_der_base64}:"
+			header_up X-Proxy-Interno {$OAUTH_CLIENT_CERT_SECRETO}
 		}
 	}
 	respond 404

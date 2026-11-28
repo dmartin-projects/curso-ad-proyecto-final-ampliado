@@ -6,12 +6,15 @@
 # TLS (el Caddy interno del ejercicio: infra/caddy/interno.caddy), así que el certificado le llega en una cabecera:
 # `Client-Cert: :<DER en base64>:` (RFC 9440: un Byte Sequence de RFC 8941, entre dos puntos).
 #
-# Una cabecera la puede poner cualquiera que llegue a Django: solo vale si la petición viene del proxy
-# (OAUTH_CLIENT_CERT_DESDE, las redes de las que se acepta; vacío, nunca). El proxy, además, la sustituye siempre: un
-# cliente no puede colar la suya (RFC 9440 §5).
+# Una cabecera la puede poner cualquiera que llegue a Django: solo vale si la petición viene del proxy. Y eso no lo
+# dice la IP: web corre con FORWARDED_ALLOW_IPS="*" (compose.prod.yaml, módulo 86), así que uvicorn pone en
+# REMOTE_ADDR lo que diga X-Forwarded-For, y cualquier contenedor que llegue a web:8000 elige la suya. Lo dice un
+# secreto que solo tienen el proxy y Django (OAUTH_CLIENT_CERT_SECRETO; vacío, nunca), en X-Proxy-Interno, como el
+# X-Origen-Vercel del 86. El proxy, además, sustituye las dos cabeceras siempre: un cliente no puede colar las suyas
+# (RFC 9440 §2.4).
 import base64
 import hashlib
-import ipaddress
+import hmac
 import logging
 
 from cryptography import x509
@@ -26,13 +29,11 @@ def huella_del_certificado(cabeceras: dict) -> str | None:
     valor = (cabeceras.get("HTTP_CLIENT_CERT") or "").strip()
     if not valor:
         return None
-    redes = [ipaddress.ip_network(r) for r in settings.OAUTH_CLIENT_CERT_DESDE]
-    try:
-        remoto = ipaddress.ip_address(cabeceras.get("REMOTE_ADDR", ""))
-    except ValueError:
-        remoto = None
-    if remoto is None or not any(remoto in red for red in redes):
-        logger.warning("Client-Cert desde %s, que no es el proxy de confianza: se ignora", cabeceras.get("REMOTE_ADDR"))
+    secreto = settings.OAUTH_CLIENT_CERT_SECRETO.encode()
+    if not secreto or not hmac.compare_digest((cabeceras.get("HTTP_X_PROXY_INTERNO") or "").encode(), secreto):
+        logger.warning(
+            "Client-Cert sin el secreto del proxy de confianza (desde %s): se ignora", cabeceras.get("REMOTE_ADDR")
+        )
         return None
     if not (len(valor) > 2 and valor[0] == valor[-1] == ":"):
         logger.warning("Client-Cert mal formada (RFC 9440: :base64:): se ignora")

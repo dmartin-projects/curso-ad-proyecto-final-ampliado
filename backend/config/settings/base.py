@@ -440,9 +440,10 @@ OAUTH_TOKEN_DE_SERVICIO_SEGUNDOS = 300
 # Ejercicio 1 del 123: los clientes cuyo token exchange es SUPLANTACIÓN (impersonation) y no delegación: el token sale
 # sin `act`, como si lo hubiera pedido la persona. Vacío: ninguno (y así se queda; es para ver la diferencia)
 OAUTH_INTERCAMBIO_SUPLANTACION = frozenset(env.list("OAUTH_INTERCAMBIO_SUPLANTACION", default=[]))
-# Ejercicio 1 del 120 (RFC 8705 + 9440): de qué redes se acepta la cabecera Client-Cert (las del proxy interno que
-# termina el mTLS del token endpoint). Vacío: de ninguna (los tokens no se ligan a un certificado)
-OAUTH_CLIENT_CERT_DESDE = env.list("OAUTH_CLIENT_CERT_DESDE", default=[])
+# Ejercicio 1 del 120 (RFC 8705 + 9440): el secreto con el que el proxy interno que termina el mTLS del token endpoint
+# demuestra que la cabecera Client-Cert es suya (X-Proxy-Interno). Por la IP no se puede: con FORWARDED_ALLOW_IPS="*"
+# (86), REMOTE_ADDR sale de X-Forwarded-For. Vacío: de nadie (los tokens no se ligan a un certificado)
+OAUTH_CLIENT_CERT_SECRETO = env("OAUTH_CLIENT_CERT_SECRETO", default="")
 
 # ── Social login: Gastos como cliente (Relying Party) de Google, GitHub y Apple (módulo 91) ──
 # Un proveedor aparece en el login solo si tiene client_id. Su redirect URI, la que se registra en su consola, es

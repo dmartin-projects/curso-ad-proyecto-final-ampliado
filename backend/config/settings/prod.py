@@ -20,7 +20,14 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")  # lo pone Caddy (
 # USE_X_FORWARDED_HOST sigue en False (módulo 86): el Host que valida Django es el de la API, el que pone Vercel
 # al reenviar. Las URLs que el navegador ve (los enlaces de los correos) salen de FRONTEND_URL.
 SECURE_SSL_REDIRECT = True
-SECURE_REDIRECT_EXEMPT = [r"^health/", r"^api/v1/auth/jwks/$"]  # HTTP dentro de la red interna: sondas y JWKS
+# HTTP dentro de la red interna: sondas y JWKS; y, desde el 119, el token endpoint y el JWKS del AS, que los servicios
+# piden a http://web:8000 (sin pasar por Caddy no hay X-Forwarded-Proto, y la redirección iría a un HTTPS que no existe)
+SECURE_REDIRECT_EXEMPT = [
+    r"^health/",
+    r"^api/v1/auth/jwks/$",
+    r"^api/oauth/token/$",
+    r"^api/oauth/\.well-known/jwks\.json$",
+]
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
 SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=3600)  # súbelo a 1 año cuando todo funcione
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True

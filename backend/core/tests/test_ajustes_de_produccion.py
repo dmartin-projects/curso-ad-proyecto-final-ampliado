@@ -131,3 +131,44 @@ def test_sin_la_contrasena_de_celery_no_arranca():
     """Módulo 122: la web encola tareas; sin la contraseña de gastos-celery no podría (y el broker no tiene guest)."""
     salida = _arranca(GASTOS_BACKEND_TLS_DIR="/no/existe", CELERY_RABBITMQ_CONTRASENA="")
     assert salida.returncode != 0 and "CELERY_RABBITMQ_CONTRASENA" in salida.stderr
+
+
+REDIRIGE = """
+import django, json, sys
+django.setup()
+from django.http import HttpResponse
+from django.middleware.security import SecurityMiddleware
+from django.test import RequestFactory
+from django.urls import resolve
+seguridad = SecurityMiddleware(lambda peticion: HttpResponse("ok"))
+directa = RequestFactory(HTTP_HOST="web:8000")  # por HTTP, sin X-Forwarded-Proto: no pasa por Caddy
+estados = {}
+for ruta in json.loads(sys.argv[1]):
+    resolve(ruta)  # que la ruta exista: un 200 de una ruta que no es la del AS no probaría nada
+    estados[ruta] = seguridad(directa.get(ruta)).status_code
+print(json.dumps(estados))
+"""
+
+
+def _estados_por_http_directo(rutas: list[str]) -> dict[str, int]:
+    entorno = {k: v for k, v in os.environ.items() if not k.startswith(("DJANGO_", "S3_", "DB_", "DATABASE_"))}
+    entorno |= COMUNES | {"DATABASE_URL": "postgresql://gastos@db/gastos"}
+    salida = subprocess.run(
+        [sys.executable, "-c", REDIRIGE, json.dumps(rutas)], cwd=BACKEND, env=entorno, capture_output=True, text=True
+    )
+    assert salida.returncode == 0, salida.stderr[-2000:]
+    return json.loads(salida.stdout.strip().splitlines()[-1])
+
+
+def test_lo_que_se_pide_por_la_red_interna_no_se_redirige_a_https():
+    """Módulo 119: el token endpoint y el JWKS del AS se piden a http://web:8000 (OAUTH_TOKEN_URL_INTERNA, el
+    OAUTH_JWKS_URL de estadísticas y el MAQUETADOR_JWKS_URL). Con SECURE_SSL_REDIRECT, un 301 a https://web:8000,
+    donde no escucha nadie: httpx no lo sigue (token rechazado) y PyJWKClient sí (y falla el TLS)."""
+    internas = ["/api/oauth/token/", "/api/oauth/.well-known/jwks.json", "/api/v1/auth/jwks/", "/health/live/"]
+    assert _estados_por_http_directo(internas) == dict.fromkeys(internas, 200)
+
+
+def test_lo_demas_por_http_sigue_redirigiendose():
+    """Solo esas rutas: el resto de la API (y el resto del AS) por HTTP directo, a HTTPS."""
+    otras = ["/api/oauth/authorize/", "/api/oauth/revoke_token/", "/api/v1/auth/login/"]
+    assert _estados_por_http_directo(otras) == dict.fromkeys(otras, 301)

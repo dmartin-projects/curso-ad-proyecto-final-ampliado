@@ -10,7 +10,7 @@ from usuarios.domain.vo.contexto import Contexto
 class IniciarSesionInputDTO:
     usuario_id: int
     factor: Factor  # el primero: CONTRASENA, PROVEEDOR o PASSKEY
-    canal: Canal = Canal.SPA  # ejercicio 3 del módulo 91: o la sesión de Django del authorization server
+    canal: Canal = Canal.SPA  # o la sesión de Django del authorization server (módulo 92)
     contexto: Contexto = Contexto()
     volver: str = "/"  # adónde ir tras el segundo paso (la vuelta de un proveedor: una ruta ya comprobada)
     passkey_sincronizada: bool = False

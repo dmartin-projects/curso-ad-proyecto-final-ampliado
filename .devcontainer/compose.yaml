@@ -10,7 +10,7 @@ services:
     ports:
       - "8000:8000" # Django (runserver / uvicorn)
       - "4200:4200" # Angular (ng serve)
-      - "8100:8100" # estadisticas (FastAPI, módulo 90)
+      - "8100:8100" # estadisticas (FastAPI, módulo 85)
     environment:
       # puerto en localhost → servicio:puerto. Los de compose.observabilidad.yaml (collector, módulo 84) y
       # compose.eventos.yaml (kafka, módulo 85) responden cuando los arrancas; mientras, la conexión se corta. El 9095,

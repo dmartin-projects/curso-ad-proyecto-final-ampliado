@@ -3,6 +3,7 @@ y con las ACLs del usuario de estadísticas."""
 
 import asyncio
 import json
+import multiprocessing
 import threading
 import time
 import uuid
@@ -64,6 +65,30 @@ def en_marcha():
     def _parar():
         parar.set()
         hilo.join(15)
+
+    return _parar
+
+
+def _consumidor_con(campos, parar):
+    """El proceso hijo de en_otro_proceso(): los ajustes del test (topics, grupo, usuario) y el consumidor."""
+    for nombre, valor in campos.items():
+        setattr(ajustes(), nombre, valor)
+    consumidor_kafka.ejecutar(parar)
+
+
+def en_otro_proceso():
+    """Otro consumidor en OTRO proceso, como otra réplica. En un hilo de este no: el motor asíncrono es uno por
+    proceso, del event loop que lo inicia (sqlalchemy_setup), y dos consumidores en hilos se lo pisarían."""
+    contexto = multiprocessing.get_context("spawn")  # un proceso nuevo, sin copiar los hilos de este (fork)
+    parar = contexto.Event()
+    proceso = contexto.Process(target=_consumidor_con, args=(ajustes().model_dump(), parar), daemon=True)
+    proceso.start()
+
+    def _parar():
+        parar.set()
+        proceso.join(15)
+        if proceso.is_alive():
+            proceso.kill()
 
     return _parar
 
@@ -270,7 +295,7 @@ def test_dos_consumidores_se_reparten_las_particiones(topics):
     from confluent_kafka.admin import AdminClient
 
     publicar(topics, [(pk, "-1.00", pk) for pk in range(1, 61)])  # 60 claves: caen en las 3 particiones
-    parar_a, parar_b = en_marcha(), en_marcha()
+    parar_a, parar_b = en_marcha(), en_otro_proceso()
     try:
         assert esperar(lambda: len(filas()) == 60)
         admin = AdminClient(KAFKA)

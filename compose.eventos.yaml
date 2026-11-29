@@ -3,7 +3,7 @@
 #   docker compose -f compose.yaml -f compose.eventos.yaml up -d
 #   uv run infra/kafka/aprovisionar.py aplicar --desde infra/local/kafka                    # usuarios y ACLs
 #   cd backend && uv run python manage.py crear_topics                                     # los topics (como admin)
-# Django, el relay del outbox y el servicio de estadísticas siguen en tu Mac y se conectan a localhost:9092, con
+# Django, el relay del outbox y el servicio de estadísticas corren en dev y se conectan a localhost:9092, con
 # SASL_SSL como en producción: la CA de desarrollo (infra/local/ca/) y las contraseñas de desarrollo
 # (infra/local/kafka/), las dos fuera del repositorio. Panel: http://localhost:8090 (de solo lectura).
 # También lo arranca el CI (los tests de Kafka y los de ataque contra este mismo broker).

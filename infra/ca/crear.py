@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.13"
 # dependencies = ["cryptography>=46"]
 # ///
 """infra/ca/crear.py — la CA interna de Gastos y los certificados de cada servicio (módulo 120)

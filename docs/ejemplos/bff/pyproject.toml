@@ -5,11 +5,11 @@ description = "Módulo 124: un Backend for Frontend (BFF) pequeño y ejecutable.
 requires-python = ">=3.13"
 dependencies = [
     "cryptography>=46",  # el certificado de la demostración (HTTPS en localhost: las cookies Secure)
-    "fastapi>=0.120",
+    "fastapi>=0.159.1",
     "httpx>=0.28",
-    "pyjwt>=2.10",
+    "pyjwt>=2.15.1",
     "python-multipart>=0.0.20",  # el formulario de login del proveedor
-    "uvicorn>=0.38",
+    "uvicorn>=0.54.0",
 ]
 
 [dependency-groups]

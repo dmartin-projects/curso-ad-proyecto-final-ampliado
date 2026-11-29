@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.13"
 # dependencies = ["confluent-kafka==2.16.0"]
 # ///
 """infra/kafka/aprovisionar.py — los usuarios SCRAM y las ACLs de Kafka, como código (módulo 121)

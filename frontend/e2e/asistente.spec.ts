@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { expect, Page, test } from '@playwright/test';
 
 import { entrar, vigilarConsola } from './ayuda';
@@ -113,9 +115,23 @@ test('detener una respuesta a medias', async ({ page }) => {
   }).toPass({ timeout: 20_000 }); // cada recarga arranca la app entera: unos segundos con `ng serve`
 });
 
-test('buscar y renombrar una carpeta (ejercicios del 97), y descargar en Markdown', async ({
-  page,
-}) => {
+test('descargar una conversación en Markdown', async ({ page }) => {
+  await abrirAsistente(page);
+  await preguntar(page, '¿Cuánto llevamos gastado este mes?');
+  await expect(page.getByRole('heading', { name: 'Gastos del mes' })).toBeVisible();
+  const lista = page.getByRole('navigation', { name: 'Conversaciones' });
+
+  await lista.getByRole('button', { name: 'Opciones de Gastos del mes' }).first().click();
+  const descarga = page.waitForEvent('download');
+  await page.getByRole('menuitem', { name: 'Descargar en Markdown' }).click();
+  const archivo = await descarga;
+  expect(archivo.suggestedFilename()).toMatch(/^conversacion-\d+\.md$/);
+  const texto = readFileSync(await archivo.path(), 'utf-8');
+  expect(texto).toContain('¿Cuánto llevamos gastado este mes?'); // la pregunta, y debajo su respuesta
+  expect(texto).toMatch(/gastasteis [\d.,]+ €/);
+});
+
+test('buscar y renombrar una carpeta (ejercicios del 97)', async ({ page }) => {
   await abrirAsistente(page);
   await preguntar(page, '¿Cuánto llevamos gastado este mes?');
   await expect(page.getByRole('heading', { name: 'Gastos del mes' })).toBeVisible();
@@ -136,11 +152,7 @@ test('buscar y renombrar una carpeta (ejercicios del 97), y descargar en Markdow
   await lista.getByRole('button', { name: 'Guardar el nombre' }).click();
   await expect(lista.getByRole('option', { name: new RegExp(`${nombre} a Lisboa`) })).toBeVisible();
   await lista.getByRole('option', { name: new RegExp(`${nombre} a Lisboa`) }).click(); // fuera el filtro
-
-  await lista.getByRole('button', { name: 'Opciones de Gastos del mes' }).first().click();
-  const descarga = page.waitForEvent('download');
-  await page.getByRole('menuitem', { name: 'Descargar en Markdown' }).click();
-  expect((await descarga).suggestedFilename()).toMatch(/^conversacion-\d+\.md$/);
+  await expect(lista.getByRole('link', { name: /Gastos del mes/ }).first()).toBeVisible();
 });
 
 test('sin cuota: el aviso, y la pregunta no sale (un 429 antes del stream)', async ({

@@ -18,11 +18,14 @@ case "$ENTORNO" in produccion | staging) ;; *) echo "::error::Entorno desconocid
 paquete=$(mktemp)
 trap 'rm -f "$paquete"' EXIT
 printf '%s\n' "$VERSION" > VERSION
+# staging-desde-produccion.sh es del ejercicio 2 del módulo 86: va en el paquete solo si lo tienes
+opcionales=()
+[[ -f infra/staging-desde-produccion.sh ]] && opcionales+=(infra/staging-desde-produccion.sh)
 tar -cf "$paquete" VERSION compose.prod.yaml compose.edge.yaml infra/Caddyfile infra/desplegar.sh \
-  infra/aws/desplegar-desde-ssm.sh infra/aws/bloquear-imds.sh infra/staging-desde-produccion.sh infra/observabilidad/otelcol.prod.yaml \
+  infra/aws/desplegar-desde-ssm.sh infra/aws/bloquear-imds.sh infra/observabilidad/otelcol.prod.yaml \
   infra/kafka/broker.env infra/kafka/arrancar.sh infra/kafka/aprovisionar.py infra/kafka/cuotas.sh \
   infra/rabbitmq/rabbitmq.conf infra/rabbitmq/plugins infra/rabbitmq/definitions.json infra/rabbitmq/definiciones.py \
-  "infra/entornos/$ENTORNO.env"
+  "infra/entornos/$ENTORNO.env" "${opcionales[@]}"
 rm VERSION
 aws s3 cp "$paquete" "s3://$BUCKET/$ENTORNO/paquetes/$VERSION.tar" --region "$AWS_REGION" --only-show-errors
 

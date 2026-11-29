@@ -53,9 +53,10 @@ def configurar(servicio: str, *, exportador=None, lector_metricas=None, exportad
 
     from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
 
-    from estadisticas.infrastructure.database.sesiones import motor
-
-    SQLAlchemyInstrumentor().instrument(engine=motor())  # un span por consulta, como psycopg en Django
+    # Un span por consulta, como psycopg en Django: el instrumentor envuelve create_async_engine, y cada motor que se
+    # cree después (sqlalchemy_setup.iniciar(), al arrancar el proceso) sale instrumentado. skip_dep_check: la 0.66b1
+    # declara sqlalchemy < 2.1 y, sin él, avisa y no instrumenta nada; con la 2.1 funciona (test_trazas_otel.py)
+    SQLAlchemyInstrumentor().instrument(skip_dep_check=True)
     _configurado = True
     logger.info("OpenTelemetry activo")
     return True

@@ -4,7 +4,7 @@ from alembic import context
 
 from estadisticas.ajustes import ajustes
 from estadisticas.infrastructure.database.metadata import metadata
-from estadisticas.infrastructure.database.sesiones import motor
+from estadisticas.infrastructure.database.sql.sqlalchemy_setup import motor
 
 config = context.config
 target_metadata = metadata  # para `alembic revision --autogenerate`

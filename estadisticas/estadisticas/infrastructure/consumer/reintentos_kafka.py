@@ -10,6 +10,7 @@
 # que ya hay se ignora. Lo que vuelva a fallar se aparca otra vez, al final del topic, y no se relee en esta pasada:
 # se lee hasta el final que había al empezar.
 import time
+from contextlib import closing
 from datetime import UTC, datetime
 
 from confluent_kafka import Consumer, Message, TopicPartition
@@ -18,6 +19,7 @@ from estadisticas.ajustes import ajustes
 from estadisticas.application.procesar_lote_use_case.dtos.procesar_lote_input_dto import ProcesarLoteInputDTO
 from estadisticas.application.shared.dtos.mensaje_input_dto import MensajeInputDTO
 from estadisticas.infrastructure import container
+from estadisticas.infrastructure.database.sql.sqlalchemy_setup import bucle_con_base_de_datos
 from estadisticas.infrastructure.kafka.conexion import config_kafka
 from estadisticas.infrastructure.telemetry.registro import configurar_logs
 
@@ -48,7 +50,7 @@ def reintentar(espera_maxima: float = 30) -> int:
             "enable.auto.commit": False,
         }
     )
-    try:
+    with bucle_con_base_de_datos() as bucle, closing(consumidor):
         meta = consumidor.list_topics(a.topic_dlq, timeout=10).topics[a.topic_dlq]
         particiones = [TopicPartition(a.topic_dlq, p) for p in meta.partitions]
         # Hasta dónde leer: el final de AHORA (lo que se reaparque en esta pasada queda detrás)
@@ -74,9 +76,8 @@ def reintentar(espera_maxima: float = 30) -> int:
             if not lote:
                 continue
             # Sin anotar progreso: estos mensajes no son la cabeza de su partición (haría retroceder la marca)
-            procesar.ejecutar(
-                ProcesarLoteInputDTO(mensajes=[a_mensaje_original(m) for m in lote], anotar_progreso=False)
-            )
+            entrada = ProcesarLoteInputDTO(mensajes=[a_mensaje_original(m) for m in lote], anotar_progreso=False)
+            bucle.run(procesar.ejecutar(entrada))
             ultimos = {m.partition(): m.offset() for m in lote}
             consumidor.commit(
                 offsets=[TopicPartition(a.topic_dlq, p, o + 1) for p, o in ultimos.items()], asynchronous=False
@@ -84,8 +85,6 @@ def reintentar(espera_maxima: float = 30) -> int:
             total += len(lote)
             pendientes -= {p for p, o in ultimos.items() if o + 1 >= finales[p]}
         return total
-    finally:
-        consumidor.close()
 
 
 def main() -> None:

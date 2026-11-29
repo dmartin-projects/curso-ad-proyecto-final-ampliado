@@ -14,14 +14,14 @@ from estadisticas.domain.bo.movimiento import Movimiento
 
 class IMovimientoCommandRepository(ABC):
     @abstractmethod
-    def guardar(self, movimiento: Movimiento) -> bool:
+    async def guardar(self, movimiento: Movimiento) -> bool:
         """Lo guarda si no existe o si su versión es más nueva que la guardada. True si lo ha guardado.
         EventoInvalidoException si la base de datos no lo puede guardar (un importe que no cabe…)."""
 
     @abstractmethod
-    def eliminar(self, movimiento_id: int, version: int) -> bool:
+    async def eliminar(self, movimiento_id: int, version: int) -> bool:
         """Lo borra si la versión guardada es más vieja que `version`, y recuerda que se borró en esa versión: un
         guardar() anterior que llegue después no lo resucita. True si lo ha borrado."""
 
     @abstractmethod
-    def vaciar(self) -> None: ...
+    async def vaciar(self) -> None: ...

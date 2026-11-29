@@ -1,6 +1,14 @@
-"""OpenTelemetry en memoria para los tests que lo miran (módulos 89 y 124)."""
+"""Lo común a todos los tests: el event loop de los tests asíncronos y OpenTelemetry en memoria para los que lo miran
+(módulos 89 y 124)."""
 
 import pytest
+
+
+@pytest.fixture
+def anyio_backend():
+    """Los tests marcados con pytest.mark.anyio, en asyncio (el event loop de uvicorn); sin esto, anyio los repetiría
+    también con trio."""
+    return "asyncio"
 
 
 class Telemetria:

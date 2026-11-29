@@ -4,19 +4,16 @@ from datetime import datetime
 
 from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
 
 from estadisticas.domain.repositories.i_progreso_command_repository import IProgresoCommandRepository
 from estadisticas.infrastructure.database.models.progreso_model import ProgresoModel
+from estadisticas.infrastructure.database.sql.repositories.i_database_repository_sql import IDatabaseRepositorySQL
 
 
-class ProgresoCommandRepositorySQL(IProgresoCommandRepository):
-    def __init__(self, sesion: Session):
-        self.sesion = sesion
-
-    def guardar(self, topic: str, particion: int, offset: int, marca: datetime) -> None:
+class ProgresoCommandRepositorySQL(IDatabaseRepositorySQL, IProgresoCommandRepository):
+    async def guardar(self, topic: str, particion: int, offset: int, marca: datetime) -> None:
         fila = insert(ProgresoModel).values(topic=topic, particion=particion, offset=offset, marca=marca)
-        self.sesion.execute(fila.on_conflict_do_update(index_elements=["topic", "particion"], set_=fila.excluded))
+        await self.sesion.execute(fila.on_conflict_do_update(index_elements=["topic", "particion"], set_=fila.excluded))
 
-    def vaciar(self) -> None:
-        self.sesion.execute(text("TRUNCATE progreso"))
+    async def vaciar(self) -> None:
+        await self.sesion.execute(text("TRUNCATE progreso"))

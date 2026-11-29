@@ -5,19 +5,22 @@
 # retorno. La usan los tres adapters de entrada:
 #
 # - la API, con Depends: `Depends(container.obtener_tendencia)`. Las funciones de los use cases de consulta piden a
-#   su vez su Session y su reloj con Depends, así que FastAPI monta el use case de cada petición (y en un test se
-#   cambia una pieza con app.dependency_overrides[container.reloj]);
+#   su vez su reloj con Depends, así que FastAPI monta el use case de cada petición (y en un test se cambia una pieza
+#   con app.dependency_overrides[container.reloj]);
 # - el consumidor de Kafka, que pide container.procesar_lote() al arrancar;
 # - el comando de reconstruir, que pide container.reconstruir_proyeccion().
 #
+# Cada use case recibe su unidad de trabajo (UnidadDeTrabajoSQL) con la lista de SUS repositories: al empezar la
+# transacción, ella les da la sesión. Nada de sesiones por petición: la transacción es del use case.
+#
 # Funciones y no un framework de DI: montar un use case cuesta microsegundos y se lee de un vistazo. En un test con
 # base de datos, una pieza se cambia con monkeypatch.setattr(container, "MovimientoCommandRepositorySQL", …).
-from collections.abc import Iterator
+from collections.abc import AsyncIterator
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from functools import lru_cache
 from typing import Annotated
 
 from fastapi import Depends
-from sqlalchemy.orm import Session
 
 from estadisticas.ajustes import ajustes
 from estadisticas.application.borrar_proyeccion_del_hogar_use_case.borrar_proyeccion_del_hogar_use_case import (
@@ -60,7 +63,6 @@ from estadisticas.domain.repositories.i_membresia_query_service import IMembresi
 from estadisticas.domain.repositories.i_progreso_query_service import IProgresoQueryService
 from estadisticas.domain.repositories.i_sesion_cerrada_query_service import ISesionCerradaQueryService
 from estadisticas.infrastructure.clock.reloj_sistema import RelojSistema
-from estadisticas.infrastructure.database import sesiones
 from estadisticas.infrastructure.database.repositories.membresia_command_repository_sql import (
     MembresiaCommandRepositorySQL,
 )
@@ -82,7 +84,8 @@ from estadisticas.infrastructure.database.repositories.sesion_cerrada_command_re
 from estadisticas.infrastructure.database.repositories.sesion_cerrada_query_service_sql import (
     SesionCerradaQueryServiceSQL,
 )
-from estadisticas.infrastructure.database.unidad_de_trabajo_sql import UnidadDeTrabajoSQL
+from estadisticas.infrastructure.database.sql.repositories.i_database_repository_sql import IDatabaseRepositorySQL
+from estadisticas.infrastructure.database.sql.unidad_de_trabajo_sql import UnidadDeTrabajoSQL
 from estadisticas.infrastructure.kafka.conexion import config_kafka
 from estadisticas.infrastructure.messaging.aparcados_kafka import AparcadosKafka
 from estadisticas.infrastructure.messaging.grupo_kafka import GrupoKafka
@@ -93,15 +96,6 @@ from estadisticas.infrastructure.telemetry.trazas_otel import TrazasOTel
 
 
 # ── Lo que viene de fuera (dependencias de FastAPI) ──
-def sesion() -> Iterator[Session]:
-    """Una sesión por petición, para los query services (solo leen)."""
-    with sesiones.sesion() as s:
-        yield s
-
-
-Sesion = Annotated[Session, Depends(sesion)]
-
-
 def reloj() -> IReloj:
     return RelojSistema(ajustes().zona_horaria)
 
@@ -132,42 +126,54 @@ def validador_de_servicio() -> ValidadorDeServicio:
 
 
 # ── Query services que usa la API fuera de un use case (permisos, salud y sesiones cerradas) ──
-def membresia_query_service(s: Sesion) -> IMembresiaQueryService:
-    return MembresiaQueryServiceSQL(s)
+@asynccontextmanager
+async def _con_su_transaccion[T: IDatabaseRepositorySQL](servicio: T) -> AsyncIterator[T]:
+    """El servicio, con una unidad de trabajo solo para él: quien lo usa la abre y la cierra con `async with`, y la
+    transacción no se queda abierta el resto de la petición."""
+    async with UnidadDeTrabajoSQL(servicio):
+        yield servicio
 
 
-def progreso_query_service(s: Sesion) -> IProgresoQueryService:
-    return ProgresoQueryServiceSQL(s)
+def membresia_query_service() -> AbstractAsyncContextManager[IMembresiaQueryService]:
+    return _con_su_transaccion(MembresiaQueryServiceSQL())
 
 
-def sesion_cerrada_query_service(s: Sesion) -> ISesionCerradaQueryService:
+def progreso_query_service() -> AbstractAsyncContextManager[IProgresoQueryService]:
+    return _con_su_transaccion(ProgresoQueryServiceSQL())
+
+
+def sesion_cerrada_query_service() -> AbstractAsyncContextManager[ISesionCerradaQueryService]:
     """Módulo 92: la autenticación rechaza los access tokens de una sesión ya cerrada en Gastos."""
-    return SesionCerradaQueryServiceSQL(s)
+    return _con_su_transaccion(SesionCerradaQueryServiceSQL())
 
 
 # ── Los use cases de consulta (la API) ──
-def obtener_tendencia(s: Sesion, r: Reloj) -> IObtenerTendenciaUseCase:
+def obtener_tendencia(r: Reloj) -> IObtenerTendenciaUseCase:
+    movimientos, progreso = MovimientoQueryServiceSQL(), ProgresoQueryServiceSQL()
     return ObtenerTendenciaUseCase(
-        movimientos=MovimientoQueryServiceSQL(s), progreso=ProgresoQueryServiceSQL(s), reloj=r
+        uow=UnidadDeTrabajoSQL(movimientos, progreso), movimientos=movimientos, progreso=progreso, reloj=r
     )
 
 
-def obtener_dias_semana(s: Sesion, r: Reloj) -> IObtenerDiasSemanaUseCase:
+def obtener_dias_semana(r: Reloj) -> IObtenerDiasSemanaUseCase:
+    movimientos, progreso = MovimientoQueryServiceSQL(), ProgresoQueryServiceSQL()
     return ObtenerDiasSemanaUseCase(
-        movimientos=MovimientoQueryServiceSQL(s), progreso=ProgresoQueryServiceSQL(s), reloj=r
+        uow=UnidadDeTrabajoSQL(movimientos, progreso), movimientos=movimientos, progreso=progreso, reloj=r
     )
 
 
-def obtener_sin_revisar(s: Sesion, r: Reloj) -> IObtenerSinRevisarUseCase:
+def obtener_sin_revisar(r: Reloj) -> IObtenerSinRevisarUseCase:
+    movimientos, progreso = MovimientoQueryServiceSQL(), ProgresoQueryServiceSQL()
     return ObtenerSinRevisarUseCase(
-        movimientos=MovimientoQueryServiceSQL(s), progreso=ProgresoQueryServiceSQL(s), reloj=r
+        uow=UnidadDeTrabajoSQL(movimientos, progreso), movimientos=movimientos, progreso=progreso, reloj=r
     )
 
 
-def obtener_resumen_informe(s: Sesion, r: Reloj) -> IObtenerResumenInformeUseCase:
+def obtener_resumen_informe(r: Reloj) -> IObtenerResumenInformeUseCase:
     """Módulo 119: para Django (el informe del día 1), por /v1/interno/."""
+    movimientos, progreso = MovimientoQueryServiceSQL(), ProgresoQueryServiceSQL()
     return ObtenerResumenInformeUseCase(
-        movimientos=MovimientoQueryServiceSQL(s), progreso=ProgresoQueryServiceSQL(s), reloj=r
+        uow=UnidadDeTrabajoSQL(movimientos, progreso), movimientos=movimientos, progreso=progreso, reloj=r
     )
 
 
@@ -178,23 +184,22 @@ def introspeccion() -> Introspeccion:
 
 
 def borrar_proyeccion_del_hogar() -> IBorrarProyeccionDelHogarUseCase:
-    """Ejercicio 1 del 119: un use case de comando que pide la API (su propia sesión: la de la unidad de trabajo)."""
-    s = sesiones.sesion()
-    return BorrarProyeccionDelHogarUseCase(
-        uow=UnidadDeTrabajoSQL(s), proyeccion=ProyeccionDelHogarCommandRepositorySQL(s)
-    )
+    """Ejercicio 1 del 119: un use case de comando que pide la API, con su unidad de trabajo, como los demás."""
+    proyeccion = ProyeccionDelHogarCommandRepositorySQL()
+    return BorrarProyeccionDelHogarUseCase(uow=UnidadDeTrabajoSQL(proyeccion), proyeccion=proyeccion)
 
 
 # ── Los use cases de comando (el consumidor y los comandos) ──
 def procesar_lote() -> IProcesarLoteUseCase:
     a = ajustes()
-    s = sesiones.sesion()  # una Session para la unidad de trabajo y los repositorios: la misma transacción
+    movimientos, membresias = MovimientoCommandRepositorySQL(), MembresiaCommandRepositorySQL()
+    progreso, sesiones = ProgresoCommandRepositorySQL(), SesionCerradaCommandRepositorySQL()
     return ProcesarLoteUseCase(
-        uow=UnidadDeTrabajoSQL(s),
-        movimientos=MovimientoCommandRepositorySQL(s),
-        membresias=MembresiaCommandRepositorySQL(s),
-        progreso=ProgresoCommandRepositorySQL(s),
-        sesiones=SesionCerradaCommandRepositorySQL(s),
+        uow=UnidadDeTrabajoSQL(movimientos, membresias, progreso, sesiones),  # todos, en la misma transacción
+        movimientos=movimientos,
+        membresias=membresias,
+        progreso=progreso,
+        sesiones=sesiones,
         aparcados=AparcadosKafka(config_kafka(a), a.topic_dlq),  # módulo 121: su usuario, que puede escribir en su DLQ
         trazas=TrazasOTel(),
         topics={
@@ -207,11 +212,12 @@ def procesar_lote() -> IProcesarLoteUseCase:
 
 def reconstruir_proyeccion() -> IReconstruirProyeccionUseCase:
     a = ajustes()
-    s = sesiones.sesion()
+    movimientos, membresias = MovimientoCommandRepositorySQL(), MembresiaCommandRepositorySQL()
+    progreso = ProgresoCommandRepositorySQL()
     return ReconstruirProyeccionUseCase(
         grupo=GrupoKafka(config_kafka(a), a.kafka_grupo),
-        uow=UnidadDeTrabajoSQL(s),
-        movimientos=MovimientoCommandRepositorySQL(s),
-        membresias=MembresiaCommandRepositorySQL(s),
-        progreso=ProgresoCommandRepositorySQL(s),
+        uow=UnidadDeTrabajoSQL(movimientos, membresias, progreso),
+        movimientos=movimientos,
+        membresias=membresias,
+        progreso=progreso,
     )

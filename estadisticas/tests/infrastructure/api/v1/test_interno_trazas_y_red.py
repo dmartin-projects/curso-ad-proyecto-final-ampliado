@@ -23,7 +23,8 @@ def cliente(telemetria):
     app = crear_app_interna()
     app.dependency_overrides[cliente_con_certificado] = lambda: "gastos-backend"
     app.dependency_overrides[container.reloj] = lambda: RelojFake(date(2026, 11, 1))
-    return TestClient(app)
+    with TestClient(app) as c:  # con el lifespan: el motor asíncrono
+        yield c
 
 
 def get(cliente, token=None, hogar=1):

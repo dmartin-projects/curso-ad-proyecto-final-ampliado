@@ -5,5 +5,5 @@ from abc import ABC, abstractmethod
 
 class IProyeccionDelHogarCommandRepository(ABC):
     @abstractmethod
-    def borrar(self, hogar_id: int) -> tuple[int, int]:
+    async def borrar(self, hogar_id: int) -> tuple[int, int]:
         """Borra sus movimientos y sus membresías de la proyección. Devuelve cuántos de cada uno."""

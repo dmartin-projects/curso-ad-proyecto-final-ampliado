@@ -37,7 +37,7 @@ logger = logging.getLogger("estadisticas.auditoria")
 
 
 @router.get("/hogares/{hogar_id}/resumen-informe", response_model=ResumenInforme)
-def resumen_informe(
+async def resumen_informe(
     hogar_id: int,
     mes: str,
     acceso: Annotated[Acceso, Depends(acceso_al_resumen)],
@@ -54,16 +54,16 @@ def resumen_informe(
         acceso.jti,
         extra={"client_id": acceso.client_id, "hogar_id": hogar_id, "usuario_id": acceso.persona},
     )
-    dto = caso.ejecutar(ObtenerResumenInformeInputDTO(hogar_id=hogar_id, mes=mes))
+    dto = await caso.ejecutar(ObtenerResumenInformeInputDTO(hogar_id=hogar_id, mes=mes))
     return ResumenInforme.model_validate(dto, from_attributes=True)
 
 
 @router.delete("/hogares/{hogar_id}/proyeccion", response_model=ProyeccionBorrada)
-def borrar_proyeccion(
+async def borrar_proyeccion(
     hogar_id: int,
     servicio: Annotated[Servicio, Depends(servicio_con_introspeccion("estadisticas:purgar"))],
     caso: Annotated[IBorrarProyeccionDelHogarUseCase, Depends(container.borrar_proyeccion_del_hogar)],
 ) -> ProyeccionBorrada:
     """Ejercicio 1 del 119: borra todo lo de un hogar. De alto riesgo: el token, además, por introspección."""
-    dto = caso.ejecutar(BorrarProyeccionDelHogarInputDTO(hogar_id=hogar_id, pedido_por=servicio.client_id))
+    dto = await caso.ejecutar(BorrarProyeccionDelHogarInputDTO(hogar_id=hogar_id, pedido_por=servicio.client_id))
     return ProyeccionBorrada.model_validate(dto, from_attributes=True)

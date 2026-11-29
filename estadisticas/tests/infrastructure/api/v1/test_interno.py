@@ -19,6 +19,13 @@ from tests.infrastructure.conftest import _par_de_claves
 cliente = TestClient(app)
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _ciclo_de_vida():
+    """`with cliente`: arranca el lifespan (el motor asíncrono) y usa UN event loop para todas las peticiones."""
+    with cliente:
+        yield
+
+
 @pytest.fixture(autouse=True)
 def conectado_con_el_certificado_de_gastos_backend():
     """El listener interno (módulo 120), sin su TLS: el TestClient no hace handshake. El mTLS, en test_mtls.py."""

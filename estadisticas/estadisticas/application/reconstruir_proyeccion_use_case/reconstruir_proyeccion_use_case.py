@@ -4,6 +4,7 @@
 # Para cuando cambias cómo se calcula algo (una columna nueva, un cálculo distinto) o pierdes la base de datos: se
 # olvida hasta dónde había leído el grupo y se vacían las tablas. Al arrancar, el consumidor relee los topics
 # compactados desde el principio y la base de datos queda igual que si hubiera escuchado desde el primer día.
+from estadisticas.application.decorators.with_transaction import with_transaction
 from estadisticas.application.ports.i_grupo_de_consumidores import IGrupoDeConsumidores
 from estadisticas.application.ports.i_unidad_de_trabajo import IUnidadDeTrabajo
 from estadisticas.application.reconstruir_proyeccion_use_case.i_reconstruir_proyeccion_use_case import (
@@ -30,10 +31,13 @@ class ReconstruirProyeccionUseCase(IReconstruirProyeccionUseCase):
         self.membresias = membresias
         self.progreso = progreso
 
-    def ejecutar(self) -> None:
+    async def ejecutar(self) -> None:
         # PRIMERO el grupo: si hay un consumidor conectado, ConsumidorActivoException y la base de datos ni se toca
         self.grupo.olvidar()
-        with self.uow:
-            self.movimientos.vaciar()
-            self.membresias.vaciar()
-            self.progreso.vaciar()
+        await self._vaciar()
+
+    @with_transaction
+    async def _vaciar(self) -> None:
+        await self.movimientos.vaciar()
+        await self.membresias.vaciar()
+        await self.progreso.vaciar()

@@ -7,10 +7,20 @@ relee los topics desde el principio.
 """
 
 import argparse
+import asyncio
 import sys
 
 from estadisticas.domain.exceptions.consumidor_activo_exception import ConsumidorActivoException
 from estadisticas.infrastructure import container
+from estadisticas.infrastructure.database.sql import sqlalchemy_setup
+
+
+async def reconstruir() -> None:
+    sqlalchemy_setup.iniciar()
+    try:
+        await container.reconstruir_proyeccion().ejecutar()
+    finally:
+        await sqlalchemy_setup.cerrar()
 
 
 def main() -> None:
@@ -19,7 +29,7 @@ def main() -> None:
     if not p.parse_args().si:
         sys.exit("Vacía la base de datos del servicio. Para hacerlo: --si")
     try:
-        container.reconstruir_proyeccion().ejecutar()
+        asyncio.run(reconstruir())
     except ConsumidorActivoException as e:
         sys.exit(str(e))
     print("Hecho. Arranca el consumidor: leerá los topics desde el principio.")

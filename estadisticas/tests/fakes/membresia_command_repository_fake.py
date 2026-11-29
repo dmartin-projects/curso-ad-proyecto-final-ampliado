@@ -9,7 +9,7 @@ class MembresiaCommandRepositoryFake(IMembresiaCommandRepository):
     def __init__(self, memoria: Memoria):
         self.memoria = memoria
 
-    def guardar(self, membresia: Membresia) -> bool:
+    async def guardar(self, membresia: Membresia) -> bool:
         clave = (membresia.hogar_id, membresia.usuario_id)
         actual = self.memoria.membresias.get(clave)
         if actual is not None and actual.version >= membresia.version:
@@ -19,7 +19,7 @@ class MembresiaCommandRepositoryFake(IMembresiaCommandRepository):
         self.memoria.membresias[clave] = membresia
         return True
 
-    def eliminar(self, hogar_id: int, usuario_id: int, version: int) -> bool:
+    async def eliminar(self, hogar_id: int, usuario_id: int, version: int) -> bool:
         clave = ("membresia", (hogar_id, usuario_id))
         self.memoria.borrados[clave] = max(self.memoria.borrados.get(clave, 0), version)
         actual = self.memoria.membresias.get((hogar_id, usuario_id))
@@ -28,6 +28,6 @@ class MembresiaCommandRepositoryFake(IMembresiaCommandRepository):
         del self.memoria.membresias[(hogar_id, usuario_id)]
         return True
 
-    def vaciar(self) -> None:
+    async def vaciar(self) -> None:
         self.memoria.membresias.clear()
         self.memoria.borrados = {k: v for k, v in self.memoria.borrados.items() if k[0] != "membresia"}

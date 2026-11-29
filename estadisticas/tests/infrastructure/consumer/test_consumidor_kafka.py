@@ -1,6 +1,7 @@
 """El consumidor contra un Kafka de verdad (módulos 85, 89 y 121): orden, offsets, fallos y reconstrucción, con SASL_SSL
 y con las ACLs del usuario de estadísticas."""
 
+import asyncio
 import json
 import threading
 import time
@@ -11,13 +12,14 @@ from sqlalchemy import func, select
 
 from estadisticas.ajustes import ajustes
 from estadisticas.infrastructure import container
+from estadisticas.infrastructure.cli import reconstruir_cli
 from estadisticas.infrastructure.consumer import consumidor_kafka
 from estadisticas.infrastructure.database.models.movimiento_model import MovimientoModel
 from estadisticas.infrastructure.database.models.progreso_model import ProgresoModel
 from estadisticas.infrastructure.database.repositories.movimiento_command_repository_sql import (
     MovimientoCommandRepositorySQL,
 )
-from estadisticas.infrastructure.database.sesiones import sesion
+from estadisticas.infrastructure.database.sql.sqlalchemy_setup import sesion
 from tests.infrastructure import broker_kafka
 
 # Módulo 121: lo que hacen los tests "desde fuera" (publicar los eventos, leer la DLQ, mirar el grupo) va con el admin;
@@ -133,7 +135,7 @@ def test_reconstruir_desde_el_principio(topics, monkeypatch):
         assert esperar(lambda: len(filas()) == 5)
     finally:
         parar()
-    container.reconstruir_proyeccion().ejecutar()  # borra el grupo y vacía las tablas: al arrancar, lee desde el 0
+    asyncio.run(reconstruir_cli.reconstruir())  # borra el grupo y vacía las tablas: al arrancar, lee desde el 0
     assert filas() == {}
     parar = en_marcha()
     try:
@@ -221,7 +223,7 @@ def test_una_clave_o_una_cabecera_que_no_son_utf8_se_aparcan(topics):
 def test_reconstruir_recupera_revisado(topics):
     from sqlalchemy import text, update
 
-    from estadisticas.infrastructure.database.sesiones import motor
+    from estadisticas.infrastructure.database.sql.sqlalchemy_setup import motor
 
     def evento(pk, revisado, version):
         return json.dumps({"id": pk, "hogar_id": 1, "cuenta_id": 1, "fecha": "2026-10-01", "importe": "-1.00",
@@ -255,7 +257,7 @@ def test_reconstruir_recupera_revisado(topics):
         s.execute(update(MovimientoModel).values(revisado=True))
     assert sin_revisar() == 0  # mal: los mensajes decían otra cosa
 
-    container.reconstruir_proyeccion().ejecutar()
+    asyncio.run(reconstruir_cli.reconstruir())
     parar = en_marcha()
     try:
         assert esperar(lambda: len(filas()) == 4 and sin_revisar() == 2)  # releídos desde el offset 0

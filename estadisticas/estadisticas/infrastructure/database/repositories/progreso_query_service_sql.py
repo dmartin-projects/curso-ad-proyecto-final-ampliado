@@ -3,15 +3,12 @@
 from datetime import datetime
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
 
 from estadisticas.domain.repositories.i_progreso_query_service import IProgresoQueryService
 from estadisticas.infrastructure.database.models.progreso_model import ProgresoModel
+from estadisticas.infrastructure.database.sql.repositories.i_database_repository_sql import IDatabaseRepositorySQL
 
 
-class ProgresoQueryServiceSQL(IProgresoQueryService):
-    def __init__(self, sesion: Session):
-        self.sesion = sesion
-
-    def ultimo_evento(self) -> datetime | None:
-        return self.sesion.scalar(select(func.max(ProgresoModel.marca)))
+class ProgresoQueryServiceSQL(IDatabaseRepositorySQL, IProgresoQueryService):
+    async def ultimo_evento(self) -> datetime | None:
+        return await self.sesion.scalar(select(func.max(ProgresoModel.marca)))

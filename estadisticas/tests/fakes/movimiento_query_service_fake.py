@@ -14,14 +14,14 @@ class MovimientoQueryServiceFake(IMovimientoQueryService):
         self.por_dia = por_dia or {}
         self.consultas = []  # las PeriodoDelHogarQuery que ha recibido
 
-    def tendencia(self, query):
+    async def tendencia(self, query):
         self.consultas.append(query)
         return []
 
-    def gasto_por_dia_de_la_semana(self, query):
+    async def gasto_por_dia_de_la_semana(self, query):
         self.consultas.append(query)
         return self.por_dia
 
-    def sin_revisar(self, query):
+    async def sin_revisar(self, query):
         self.consultas.append(query)
         return []

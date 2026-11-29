@@ -10,8 +10,8 @@ class ProgresoCommandRepositoryFake(IProgresoCommandRepository):
     def __init__(self, memoria: Memoria):
         self.memoria = memoria
 
-    def guardar(self, topic: str, particion: int, offset: int, marca: datetime) -> None:
+    async def guardar(self, topic: str, particion: int, offset: int, marca: datetime) -> None:
         self.memoria.progreso[(topic, particion)] = (offset, marca)
 
-    def vaciar(self) -> None:
+    async def vaciar(self) -> None:
         self.memoria.progreso.clear()

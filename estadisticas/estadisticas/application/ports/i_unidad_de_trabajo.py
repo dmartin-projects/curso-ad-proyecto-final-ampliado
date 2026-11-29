@@ -1,17 +1,21 @@
 # estadisticas/application/ports/i_unidad_de_trabajo.py — la transacción del use case (módulo 89)
+#
+# Qué operaciones van juntas lo decide la aplicación; cómo se hace una transacción (SQLAlchemy, una ContextVar, un
+# pool) es de infraestructura (infrastructure/database/sql/unidad_de_trabajo_sql.py).
 from abc import ABC, abstractmethod
-from contextlib import AbstractContextManager
+from contextlib import AbstractAsyncContextManager
 
 
 class IUnidadDeTrabajo(ABC):
-    """`with self.uow:` todo lo que pasa dentro se confirma junto o no se confirma."""
+    """`async with uow:` todo lo de dentro se confirma junto o no se confirma. Si ya hay una transacción abierta (una
+    unidad de trabajo dentro de otra), se une a ella: la confirma la de fuera."""
 
     @abstractmethod
-    def __enter__(self) -> object: ...
+    async def __aenter__(self) -> "IUnidadDeTrabajo": ...
 
     @abstractmethod
-    def __exit__(self, *excepcion) -> bool | None: ...
+    async def __aexit__(self, *excepcion) -> None: ...
 
     @abstractmethod
-    def savepoint(self) -> AbstractContextManager:
+    def savepoint(self) -> AbstractAsyncContextManager:
         """Una transacción dentro de la transacción: si falla lo de dentro, se deshace solo eso."""

@@ -15,12 +15,19 @@ from sqlalchemy import func, select
 from estadisticas.infrastructure import container
 from estadisticas.infrastructure.api.dependencies.cliente_con_certificado import cliente_con_certificado
 from estadisticas.infrastructure.database.models.movimiento_model import MovimientoModel
-from estadisticas.infrastructure.database.sesiones import sesion
+from estadisticas.infrastructure.database.sql.sqlalchemy_setup import sesion
 from estadisticas.infrastructure.security.introspeccion import Introspeccion, IntrospeccionNoDisponible
 from estadisticas.interno import app
 from tests.infrastructure.api.v1.test_api import miembro, movimiento
 
 cliente = TestClient(app)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _ciclo_de_vida():
+    """`with cliente`: arranca el lifespan (el motor asíncrono) y usa UN event loop para todas las peticiones."""
+    with cliente:
+        yield
 
 
 @pytest.fixture(autouse=True)

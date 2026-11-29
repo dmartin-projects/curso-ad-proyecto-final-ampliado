@@ -10,7 +10,7 @@ class SesionCerradaCommandRepositoryFake(ISesionCerradaCommandRepository):
     def __init__(self, memoria: Memoria):
         self.memoria = memoria
 
-    def guardar(self, sid: str, hasta: datetime) -> bool:
+    async def guardar(self, sid: str, hasta: datetime) -> bool:
         actual = self.memoria.sesiones_cerradas.get(sid)
         self.memoria.sesiones_cerradas[sid] = max(actual, hasta) if actual else hasta
         return True

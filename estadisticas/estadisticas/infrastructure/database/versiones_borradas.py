@@ -4,19 +4,19 @@
 # el INSERT de guardar, en la MISMA sentencia (INSERT … SELECT … WHERE NOT EXISTS), sin leer y luego escribir.
 from sqlalchemy import ColumnElement, delete, exists, func
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from estadisticas.infrastructure.database.guardado import ejecutar_escritura
 from estadisticas.infrastructure.database.models.version_borrada_model import VersionBorradaModel as V
 
 
-def anotar(sesion: Session, entidad: str, clave: str, version: int) -> None:
+async def anotar(sesion: AsyncSession, entidad: str, clave: str, version: int) -> None:
     """El tombstone, con su versión (si llegan dos, se queda la mayor)."""
     sentencia = insert(V).values(entidad=entidad, clave=clave, version=version)
     sentencia = sentencia.on_conflict_do_update(
         index_elements=[V.entidad, V.clave], set_={"version": func.greatest(V.version, sentencia.excluded.version)}
     )
-    ejecutar_escritura(sesion, sentencia)
+    await ejecutar_escritura(sesion, sentencia)
 
 
 def sin_borrar_despues(entidad: str, clave: str, version: int) -> ColumnElement[bool]:
@@ -24,5 +24,5 @@ def sin_borrar_despues(entidad: str, clave: str, version: int) -> ColumnElement[
     return ~exists().where(V.entidad == entidad, V.clave == clave, V.version >= version)
 
 
-def vaciar(sesion: Session, entidad: str) -> None:
-    sesion.execute(delete(V).where(V.entidad == entidad))
+async def vaciar(sesion: AsyncSession, entidad: str) -> None:
+    await sesion.execute(delete(V).where(V.entidad == entidad))

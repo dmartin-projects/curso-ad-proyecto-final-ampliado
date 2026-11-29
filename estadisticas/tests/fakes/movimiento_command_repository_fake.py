@@ -16,7 +16,7 @@ class MovimientoCommandRepositoryFake(IMovimientoCommandRepository):
     def __init__(self, memoria: Memoria):
         self.memoria = memoria
 
-    def guardar(self, movimiento: Movimiento) -> bool:
+    async def guardar(self, movimiento: Movimiento) -> bool:
         if abs(movimiento.importe) >= CABE:
             raise EventoInvalidoException(ValueError("numeric field overflow"))
         actual = self.memoria.movimientos.get(movimiento.id)
@@ -27,7 +27,7 @@ class MovimientoCommandRepositoryFake(IMovimientoCommandRepository):
         self.memoria.movimientos[movimiento.id] = movimiento
         return True
 
-    def eliminar(self, movimiento_id: int, version: int) -> bool:
+    async def eliminar(self, movimiento_id: int, version: int) -> bool:
         clave = ("movimiento", movimiento_id)
         self.memoria.borrados[clave] = max(self.memoria.borrados.get(clave, 0), version)
         actual = self.memoria.movimientos.get(movimiento_id)
@@ -36,6 +36,6 @@ class MovimientoCommandRepositoryFake(IMovimientoCommandRepository):
         del self.memoria.movimientos[movimiento_id]
         return True
 
-    def vaciar(self) -> None:
+    async def vaciar(self) -> None:
         self.memoria.movimientos.clear()
         self.memoria.borrados = {k: v for k, v in self.memoria.borrados.items() if k[0] != "movimiento"}

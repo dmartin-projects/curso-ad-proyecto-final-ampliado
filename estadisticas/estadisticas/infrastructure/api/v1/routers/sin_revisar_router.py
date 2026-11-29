@@ -19,12 +19,12 @@ router = APIRouter()
 
 
 @router.get("/hogares/{hogar_id}/sin-revisar", response_model=SinRevisar)
-def sin_revisar(
+async def sin_revisar(
     hogar_id: Hogar,
     caso: Annotated[IObtenerSinRevisarUseCase, Depends(container.obtener_sin_revisar)],
     meses: Meses = 6,
     hasta: str | None = None,
 ) -> SinRevisar:
     """Cuántos movimientos (y cuánto gasto) quedan por revisar, mes a mes: lo que trajo la IA o el banco."""
-    dto = caso.ejecutar(ObtenerSinRevisarInputDTO(hogar_id=hogar_id, meses=meses, hasta=hasta))
+    dto = await caso.ejecutar(ObtenerSinRevisarInputDTO(hogar_id=hogar_id, meses=meses, hasta=hasta))
     return SinRevisar.model_validate(dto, from_attributes=True)

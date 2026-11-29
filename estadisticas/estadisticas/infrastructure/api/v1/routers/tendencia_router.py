@@ -21,12 +21,12 @@ router = APIRouter()
 
 
 @router.get("/hogares/{hogar_id}/tendencia", response_model=Tendencia)
-def tendencia(
+async def tendencia(
     hogar_id: Hogar,
     caso: Annotated[IObtenerTendenciaUseCase, Depends(container.obtener_tendencia)],
     meses: Meses = 12,
     hasta: str | None = None,
 ) -> Tendencia:
     """Gastos, ingresos y ahorro de los últimos `meses` (incluido el de `hasta`, por defecto el actual)."""
-    dto = caso.ejecutar(ObtenerTendenciaInputDTO(hogar_id=hogar_id, meses=meses, hasta=hasta))
+    dto = await caso.ejecutar(ObtenerTendenciaInputDTO(hogar_id=hogar_id, meses=meses, hasta=hasta))
     return Tendencia.model_validate(dto, from_attributes=True)

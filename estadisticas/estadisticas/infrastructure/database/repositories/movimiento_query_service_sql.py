@@ -6,7 +6,6 @@
 from decimal import Decimal
 
 from sqlalchemy import Integer, case, cast, extract, func, select
-from sqlalchemy.orm import Session
 
 from estadisticas.domain.read_models.mes_de_tendencia import MesDeTendencia
 from estadisticas.domain.read_models.mes_sin_revisar import MesSinRevisar
@@ -14,6 +13,7 @@ from estadisticas.domain.repositories.i_movimiento_query_service import IMovimie
 from estadisticas.domain.repositories.queries.periodo_del_hogar_query import PeriodoDelHogarQuery
 from estadisticas.domain.vo.mes import Mes
 from estadisticas.infrastructure.database.models.movimiento_model import MovimientoModel
+from estadisticas.infrastructure.database.sql.repositories.i_database_repository_sql import IDatabaseRepositorySQL
 
 _mes = func.date_trunc("month", MovimientoModel.fecha).label("mes")
 _gastos = func.coalesce(func.sum(case((MovimientoModel.importe < 0, -MovimientoModel.importe), else_=0)), 0)
@@ -27,13 +27,11 @@ def _en_periodo(query: PeriodoDelHogarQuery):
     )
 
 
-class MovimientoQueryServiceSQL(IMovimientoQueryService):
-    def __init__(self, sesion: Session):
-        self.sesion = sesion
-
-    def tendencia(self, query: PeriodoDelHogarQuery) -> list[MesDeTendencia]:
+class MovimientoQueryServiceSQL(IDatabaseRepositorySQL, IMovimientoQueryService):
+    async def tendencia(self, query: PeriodoDelHogarQuery) -> list[MesDeTendencia]:
         ingresos = func.coalesce(func.sum(case((MovimientoModel.importe > 0, MovimientoModel.importe), else_=0)), 0)
-        filas = self.sesion.execute(select(_mes, _gastos, ingresos).where(*_en_periodo(query)).group_by(_mes)).all()
+        consulta = select(_mes, _gastos, ingresos).where(*_en_periodo(query)).group_by(_mes)
+        filas = (await self.sesion.execute(consulta)).all()
         por_mes = {Mes.de(f.mes): (Decimal(f[1]), Decimal(f[2])) for f in filas}
         meses = []
         for m in query.periodo.meses():  # todos los meses, también los que no tienen movimientos (para el gráfico)
@@ -41,22 +39,22 @@ class MovimientoQueryServiceSQL(IMovimientoQueryService):
             meses.append(MesDeTendencia(mes=str(m), gastos=gastos, ingresos=ingresos, ahorro=ingresos - gastos))
         return meses
 
-    def gasto_por_dia_de_la_semana(self, query: PeriodoDelHogarQuery) -> dict[int, Decimal]:
+    async def gasto_por_dia_de_la_semana(self, query: PeriodoDelHogarQuery) -> dict[int, Decimal]:
         dia = cast(extract("isodow", MovimientoModel.fecha), Integer).label("dia")
-        return dict(
-            self.sesion.execute(
-                select(dia, func.sum(-MovimientoModel.importe))
-                .where(*_en_periodo(query), MovimientoModel.importe < 0)
-                .group_by(dia)
-            ).all()
+        consulta = (
+            select(dia, func.sum(-MovimientoModel.importe))
+            .where(*_en_periodo(query), MovimientoModel.importe < 0)
+            .group_by(dia)
         )
+        return dict((await self.sesion.execute(consulta)).all())
 
-    def sin_revisar(self, query: PeriodoDelHogarQuery) -> list[MesSinRevisar]:
-        filas = self.sesion.execute(
+    async def sin_revisar(self, query: PeriodoDelHogarQuery) -> list[MesSinRevisar]:
+        consulta = (
             select(_mes, func.count(), _gastos)
             .where(*_en_periodo(query), MovimientoModel.revisado.is_(False))
             .group_by(_mes)
-        ).all()
+        )
+        filas = (await self.sesion.execute(consulta)).all()
         por_mes = {Mes.de(f.mes): (f[1], Decimal(f[2])) for f in filas}
         meses = []
         for m in query.periodo.meses():

@@ -4,5 +4,5 @@ from abc import ABC, abstractmethod
 
 class ISesionCerradaQueryService(ABC):
     @abstractmethod
-    def cerrada(self, sid: str) -> bool:
+    async def cerrada(self, sid: str) -> bool:
         """¿Se ha cerrado esa sesión y sus access tokens pueden seguir vivos?"""

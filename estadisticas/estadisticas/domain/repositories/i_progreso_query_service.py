@@ -5,5 +5,5 @@ from datetime import datetime
 
 class IProgresoQueryService(ABC):
     @abstractmethod
-    def ultimo_evento(self) -> datetime | None:
+    async def ultimo_evento(self) -> datetime | None:
         """Cuándo se publicó el último cambio que ya está aplicado (None si no hay ninguno)."""

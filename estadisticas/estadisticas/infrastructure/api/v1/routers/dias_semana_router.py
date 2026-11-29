@@ -19,12 +19,12 @@ router = APIRouter()
 
 
 @router.get("/hogares/{hogar_id}/dias-semana", response_model=DiasSemana)
-def dias_semana(
+async def dias_semana(
     hogar_id: Hogar,
     caso: Annotated[IObtenerDiasSemanaUseCase, Depends(container.obtener_dias_semana)],
     meses: Meses = 6,
     hasta: str | None = None,
 ) -> DiasSemana:
     """Cuánto se gasta de media cada día de la semana: total de ese día ÷ cuántos hubo en el periodo."""
-    dto = caso.ejecutar(ObtenerDiasSemanaInputDTO(hogar_id=hogar_id, meses=meses, hasta=hasta))
+    dto = await caso.ejecutar(ObtenerDiasSemanaInputDTO(hogar_id=hogar_id, meses=meses, hasta=hasta))
     return DiasSemana.model_validate(dto, from_attributes=True)

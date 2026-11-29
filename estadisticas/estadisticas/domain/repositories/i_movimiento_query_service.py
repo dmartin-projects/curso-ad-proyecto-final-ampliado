@@ -12,13 +12,13 @@ from estadisticas.domain.repositories.queries.periodo_del_hogar_query import Per
 
 class IMovimientoQueryService(ABC):
     @abstractmethod
-    def tendencia(self, query: PeriodoDelHogarQuery) -> list[MesDeTendencia]:
+    async def tendencia(self, query: PeriodoDelHogarQuery) -> list[MesDeTendencia]:
         """Gastos, ingresos y ahorro de cada mes del periodo, también de los que no tienen movimientos."""
 
     @abstractmethod
-    def gasto_por_dia_de_la_semana(self, query: PeriodoDelHogarQuery) -> dict[int, Decimal]:
+    async def gasto_por_dia_de_la_semana(self, query: PeriodoDelHogarQuery) -> dict[int, Decimal]:
         """{1: lo gastado en lunes, …}: solo los días con gastos."""
 
     @abstractmethod
-    def sin_revisar(self, query: PeriodoDelHogarQuery) -> list[MesSinRevisar]:
+    async def sin_revisar(self, query: PeriodoDelHogarQuery) -> list[MesSinRevisar]:
         """Cuántos movimientos sin revisar (y cuánto gasto) hay en cada mes del periodo."""

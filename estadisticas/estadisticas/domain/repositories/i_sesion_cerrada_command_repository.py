@@ -5,5 +5,5 @@ from datetime import datetime
 
 class ISesionCerradaCommandRepository(ABC):
     @abstractmethod
-    def guardar(self, sid: str, hasta: datetime) -> bool:
+    async def guardar(self, sid: str, hasta: datetime) -> bool:
         """Recuerda la sesión cerrada hasta `hasta`; de paso, olvida las que ya no hace falta recordar."""

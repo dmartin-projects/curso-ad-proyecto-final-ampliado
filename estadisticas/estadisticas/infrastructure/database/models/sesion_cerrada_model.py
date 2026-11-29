@@ -4,7 +4,7 @@ from datetime import datetime
 from sqlalchemy import DateTime, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from estadisticas.infrastructure.database.models.base import Base
+from estadisticas.infrastructure.database.sql.base import Base
 
 
 class SesionCerradaModel(Base):

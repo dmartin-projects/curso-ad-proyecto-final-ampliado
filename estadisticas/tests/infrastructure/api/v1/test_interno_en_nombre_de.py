@@ -14,17 +14,23 @@ from fastapi.testclient import TestClient
 from estadisticas.infrastructure import container
 from estadisticas.infrastructure.api.dependencies.cliente_con_certificado import cliente_con_certificado
 from estadisticas.infrastructure.api.dependencies.servicio_actual import servicio_con
-from estadisticas.infrastructure.database.repositories.sesion_cerrada_command_repository_sql import (
-    SesionCerradaCommandRepositorySQL,
-)
-from estadisticas.infrastructure.database.sesiones import sesion
-from estadisticas.infrastructure.database.unidad_de_trabajo_sql import UnidadDeTrabajoSQL
+from estadisticas.infrastructure.database.models.sesion_cerrada_model import SesionCerradaModel
+from estadisticas.infrastructure.database.sql.sqlalchemy_setup import sesion
 from estadisticas.infrastructure.security.token_de_servicio import Servicio
 from estadisticas.interno import app
 from tests.fakes.reloj_fake import RelojFake
 from tests.infrastructure.api.v1.test_api import miembro, movimiento
 
 cliente = TestClient(app)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _ciclo_de_vida():
+    """`with cliente`: arranca el lifespan (el motor asíncrono) y usa UN event loop para todas las peticiones."""
+    with cliente:
+        yield
+
+
 URL = "/estadisticas/v1/interno/hogares/{hogar}/resumen-informe"
 ANA, LUIS = 5, 6
 
@@ -106,9 +112,8 @@ def test_act_anidado_solo_cuenta_el_de_fuera(en_nombre_de, caplog):
 def test_una_sesion_cerrada_corta_tambien_lo_intercambiado(en_nombre_de):
     miembro(ANA)
     assert get(en_nombre_de(ANA, sid="sesion-1")).status_code == 200
-    s = sesion()
-    with UnidadDeTrabajoSQL(s):  # lo que guarda el consumidor al leer gastos.sesiones
-        SesionCerradaCommandRepositorySQL(s).guardar("sesion-1", datetime.now(UTC) + timedelta(minutes=10))
+    with sesion() as s, s.begin():  # lo que guarda el consumidor al leer gastos.sesiones (con la Session síncrona)
+        s.add(SesionCerradaModel(sid="sesion-1", hasta=datetime.now(UTC) + timedelta(minutes=10)))
     r = get(en_nombre_de(ANA, sid="sesion-1"))
     assert r.status_code == 401 and r.headers["WWW-Authenticate"] == 'Bearer error="invalid_token"'
     assert get(en_nombre_de(ANA, sid="sesion-2")).status_code == 200  # las demás sesiones, igual

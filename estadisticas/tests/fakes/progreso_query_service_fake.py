@@ -7,5 +7,5 @@ class ProgresoQueryServiceFake(IProgresoQueryService):
     def __init__(self, ultimo=None):
         self._ultimo = ultimo
 
-    def ultimo_evento(self):
+    async def ultimo_evento(self):
         return self._ultimo

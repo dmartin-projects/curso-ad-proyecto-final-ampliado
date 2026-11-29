@@ -17,7 +17,7 @@ dependencies = [
     "psycopg[binary,pool]>=3.3.6",
     "pydantic-settings>=2.16.1",
     "pyjwt[crypto]>=2.15.1",  # RS256: la firma la comprueba cryptography
-    "sqlalchemy>=2.1",
+    "sqlalchemy[asyncio]>=2.1",  # [asyncio]: greenlet, que necesita el motor asíncrono
     "uvicorn[standard]>=0.54.0",
 ]
 
@@ -49,10 +49,11 @@ include_external_packages = true # para poder prohibir fastapi, sqlalchemy, conf
 
 [[tool.importlinter.contracts]]
 id = "nucleo-sin-frameworks"
-name = "El dominio y la aplicación no conocen FastAPI, SQLAlchemy, Kafka, OpenTelemetry ni la configuración"
+name = "El dominio y la aplicación no conocen la infraestructura, FastAPI, SQLAlchemy, Kafka, OpenTelemetry ni la configuración"
 type = "forbidden"
 source_modules = ["estadisticas.domain", "estadisticas.application"]
 forbidden_modules = [
+    "estadisticas.infrastructure", # también lo dicen las capas; aquí, con nombre: la transacción llega por un port
     "fastapi",
     "starlette",
     "sqlalchemy",

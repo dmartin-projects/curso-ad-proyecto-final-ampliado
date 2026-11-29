@@ -8,34 +8,42 @@ import pytest
 from fastapi.testclient import TestClient
 
 from estadisticas.api import app
-from estadisticas.domain.bo.membresia import Membresia
-from estadisticas.domain.bo.movimiento import Movimiento
 from estadisticas.infrastructure import container
-from estadisticas.infrastructure.database.repositories.membresia_command_repository_sql import (
-    MembresiaCommandRepositorySQL,
-)
-from estadisticas.infrastructure.database.repositories.movimiento_command_repository_sql import (
-    MovimientoCommandRepositorySQL,
-)
-from estadisticas.infrastructure.database.sesiones import sesion
-from estadisticas.infrastructure.database.unidad_de_trabajo_sql import UnidadDeTrabajoSQL
+from estadisticas.infrastructure.database.models.membresia_model import MembresiaModel
+from estadisticas.infrastructure.database.models.movimiento_model import MovimientoModel
+from estadisticas.infrastructure.database.models.sesion_cerrada_model import SesionCerradaModel
+from estadisticas.infrastructure.database.sql.sqlalchemy_setup import sesion
 from tests.fakes.reloj_fake import RelojFake
 
 cliente = TestClient(app)
 URL = "/estadisticas/v1/hogares/1"
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _ciclo_de_vida():
+    """`with cliente`: arranca el lifespan (el motor asíncrono) y usa UN event loop para todas las peticiones."""
+    with cliente:
+        yield
+
+
+# Los datos, con la Session síncrona: la API y su motor asíncrono viven en el hilo del TestClient
 def miembro(usuario_id=5, hogar_id=1):
-    s = sesion()
-    with UnidadDeTrabajoSQL(s):
-        MembresiaCommandRepositorySQL(s).guardar(Membresia(hogar_id, usuario_id, "lector", version=1))
+    with sesion() as s, s.begin():
+        s.add(MembresiaModel(hogar_id=hogar_id, usuario_id=usuario_id, rol="lector", version=1))
 
 
 def movimiento(pk, fecha, importe, hogar_id=1, revisado=True):
-    s = sesion()
-    with UnidadDeTrabajoSQL(s):
-        MovimientoCommandRepositorySQL(s).guardar(
-            Movimiento(pk, hogar_id, 1, date.fromisoformat(fecha), Decimal(importe), None, None, "manual", revisado, 1)
+    datos = {"categoria_id": None, "comercio_id": None, "origen": "manual", "revisado": revisado, "version": 1}
+    with sesion() as s, s.begin():
+        s.add(
+            MovimientoModel(
+                id=pk,
+                hogar_id=hogar_id,
+                cuenta_id=1,
+                fecha=date.fromisoformat(fecha),
+                importe=Decimal(importe),
+                **datos,
+            )
         )
 
 
@@ -133,15 +141,10 @@ def test_el_access_de_una_sesion_cerrada_ya_no_vale(token):
     su sesión ya no existe."""
     from datetime import UTC, datetime, timedelta
 
-    from estadisticas.infrastructure.database.repositories.sesion_cerrada_command_repository_sql import (
-        SesionCerradaCommandRepositorySQL,
-    )
-
     miembro()
     assert get(f"{URL}/tendencia", token(5, sid="sesion-1")).status_code == 200
-    s = sesion()
-    with UnidadDeTrabajoSQL(s):
-        SesionCerradaCommandRepositorySQL(s).guardar("sesion-1", datetime.now(UTC) + timedelta(minutes=10))
+    with sesion() as s, s.begin():  # lo que guarda el consumidor al leer gastos.sesiones (con la Session síncrona)
+        s.add(SesionCerradaModel(sid="sesion-1", hasta=datetime.now(UTC) + timedelta(minutes=10)))
     assert get(f"{URL}/tendencia", token(5, sid="sesion-1")).status_code == 401
     assert get(f"{URL}/tendencia", token(5, sid="sesion-2")).status_code == 200  # las demás sesiones, igual
 

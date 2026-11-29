@@ -15,12 +15,14 @@
 # Módulo 124: la identidad, también en la traza (atributos del span de la petición: client_id, la cadena de act y si
 # es en nombre de alguien; nunca el token) y en las métricas RED (el camino, rest-m2m o rest-obo, en request.state).
 import logging
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials
 from opentelemetry import trace
+from starlette.concurrency import run_in_threadpool
 
 from estadisticas.ajustes import Ajustes, ajustes
 from estadisticas.domain.repositories.i_membresia_query_service import IMembresiaQueryService
@@ -50,16 +52,24 @@ class Acceso:
     persona: int | None = None
 
 
-def acceso_al_resumen(
+Membresias = Annotated[AbstractAsyncContextManager[IMembresiaQueryService], Depends(container.membresia_query_service)]
+
+
+async def acceso_al_resumen(
     request: Request,
     hogar_id: int,
     credenciales: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     validador: Annotated[ValidadorDeServicio, Depends(container.validador_de_servicio)],
     a: Annotated[Ajustes, Depends(ajustes)],
-    membresias: Annotated[IMembresiaQueryService, Depends(container.membresia_query_service)],
-    sesiones: Annotated[ISesionCerradaQueryService, Depends(container.sesion_cerrada_query_service)],
+    membresias: Annotated[
+        AbstractAsyncContextManager[IMembresiaQueryService], Depends(container.membresia_query_service)
+    ],
+    sesiones: Annotated[
+        AbstractAsyncContextManager[ISesionCerradaQueryService], Depends(container.sesion_cerrada_query_service)
+    ],
 ) -> Acceso:
-    llamante = quien_llama(credenciales, validador)
+    # En el threadpool: validar puede descargar el JWKS del authorization server (urllib, síncrono)
+    llamante = await run_in_threadpool(quien_llama, credenciales, validador)
     delegado = isinstance(llamante, EnNombreDe)
     request.state.camino = red.REST_OBO if delegado else red.REST_M2M
     span = trace.get_current_span()
@@ -76,10 +86,15 @@ def acceso_al_resumen(
         logger.warning("Actor %s no permitido (cadena %s)", llamante.actor, llamante.cadena)
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Ese servicio no puede pedir esto en nombre de nadie")
     exigir_scope(llamante.cadena, llamante.scopes, SCOPE_EN_NOMBRE_DE)
-    if llamante.sid and sesiones.cerrada(llamante.sid):  # 92b: cerrada en Gastos, llega por gastos.sesiones
-        logger.info("Token de %s en nombre de %s: su sesión se ha cerrado", llamante.actor, llamante.persona)
-        raise token_no_vale()
-    if not membresias.es_miembro(hogar_id, llamante.persona):  # 404 y no 403: no revelar que el hogar existe
+    if llamante.sid:  # 92b: una sesión cerrada en Gastos, llega por gastos.sesiones
+        async with sesiones as s:
+            cerrada = await s.cerrada(llamante.sid)
+        if cerrada:
+            logger.info("Token de %s en nombre de %s: su sesión se ha cerrado", llamante.actor, llamante.persona)
+            raise token_no_vale()
+    async with membresias as m:
+        es_miembro = await m.es_miembro(hogar_id, llamante.persona)
+    if not es_miembro:  # 404 y no 403: no revelar que el hogar existe
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No encontrado")
     descripcion = f"{llamante.actor} por el usuario {llamante.persona} (act {llamante.cadena})"
     return Acceso(descripcion, llamante.jti, llamante.client_id, llamante.persona)

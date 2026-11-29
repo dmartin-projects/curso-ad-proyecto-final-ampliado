@@ -4,20 +4,17 @@ from dataclasses import asdict
 
 from sqlalchemy import delete, literal, select, text
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
 
 from estadisticas.domain.bo.membresia import Membresia
 from estadisticas.domain.repositories.i_membresia_command_repository import IMembresiaCommandRepository
 from estadisticas.infrastructure.database import versiones_borradas
 from estadisticas.infrastructure.database.guardado import ejecutar_escritura
 from estadisticas.infrastructure.database.models.membresia_model import MembresiaModel
+from estadisticas.infrastructure.database.sql.repositories.i_database_repository_sql import IDatabaseRepositorySQL
 
 
-class MembresiaCommandRepositorySQL(IMembresiaCommandRepository):
-    def __init__(self, sesion: Session):
-        self.sesion = sesion
-
-    def guardar(self, membresia: Membresia) -> bool:
+class MembresiaCommandRepositorySQL(IDatabaseRepositorySQL, IMembresiaCommandRepository):
+    async def guardar(self, membresia: Membresia) -> bool:
         fila = asdict(membresia)
         clave = f"{membresia.hogar_id}:{membresia.usuario_id}"
         columnas = [getattr(MembresiaModel, k) for k in fila]
@@ -30,18 +27,18 @@ class MembresiaCommandRepositorySQL(IMembresiaCommandRepository):
             set_={"rol": sentencia.excluded.rol, "version": sentencia.excluded.version},
             where=MembresiaModel.version < sentencia.excluded.version,
         ).returning(MembresiaModel.hogar_id)
-        return ejecutar_escritura(self.sesion, sentencia).first() is not None
+        return (await ejecutar_escritura(self.sesion, sentencia)).first() is not None
 
-    def eliminar(self, hogar_id: int, usuario_id: int, version: int) -> bool:
+    async def eliminar(self, hogar_id: int, usuario_id: int, version: int) -> bool:
         sentencia = delete(MembresiaModel).where(
             MembresiaModel.hogar_id == hogar_id,
             MembresiaModel.usuario_id == usuario_id,
             MembresiaModel.version < version,
         )
-        borrada = ejecutar_escritura(self.sesion, sentencia).rowcount > 0
-        versiones_borradas.anotar(self.sesion, "membresia", f"{hogar_id}:{usuario_id}", version)
+        borrada = (await ejecutar_escritura(self.sesion, sentencia)).rowcount > 0
+        await versiones_borradas.anotar(self.sesion, "membresia", f"{hogar_id}:{usuario_id}", version)
         return borrada
 
-    def vaciar(self) -> None:
-        self.sesion.execute(text("TRUNCATE membresias"))
-        versiones_borradas.vaciar(self.sesion, "membresia")
+    async def vaciar(self) -> None:
+        await self.sesion.execute(text("TRUNCATE membresias"))
+        await versiones_borradas.vaciar(self.sesion, "membresia")

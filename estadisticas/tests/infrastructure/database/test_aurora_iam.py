@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
 from estadisticas.ajustes import Ajustes
-from estadisticas.infrastructure.database import sesiones
+from estadisticas.infrastructure.database.sql import sqlalchemy_setup
 
 
 def _sin_contrasena(url: str) -> tuple[str, str]:
@@ -19,12 +19,12 @@ def _sin_contrasena(url: str) -> tuple[str, str]:
 
 def test_cada_conexion_nueva_pide_su_token(monkeypatch):
     url, contrasena = _sin_contrasena(Ajustes().database_url)
-    monkeypatch.setattr(sesiones, "_opciones_tls", dict)  # el PostgreSQL de los tests no tiene TLS
+    monkeypatch.setattr(sqlalchemy_setup, "_opciones_tls", dict)  # el PostgreSQL de los tests no tiene TLS
     cliente = Mock()
     cliente.generate_db_auth_token.return_value = contrasena
-    monkeypatch.setattr(sesiones, "_cliente_rds", lambda region: cliente)
+    monkeypatch.setattr(sqlalchemy_setup, "_cliente_rds", lambda region: cliente)
 
-    motor = sesiones.crear_motor(Ajustes(database_url=url, db_iam=True))
+    motor = sqlalchemy_setup.crear_motor(Ajustes(database_url=url, db_iam=True))
     with motor.connect() as uno, motor.connect() as dos:  # a la vez: dos conexiones nuevas
         assert uno.execute(text("select 1")).scalar() == dos.execute(text("select 1")).scalar() == 1
     motor.dispose()
@@ -37,10 +37,10 @@ def test_cada_conexion_nueva_pide_su_token(monkeypatch):
 
 def test_tls_verificado_solo_con_iam(monkeypatch):
     crear = Mock()
-    monkeypatch.setattr(sesiones, "create_engine", crear)
-    monkeypatch.setattr(sesiones.event, "listens_for", lambda *a: lambda f: f)
-    sesiones.crear_motor(Ajustes(database_url="postgresql+psycopg://e@aurora.example/x", db_iam=True))
-    sesiones.crear_motor(Ajustes(database_url="postgresql+psycopg://e:clave@localhost/x"))
+    monkeypatch.setattr(sqlalchemy_setup, "create_engine", crear)
+    monkeypatch.setattr(sqlalchemy_setup.event, "listens_for", lambda *a: lambda f: f)
+    sqlalchemy_setup.crear_motor(Ajustes(database_url="postgresql+psycopg://e@aurora.example/x", db_iam=True))
+    sqlalchemy_setup.crear_motor(Ajustes(database_url="postgresql+psycopg://e:clave@localhost/x"))
     con_iam, sin_iam = (llamada.kwargs["connect_args"] for llamada in crear.call_args_list)
     assert con_iam["sslmode"] == "verify-full" and con_iam["sslrootcert"].endswith("cacert.pem")
     assert sin_iam == {}

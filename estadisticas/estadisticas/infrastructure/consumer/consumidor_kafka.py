@@ -8,10 +8,15 @@
 # aquí he procesado"). Si el proceso muere entre los dos commits, al volver relee ese lote: la proyección es
 # idempotente, así que no pasa nada (al menos una vez + idempotencia).
 #
+# El bucle es síncrono, como confluent-kafka: consume() espera mensajes en este hilo, y el proceso no tiene nada más
+# que hacer mientras tanto. El use case es asíncrono (el mismo para cualquier adapter de entrada): se ejecuta con
+# bucle.run(), en UN event loop para todo el proceso (sqlalchemy_setup.bucle_con_base_de_datos).
+#
 # Lo que es de Kafka se queda aquí: crear el Consumer, convertir cada mensaje, confirmar offsets, rebobinar.
 import logging
 import signal
 import threading
+from contextlib import closing
 from datetime import UTC, datetime
 
 from confluent_kafka import Consumer, KafkaError, KafkaException, Message, TopicPartition
@@ -22,6 +27,7 @@ from estadisticas.application.shared.dtos.mensaje_input_dto import MensajeInputD
 from estadisticas.domain.exceptions.esquema_desconocido_exception import EsquemaDesconocidoException
 from estadisticas.domain.services.interpretacion import ILEGIBLE
 from estadisticas.infrastructure import container
+from estadisticas.infrastructure.database.sql.sqlalchemy_setup import bucle_con_base_de_datos
 from estadisticas.infrastructure.kafka.conexion import config_kafka
 from estadisticas.infrastructure.messaging.aparcados_kafka import comprobar_topic
 from estadisticas.infrastructure.telemetry import telemetria
@@ -99,7 +105,8 @@ def ejecutar(parar: threading.Event, consumidor: Consumer | None = None) -> None
     procesar = container.procesar_lote()  # el use case, montado por el composition root
     consumidor.subscribe([a.topic_movimientos, a.topic_membresias, a.topic_sesiones])
     espera = 1.0
-    try:
+    # closing(): al salir, consumidor.close() avisa al grupo, y sus particiones pasan a otro sin esperar
+    with bucle_con_base_de_datos() as bucle, closing(consumidor):
         while not parar.is_set():
             mensajes = consumidor.consume(num_messages=500, timeout=1.0)
             if not mensajes:
@@ -111,7 +118,7 @@ def ejecutar(parar: threading.Event, consumidor: Consumer | None = None) -> None
             if not validos:  # solo errores (el broker no responde): nada que aplicar ni que confirmar
                 continue
             try:
-                n = procesar.ejecutar(ProcesarLoteInputDTO(mensajes=[a_mensaje(m) for m in validos]))
+                n = bucle.run(procesar.ejecutar(ProcesarLoteInputDTO(mensajes=[a_mensaje(m) for m in validos])))
             except EsquemaDesconocidoException:
                 # Un formato nuevo que este servicio no entiende: parar en vez de saltárselo en silencio.
                 # Se actualiza el servicio y, al volver, sigue por aquí (el offset no se ha confirmado).
@@ -132,8 +139,6 @@ def ejecutar(parar: threading.Event, consumidor: Consumer | None = None) -> None
                 # hay que parar: el siguiente commit confirma también estos offsets.
                 logger.warning("No se pudo confirmar el offset en Kafka: %s", e)
             logger.info("Aplicados %s eventos", n)
-    finally:
-        consumidor.close()  # avisa al grupo: sus particiones pasan a otro consumidor sin esperar
 
 
 def main() -> None:

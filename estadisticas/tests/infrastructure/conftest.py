@@ -109,7 +109,7 @@ def base_de_datos():
 def tablas_vacias():
     from sqlalchemy import text
 
-    from estadisticas.infrastructure.database.sesiones import motor
+    from estadisticas.infrastructure.database.sql.sqlalchemy_setup import motor
 
     with motor().begin() as c:
         c.execute(text("TRUNCATE movimientos, membresias, progreso, sesiones_cerradas, versiones_borradas"))
@@ -203,3 +203,13 @@ def topics(monkeypatch):
     broker_kafka.borrar_usuario(admin, usuario)
     for f in admin.delete_topics([t.topic for t in nuevos]).values():
         f.result()
+
+
+@pytest.fixture
+async def motor_asincrono(anyio_backend):
+    """El motor de los use cases, iniciado en el event loop del test, como lo inicia el lifespan de la API."""
+    from estadisticas.infrastructure.database.sql import sqlalchemy_setup
+
+    sqlalchemy_setup.iniciar()
+    yield
+    await sqlalchemy_setup.cerrar()

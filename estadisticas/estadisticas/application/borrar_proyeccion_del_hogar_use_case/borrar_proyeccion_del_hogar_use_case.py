@@ -14,6 +14,7 @@ from estadisticas.application.borrar_proyeccion_del_hogar_use_case.dtos.proyecci
 from estadisticas.application.borrar_proyeccion_del_hogar_use_case.i_borrar_proyeccion_del_hogar_use_case import (
     IBorrarProyeccionDelHogarUseCase,
 )
+from estadisticas.application.decorators.with_transaction import with_transaction
 from estadisticas.application.ports.i_unidad_de_trabajo import IUnidadDeTrabajo
 from estadisticas.domain.repositories.i_proyeccion_del_hogar_command_repository import (
     IProyeccionDelHogarCommandRepository,
@@ -26,9 +27,8 @@ class BorrarProyeccionDelHogarUseCase(IBorrarProyeccionDelHogarUseCase):
     def __init__(self, *, uow: IUnidadDeTrabajo, proyeccion: IProyeccionDelHogarCommandRepository):
         self.uow, self.proyeccion = uow, proyeccion
 
-    def ejecutar(self, entrada: BorrarProyeccionDelHogarInputDTO) -> ProyeccionBorradaOutputDTO:
-        with self.uow:
-            movimientos, membresias = self.proyeccion.borrar(entrada.hogar_id)
+    async def ejecutar(self, entrada: BorrarProyeccionDelHogarInputDTO) -> ProyeccionBorradaOutputDTO:
+        movimientos, membresias = await self._borrar(entrada.hogar_id)  # confirmado: el aviso, después
         logger.warning(
             "proyección del hogar %s borrada por %s: %s movimientos, %s membresías",
             entrada.hogar_id,
@@ -37,3 +37,7 @@ class BorrarProyeccionDelHogarUseCase(IBorrarProyeccionDelHogarUseCase):
             membresias,
         )
         return ProyeccionBorradaOutputDTO(hogar_id=entrada.hogar_id, movimientos=movimientos, membresias=membresias)
+
+    @with_transaction
+    async def _borrar(self, hogar_id: int) -> tuple[int, int]:
+        return await self.proyeccion.borrar(hogar_id)

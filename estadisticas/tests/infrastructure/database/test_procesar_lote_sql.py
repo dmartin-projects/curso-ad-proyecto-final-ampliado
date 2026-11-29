@@ -7,16 +7,19 @@ rotas; este test sí. Sin Kafka: el topic de aparcados se cambia por el fake en 
 
 from decimal import Decimal
 
+import pytest
 from sqlalchemy import select
 
 from estadisticas.infrastructure import container
 from estadisticas.infrastructure.database.models.movimiento_model import MovimientoModel
-from estadisticas.infrastructure.database.sesiones import sesion
+from estadisticas.infrastructure.database.sql.sqlalchemy_setup import sesion
 from tests.fakes import mundo
 from tests.fakes.aparcados_fake import AparcadosFake
 
+pytestmark = pytest.mark.anyio
 
-def test_lo_que_postgresql_rechaza_se_aparca_y_el_resto_del_lote_se_aplica(monkeypatch):
+
+async def test_lo_que_postgresql_rechaza_se_aparca_y_el_resto_del_lote_se_aplica(monkeypatch, motor_asincrono):
     aparcados = AparcadosFake()
     monkeypatch.setattr(container, "AparcadosKafka", lambda *_: aparcados)
     monkeypatch.setattr(container, "config_kafka", lambda _a: {})  # sin Kafka: ni su conexión
@@ -25,7 +28,7 @@ def test_lo_que_postgresql_rechaza_se_aparca_y_el_resto_del_lote_se_aplica(monke
         mundo.movimiento(2, importe="99999999999.00", offset=1),  # Numeric(12, 2): PostgreSQL dice que no cabe
         mundo.movimiento(3, offset=2),
     ]
-    container.procesar_lote().ejecutar(mundo.lote(mensajes))
+    await container.procesar_lote().ejecutar(mundo.lote(mensajes))
     with sesion() as s:
         assert dict(s.execute(select(MovimientoModel.id, MovimientoModel.importe)).all()) == {
             1: Decimal("-10.00"),

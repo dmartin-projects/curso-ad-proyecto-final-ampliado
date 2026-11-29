@@ -9,7 +9,7 @@ from alembic.config import Config
 from alembic.migration import MigrationContext
 
 from estadisticas.infrastructure.database.metadata import metadata
-from estadisticas.infrastructure.database.sesiones import motor
+from estadisticas.infrastructure.database.sql.sqlalchemy_setup import motor
 
 ALEMBIC_INI = str(Path(__file__).parents[4] / "alembic.ini")
 

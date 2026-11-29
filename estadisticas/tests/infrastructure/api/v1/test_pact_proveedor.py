@@ -22,7 +22,7 @@ from sqlalchemy import text
 
 from estadisticas.infrastructure import container
 from estadisticas.infrastructure.api.dependencies.cliente_con_certificado import cliente_con_certificado
-from estadisticas.infrastructure.database.sesiones import motor
+from estadisticas.infrastructure.database.sql.sqlalchemy_setup import motor
 from estadisticas.interno import app
 from tests.fakes.reloj_fake import RelojFake
 from tests.infrastructure.api.v1.test_api import movimiento

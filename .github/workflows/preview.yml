@@ -33,14 +33,14 @@ jobs:
     environment: preview
     steps:
       # Sin checkout: en un directorio vacío no hay .npmrc ni package.json del PR que cambien qué ejecuta npx
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
       - name: vercel pull (las variables "sensitive", como ORIGEN_SECRETO, no las devuelve)
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: npx --yes "$VERCEL_CLI" pull --yes --environment=preview --token="$VERCEL_TOKEN"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: vercel-proyecto
           path: .vercel
@@ -51,13 +51,13 @@ jobs:
     needs: preparar
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: vercel-proyecto
           path: .vercel
@@ -65,7 +65,7 @@ jobs:
         run: |
           npx --yes "$VERCEL_CLI" build
           node infra/csp.mjs .vercel/output # la CSP, con los hashes de ESTE index.html (autoCsp)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: vercel-salida
           path: |
@@ -84,10 +84,10 @@ jobs:
       contents: read
       pull-requests: write # para comentar el enlace
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: vercel-salida
           path: .vercel

@@ -41,9 +41,9 @@ jobs:
       DJANGO_SECRET_KEY: ci-no-es-secreto
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: |
@@ -97,7 +97,7 @@ jobs:
         run: git diff --exit-code -- ../contratos/pacts
 
       - name: El contrato, como artefacto (lo verifica el job de estadísticas, y se puede descargar)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: pacts
           path: contratos/pacts/
@@ -151,8 +151,8 @@ jobs:
       DJANGO_SECRET_KEY: ci-no-es-secreto
       DATABASE_URL: postgres://nadie:nada@localhost:1/no_existe # si un test de dominio tocara la BD, fallaría
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
@@ -178,8 +178,8 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U gastos" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: estadisticas/uv.lock
@@ -218,8 +218,8 @@ jobs:
       run:
         working-directory: maquetador
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: maquetador/uv.lock
@@ -252,8 +252,8 @@ jobs:
     runs-on: ubuntu-latest
     needs: [backend, maquetador, estadisticas] # el más caro: solo si cada servicio ya pasa sus tests
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: "**/uv.lock"
@@ -261,6 +261,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 fonts-dejavu-core
       - name: La CA, las contraseñas de RabbitMQ y de Kafka de desarrollo
         run: |
+          sudo sed -i -E 's/^(::1\s+)localhost(\s+|$)/\1/' /etc/hosts # localhost = 127.0.0.1, donde publican Kafka y los servicios (si no, se prueba antes ::1)
           uv run infra/ca/crear.py desarrollo
           uv run infra/rabbitmq/definiciones.py desarrollo
           uv run infra/kafka/aprovisionar.py desarrollo
@@ -278,7 +279,7 @@ jobs:
         run: uv run --project e2e-servicios python e2e-servicios/procesos.py --y-probar
       - name: Las trazas y los logs, si algo falla
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with: { name: e2e-servicios, path: e2e-servicios/salida, retention-days: 7 }
 
   ejemplo-bff: # módulo 124: el ejemplo del Backend for Frontend (fuera de Gastos: docs/ejemplos/bff)
@@ -287,8 +288,8 @@ jobs:
       run:
         working-directory: docs/ejemplos/bff
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: docs/ejemplos/bff/uv.lock
@@ -302,7 +303,7 @@ jobs:
   contratos: # módulo 118: los .proto, con buf (su imagen de Docker: nada que instalar)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0 # buf breaking compara con otra versión del repositorio: hace falta la historia
       - name: "buf (con el usuario del runner: así git, dentro del contenedor, acepta el repositorio como suyo; su caché, en /tmp, porque ese usuario no puede escribir en /)"
@@ -326,8 +327,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
@@ -346,8 +347,8 @@ jobs:
   infra: # módulo 86: Terraform, scripts, secretos cifrados y la configuración de Vercel
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: hashicorp/setup-terraform@v3
+      - uses: actions/checkout@v6
+      - uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: 1.17.0
       - name: Terraform (formato, validez y tests con providers simulados, sin credenciales ni estado)
@@ -374,7 +375,7 @@ jobs:
             [ -f "$f" ] || continue                          # aún sin crear: nada que comprobar
             sops filestatus "$f" | grep -q '"encrypted":true' || { echo "::error file=$f::¡$f está EN CLARO!"; exit 1; }
           done
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
       - name: vercel.json (lo compila la CLI de Vercel, sin cuenta)
@@ -416,12 +417,12 @@ jobs:
       CELERY_RESULT_BACKEND: redis://localhost:6379/0
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Sistema (Tesseract para el OCR real)
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-spa
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
@@ -434,7 +435,7 @@ jobs:
           uv sync --locked
           uv run python manage.py migrate --noinput
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
@@ -452,7 +453,7 @@ jobs:
 
       - name: Informe y trazas si algo falla
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: playwright-report
           path: |

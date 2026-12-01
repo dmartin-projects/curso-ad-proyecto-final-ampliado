@@ -77,6 +77,7 @@ jobs:
       - name: Kafka con SASL_SSL (módulo 121) — la CA y las contraseñas de desarrollo, el broker de compose.eventos.yaml, sus usuarios y ACLs
         working-directory: .
         run: |
+          sudo sed -i -E 's/^(::1\s+)localhost(\s+|$)/\1/' /etc/hosts # localhost = 127.0.0.1, donde publica el broker (si no, librdkafka prueba antes ::1)
           uv run infra/ca/crear.py desarrollo
           uv run infra/kafka/aprovisionar.py desarrollo
           docker compose -f compose.eventos.yaml up -d --wait kafka
@@ -201,6 +202,7 @@ jobs:
       - name: Kafka con SASL_SSL (módulo 121) — la CA y las contraseñas de desarrollo, el broker de compose.eventos.yaml, sus usuarios y ACLs
         working-directory: .
         run: |
+          sudo sed -i -E 's/^(::1\s+)localhost(\s+|$)/\1/' /etc/hosts # localhost = 127.0.0.1, donde publica el broker (si no, librdkafka prueba antes ::1)
           uv run infra/ca/crear.py desarrollo
           uv run infra/kafka/aprovisionar.py desarrollo
           docker compose -f compose.eventos.yaml up -d --wait kafka
@@ -303,8 +305,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # buf breaking compara con otra versión del repositorio: hace falta la historia
-      - name: "buf (con el usuario del runner: así git, dentro del contenedor, acepta el repositorio como suyo)"
-        run: echo "BUF=docker run --rm --user $(id -u):$(id -g) -v $PWD:/repo -w /repo bufbuild/buf:1.75.0" >> "$GITHUB_ENV"
+      - name: "buf (con el usuario del runner: así git, dentro del contenedor, acepta el repositorio como suyo; su caché, en /tmp, porque ese usuario no puede escribir en /)"
+        run: echo "BUF=docker run --rm --user $(id -u):$(id -g) -e XDG_CACHE_HOME=/tmp/buf -v $PWD:/repo -w /repo bufbuild/buf:1.75.0" >> "$GITHUB_ENV"
       - name: buf lint y formato
         run: |
           $BUF lint contratos

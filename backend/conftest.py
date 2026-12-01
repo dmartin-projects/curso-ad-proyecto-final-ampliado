@@ -1,5 +1,9 @@
+import os
+
 import factory
+import psycopg
 import pytest
+from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
 from factory.django import DjangoModelFactory
@@ -8,6 +12,39 @@ from rest_framework.test import APIClient
 from core.infrastructure.signals.red_de_seguridad import escrituras_directas
 from hogares.models import Hogar, Membresia
 from usuarios.models import Usuario
+
+# Con pytest -n (el CI: -n auto) cada proceso crea y migra SU base de test a la vez que los demás. Las migraciones del
+# asistente crean y ajustan el rol del text-to-SQL (0005 y 0006), y un rol es del SERVIDOR, no de la base: dos procesos
+# lo crearían a la vez y uno fallaría (duplicate key en pg_authid). Un cerrojo de PostgreSQL los pone en fila. Va en la
+# base `postgres`, la misma para todos: los cerrojos consultivos son de cada base de datos, y cada proceso tiene la suya
+_CERROJO_DE_LAS_BASES_DE_TEST = 734_101
+
+
+@pytest.fixture(scope="session")
+def django_db_modify_db_settings(django_db_modify_db_settings_parallel_suffix):
+    """Antes de crear la base de test de este proceso: coger el cerrojo (solo con pytest -n)."""
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        bd = settings.DATABASES["default"]
+        conexion = psycopg.connect(
+            host=bd.get("HOST") or None,
+            port=bd.get("PORT") or None,
+            user=bd.get("USER"),
+            password=bd.get("PASSWORD"),
+            dbname="postgres",
+            autocommit=True,
+        )
+        conexion.execute("SELECT pg_advisory_lock(%s)", [_CERROJO_DE_LAS_BASES_DE_TEST])
+        _cerrojo.append(conexion)
+
+
+_cerrojo: list[psycopg.Connection] = []
+
+
+@pytest.fixture(scope="session")
+def django_db_setup(django_db_setup):
+    """Con la base de test ya creada y migrada: soltar el cerrojo para el siguiente proceso."""
+    while _cerrojo:
+        _cerrojo.pop().close()  # al cerrar la conexión, PostgreSQL suelta el cerrojo
 
 
 class FactoriaAtomica(DjangoModelFactory):

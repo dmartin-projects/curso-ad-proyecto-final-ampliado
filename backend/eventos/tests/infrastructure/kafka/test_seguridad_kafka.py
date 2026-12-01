@@ -73,7 +73,8 @@ def test_con_una_contrasena_mala_no_se_entra(usuario_kafka):
     config = usuario_kafka("relay", **{"sasl.password": "no-es-la-buena-no-es-la-buena"})
     errores = errores_al_conectar(config)
     assert KafkaError._AUTHENTICATION in codigos(errores)
-    assert "invalid credentials with SASL mechanism SCRAM-SHA-512" in errores[0].str()
+    # en cualquiera: el primero puede ser el de ::1 (localhost en IPv6, sin broker) antes de probar 127.0.0.1
+    assert any("invalid credentials with SASL mechanism SCRAM-SHA-512" in e.str() for e in errores)
 
 
 def test_un_usuario_que_no_existe_no_entra(kafka):
@@ -164,7 +165,8 @@ def test_el_cliente_comprueba_el_nombre_del_certificado(servidor_tls, settings, 
     assert bool(handshakes) is se_fia
     if not se_fia:
         assert KafkaError._SSL in codigos(errores)
-        assert "certificate verify failed" in errores[0].str()  # el nombre no casa: lo mismo que una CA ajena
+        # el nombre no casa: lo mismo que una CA ajena (en cualquiera de los errores: el primero puede ser el de ::1)
+        assert any("certificate verify failed" in e.str() for e in errores)
 
 
 # ── Autorización: cada usuario, lo suyo ──

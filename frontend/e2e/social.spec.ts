@@ -103,10 +103,9 @@ test('una cuenta sin contraseña autoriza el CLI entrando con Google', async ({ 
   });
   await expect(page).toHaveURL(/\/hogares/);
 
-  let vuelta: URL | undefined;
-  await page.route('http://127.0.0.1:53682/**', (r) => {
-    vuelta = new URL(r.request().url());
-    return r.fulfill({ body: 'Listo. Vuelve a la terminal.' });
+  let vuelta: URL | undefined; // la redirección del consentimiento: del evento request, como en oauth.spec.ts
+  page.on('request', (r) => {
+    if (r.url().startsWith('http://127.0.0.1:53682/callback')) vuelta = new URL(r.url());
   });
   const params = new URLSearchParams({
     response_type: 'code',

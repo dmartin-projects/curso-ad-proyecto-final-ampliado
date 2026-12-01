@@ -7,7 +7,7 @@ import { DEMO, entrar } from './ayuda';
 /**
  * Módulo 90: Gastos como authorization server. Una aplicación (gastos-cli) pide acceso y el usuario entra y consiente
  * en las páginas del propio Gastos (Django, no la SPA). La vuelta a la app (http://127.0.0.1:<puerto>/callback, su
- * servidor de loopback) la intercepta Playwright.
+ * servidor de loopback) la lee Playwright de la petición que sale del navegador.
  */
 const VUELTA = 'http://127.0.0.1:53682/callback';
 
@@ -17,10 +17,12 @@ function pkce() {
 }
 
 async function pedirAcceso(page: Page, challenge: string) {
+  // La vuelta es la redirección (302) del POST del consentimiento, y page.route no intercepta las peticiones de una
+  // redirección (solo la primera URL). El evento request sí sale; nadie escucha en ese puerto y la página acaba en un
+  // error de conexión, que el test no mira
   let vuelta: URL | undefined;
-  await page.route('http://127.0.0.1:53682/**', (r) => {
-    vuelta = new URL(r.request().url());
-    return r.fulfill({ body: 'Listo. Vuelve a la terminal.' });
+  page.on('request', (r) => {
+    if (r.url().startsWith(VUELTA)) vuelta = new URL(r.url());
   });
   const params = new URLSearchParams({
     response_type: 'code',

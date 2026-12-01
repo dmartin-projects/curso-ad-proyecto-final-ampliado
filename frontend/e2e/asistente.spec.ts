@@ -119,13 +119,18 @@ test('descargar una conversación en Markdown', async ({ page }) => {
   await abrirAsistente(page);
   await preguntar(page, '¿Cuánto llevamos gastado este mes?');
   await expect(page.getByRole('heading', { name: 'Gastos del mes' })).toBeVisible();
-  const lista = page.getByRole('navigation', { name: 'Conversaciones' });
+  await expect(page).toHaveURL(/\/asistente\?conversacion=\d+$/);
+  const id = new URL(page.url()).searchParams.get('conversacion');
+  // la fila de ESTA conversación (aria-current): otros tests dejan más con el mismo título en la base compartida
+  const fila = page
+    .getByRole('navigation', { name: 'Conversaciones' })
+    .locator('div', { has: page.locator('a[aria-current="page"]') });
 
-  await lista.getByRole('button', { name: 'Opciones de Gastos del mes' }).first().click();
+  await fila.getByRole('button', { name: 'Opciones de Gastos del mes' }).click();
   const descarga = page.waitForEvent('download');
   await page.getByRole('menuitem', { name: 'Descargar en Markdown' }).click();
   const archivo = await descarga;
-  expect(archivo.suggestedFilename()).toMatch(/^conversacion-\d+\.md$/);
+  expect(archivo.suggestedFilename()).toBe(`conversacion-${id}.md`);
   const texto = readFileSync(await archivo.path(), 'utf-8');
   expect(texto).toContain('¿Cuánto llevamos gastado este mes?'); // la pregunta, y debajo su respuesta
   expect(texto).toMatch(/gastasteis [\d.,]+ €/);

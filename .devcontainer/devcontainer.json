@@ -10,6 +10,7 @@
   "workspaceFolder": "/workspace",
   "shutdownAction": "stopCompose",
   "remoteUser": "dev",
+  "remoteEnv": { "NG_CLI_ANALYTICS": "false" }, // sin la pregunta de los datos de uso de ng (reescribiría angular.json)
   // la primera vez (y cada vez que reconstruyes): las dependencias de backend, estadisticas, maquetador (módulo 118) y
   // frontend, las que ya existan (al empezar el proyecto, ninguna: `uv init` y `ng new` se lanzan dentro). Los
   // volúmenes nacen de root: primero, que sean de dev. Módulo 120: la CA de desarrollo (si no existe) y certificados

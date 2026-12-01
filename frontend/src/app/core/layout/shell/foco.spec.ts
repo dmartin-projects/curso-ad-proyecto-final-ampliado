@@ -45,6 +45,12 @@ describe('enfocarContenidoAlNavegar (ejercicio 3)', () => {
     expect(document.activeElement).toBe(main);
   });
 
+  it('una redirección (replaceUrl) no mueve el foco', async () => {
+    const { router, main } = await montar();
+    await router.navigateByUrl('/b', { replaceUrl: true });
+    expect(document.activeElement).not.toBe(main);
+  });
+
   it('si solo cambia la query (un filtro), el foco se queda donde está', async () => {
     const { router, main } = await montar();
     const buscador = main.querySelector('input')!;

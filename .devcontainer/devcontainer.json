@@ -25,12 +25,26 @@
         "charliermarsh.ruff",
         "angular.ng-template",
         "dbaeumer.vscode-eslint",
-        "esbenp.prettier-vscode"
+        "esbenp.prettier-vscode",
+        "batisteo.vscode-django",
+        "KevinRose.vsc-python-indent",
+        "mikestead.dotenv",
+        "EditorConfig.EditorConfig",
+        "yzhang.markdown-all-in-one",
+        "mtxr.sqltools",
+        "mtxr.sqltools-driver-pg",
+        "redhat.vscode-yaml",
+        "github.vscode-github-actions",
+        "hashicorp.terraform",
+        "zxh404.vscode-proto3",
+        "tamasfe.even-better-toml"
       ],
       "settings": {
         "python.defaultInterpreterPath": "${workspaceFolder}/backend/.venv/bin/python",
         "python.testing.pytestEnabled": true,
-        "python.testing.cwd": "${workspaceFolder}/backend"
+        "python.testing.cwd": "${workspaceFolder}/backend",
+        "editor.linkedEditing": true,
+        "files.associations": { "backend/**/templates/**/*.html": "django-html" }
       }
     }
   }

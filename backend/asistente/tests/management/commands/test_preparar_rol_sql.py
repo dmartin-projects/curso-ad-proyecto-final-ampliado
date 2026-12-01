@@ -8,6 +8,7 @@ from django.db import connection
 pytestmark = pytest.mark.django_db
 
 
+@pytest.mark.django_db(transaction=True)  # la prueba de login es otra conexión: solo ve el ALTER ROLE confirmado
 def test_la_sentencia_lleva_el_hash_scram_y_no_la_contrasena(mocker):
     sentencias = []
     original = connection.cursor

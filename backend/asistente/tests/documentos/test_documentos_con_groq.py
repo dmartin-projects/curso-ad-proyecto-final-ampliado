@@ -8,7 +8,6 @@ extractor de PDF (eso es test_extraer_texto.py), y así no hace falta nada insta
 documentos van en las citas («D41·p1») y, por tanto, en la petición: se fijan (la secuencia empieza en 41) para que
 coincida byte a byte con la grabada. Sin cassette ni clave, se salta (no hay nada que reproducir)."""
 
-import os
 from pathlib import Path
 
 import pytest
@@ -32,8 +31,10 @@ pytestmark = [
     pytest.mark.vcr,
     pytest.mark.usefixtures("clave"),
     pytest.mark.django_db,
+    # sin cassette, solo si se está grabando (--record-mode=once): tener GROQ_API_KEY en el .env no basta
     pytest.mark.skipif(
-        not CASSETTE.exists() and not os.environ.get("GROQ_API_KEY"), reason="sin cassette: grábalo con la clave"
+        "not CASSETTE.exists() and config.getoption('--record-mode') in (None, 'none')",
+        reason="sin cassette: grábalo con GROQ_API_KEY y --record-mode=once",
     ),
 ]
 

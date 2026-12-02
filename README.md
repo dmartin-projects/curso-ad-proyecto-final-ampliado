@@ -109,7 +109,7 @@ cp .env.example .env              # pon tu IA_API_KEY de Gemini si quieres leer 
 uv run python manage.py generar_clave_jwt >> .env   # la clave que firma los JWT (módulo 85); la pública, para estadisticas/.env, sale en pantalla
 uv run python manage.py migrate
 uv run python manage.py seed      # demo@example.com / demo12345-demo, con datos de ejemplo
-uv run python manage.py runserver 0.0.0.0:8000   # API en http://localhost:8000/api/docs/ (0.0.0.0: que se vea desde el Mac)
+uv run uvicorn config.asgi:application --reload --host 0.0.0.0 --port 8000   # API en http://localhost:8000/api/docs/ (0.0.0.0: que se vea desde el Mac)
 
 # 3. Procesos en segundo plano (cada uno en su terminal, desde backend/)
 uv run celery -A config worker -l info -Q default,ocr,asistente
@@ -128,8 +128,8 @@ Personal de soporte (el *backoffice* está dentro de la app, no hay Django admin
 Desde el contenedor, con el depurador de VS Code (**Run and Debug**, ⇧⌘D). Las configuraciones están en
 `.vscode/launch.json`:
 
-- **Django (runserver)**: el servidor con el depurador; se para en tus puntos de parada al usar la app. Para antes el
-  `runserver` de la terminal: los dos quieren el puerto 8000. Va sin recarga automática: tras editar, ⇧⌘F5.
+- **Django (uvicorn)**: el servidor con el depurador; se para en tus puntos de parada al usar la app. Para antes el
+  uvicorn de la terminal: los dos quieren el puerto 8000. Va sin `--reload`: tras editar, ⇧⌘F5.
 - **Django (shell)**: el `shell` de Django en la terminal de VS Code; lo que ejecutes ahí se para en tus puntos de parada.
 - **Django (comando)**: cualquier comando de `manage.py` (`seed`, `migrate`…), que te pregunta al lanzarlo.
 - **Celery (worker)**: el *worker*, con las tareas en el mismo proceso (`--pool solo`).
@@ -155,7 +155,7 @@ cd ../frontend && npx playwright test   # el navegador ya está en el contenedor
 ```bash
 docker compose -f compose.yaml -f compose.observabilidad.yaml up -d   # en la terminal del Mac; Grafana en http://localhost:3000
 # dentro del contenedor, en backend/.env: OTEL_ENABLED=true, OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318, OTEL_METRIC_EXPORT_INTERVAL=5000
-OTEL_SERVICE_NAME=gastos-web uv run python manage.py runserver 0.0.0.0:8000
+OTEL_SERVICE_NAME=gastos-web uv run uvicorn config.asgi:application --reload --host 0.0.0.0 --port 8000
 OTEL_SERVICE_NAME=gastos-worker uv run celery -A config worker -l info -Q ocr,default,asistente
 ```
 
@@ -217,7 +217,7 @@ uv run python manage.py generar_clave_oidc >> .env   # una vez: la clave que fir
 uv run python manage.py migrate
 uv run python manage.py crear_cliente_oauth "Gastos CLI" --tipo nativa --client-id gastos-cli \
     --scopes "openid email gastos:leer gastos:escribir" --redirect-uri http://127.0.0.1/callback
-uv run python manage.py runserver                    # discovery: http://localhost:8000/api/oauth/.well-known/openid-configuration
+uv run uvicorn config.asgi:application --reload       # discovery: http://localhost:8000/api/oauth/.well-known/openid-configuration
 
 # en otra terminal, desde la raíz del repositorio
 uv run cli/gastos_cli.py login     # abre el navegador: entra (demo@example.com) y pulsa «Permitir»
@@ -242,7 +242,7 @@ En producción, el emisor es `https://gastos.tudominio.com/api/oauth` (`OAUTH_IS
 docker compose up -d oidc                            # http://localhost:8089/google/.well-known/openid-configuration
 # en backend/.env (están comentadas en .env.example):
 #   GOOGLE_CLIENT_ID=gastos-local  GOOGLE_CLIENT_SECRET=gastos-local  GOOGLE_EMISOR=http://localhost:8089/google
-cd backend && uv run python manage.py migrate && uv run python manage.py runserver
+cd backend && uv run python manage.py migrate && uv run uvicorn config.asgi:application --reload
 cd ../frontend && npx ng serve                       # http://localhost:4200/login → «Continuar con Google»
 # en la pantalla del proveedor falso: un usuario cualquiera y, en claims, p. ej.
 #   {"email": "ana@gmail.com", "email_verified": true, "given_name": "Ana"}
@@ -257,7 +257,7 @@ Ejercicios: Microsoft Entra ID como cuarto proveedor (`MICROSOFT_CLIENT_ID` y `M
 ```bash
 cd backend
 grep -q MFA_CLAVES .env || uv run python manage.py generar_clave_mfa >> .env   # si tu .env es de antes del 92
-uv run python manage.py migrate && uv run python manage.py runserver
+uv run python manage.py migrate && uv run uvicorn config.asgi:application --reload
 cd ../frontend && npx ng serve                       # http://localhost:4200 → Mi cuenta → Seguridad
 ```
 
@@ -314,7 +314,7 @@ uv run python manage.py preguntar "¿Cuánto gastamos en septiembre y en qué se
 
 Ejercicios: calibrar la estimación de *tokens* con lo que contó Groq en los *cassettes* (nunca por debajo), `manage.py ver_prompt --email … --hogar … [--ahora 2027-01-15T12:00+00:00]` para ver el *prompt* de cualquier día sin llamar al modelo, y descartar de la respuesta estructurada las cifras que no están en el texto.
 
-**97 · El chat.** En la app, «Asistente» en el menú del hogar (`/hogares/1/asistente`). Hace falta la clave de Groq en `backend/.env` y servir el *backend* con ASGI (`manage.py runserver` ya lo hace, con daphne; en producción, uvicorn): con WSGI, la respuesta llegaría de golpe al final. El modelo pequeño (títulos) se cambia con `ASISTENTE_MODELO_AUXILIAR`. Los E2E usan un LLM falso del propio *backend* de pruebas (`config/urls_e2e.py`), que también contesta en *streaming*.
+**97 · El chat.** En la app, «Asistente» en el menú del hogar (`/hogares/1/asistente`). Hace falta la clave de Groq en `backend/.env` y servir el *backend* con ASGI (uvicorn, en desarrollo y en producción): con WSGI, la respuesta llegaría de golpe al final. El modelo pequeño (títulos) se cambia con `ASISTENTE_MODELO_AUXILIAR`. Los E2E usan un LLM falso del propio *backend* de pruebas (`config/urls_e2e.py`), que también contesta en *streaming*.
 
 ```bash
 # la pregunta en streaming, con curl (-N: sin búfer); el access token, del login de la API

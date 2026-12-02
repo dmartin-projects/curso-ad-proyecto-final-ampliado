@@ -117,7 +117,7 @@ def llm_falso(request):
         eleccion = {"index": 0, "message": mensaje, "finish_reason": fin}
         return JsonResponse({**base, "object": "chat.completion", "choices": [eleccion], "usage": uso})
 
-    # Asíncrono: con ASGI (daphne), Django consume un generador SÍNCRONO entero antes de enviar nada (y avisa)
+    # Asíncrono: con ASGI (uvicorn), Django consume un generador SÍNCRONO entero antes de enviar nada (y avisa)
     async def trozos():
         def trozo(delta, final=None, usage=None):
             elecciones = [] if delta is None else [{"index": 0, "delta": delta, "finish_reason": final}]
@@ -165,7 +165,7 @@ def envejecer_sesiones(request):
 @csrf_exempt
 def apagar_asistente(request):
     """Módulo 107: POST apaga el asistente (el interruptor, ASISTENTE_ACTIVO) en este proceso; DELETE lo enciende. En
-    producción es una variable de entorno y un reinicio; aquí, un proceso de runserver."""
+    producción es una variable de entorno y un reinicio; aquí, un proceso de uvicorn."""
     settings.ASISTENTE_ACTIVO = request.method != "POST"
     return JsonResponse({"activo": settings.ASISTENTE_ACTIVO})
 

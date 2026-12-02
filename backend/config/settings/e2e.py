@@ -1,6 +1,6 @@
 """Backend para las pruebas de punta a punta (Playwright, módulo 82): todo en un proceso, sin servicios externos.
 
-DJANGO_SETTINGS_MODULE=config.settings.e2e uv run python manage.py runserver 8000
+DJANGO_SETTINGS_MODULE=config.settings.e2e uv run uvicorn config.asgi:application --port 8000
 """
 
 from cryptography.hazmat.primitives import serialization
@@ -20,7 +20,7 @@ ASISTENTE_SQL_PASSWORD = "gastos-asistente-sql-e2e"  # módulo 101: preparar_e2e
 STORAGES["default"] = {"BACKEND": "django.core.files.storage.FileSystemStorage"}
 MEDIA_ROOT = BASE_DIR / "media-e2e"
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
-CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}  # un solo proceso (daphne)
+CHANNEL_LAYERS = {"default": {"BACKEND": "channels.layers.InMemoryChannelLayer"}}  # un solo proceso (uvicorn)
 CELERY_TASK_ALWAYS_EAGER = True  # las tareas se ejecutan al encolarlas (en on_commit, tras responder)
 CELERY_TASK_EAGER_PROPAGATES = False
 # Con "eager" no hay countdown: la tarea agrupada se ejecutaría al PRINCIPIO de la ventana y los cambios
@@ -65,7 +65,7 @@ SOCIAL_LOGIN["apple"] |= {
     "emisor": f"{OIDC_FALSO}/apple",
 }
 # Módulo 92: la clave del cifrado de los secretos TOTP. Fija y sin valor (solo E2E): preparar_e2e (que activa el MFA
-# del personal, ejercicio 1) y runserver son dos procesos y tienen que leer lo mismo. Las passkeys, para el origen de la
+# del personal, ejercicio 1) y uvicorn son dos procesos y tienen que leer lo mismo. Las passkeys, para el origen de la
 # SPA (http://localhost:4200, rp_id localhost: WebAuthn admite http en localhost)
 MFA_CLAVES = ["ZTJlLXNpbi12YWxvci1uaS1zZWNyZXRvLTAxMjM0NTY="]
 ASISTENTE_EMBEDDINGS = ""  # módulo 100: la ayuda, solo por texto (el E2E prueba la app, no el modelo)

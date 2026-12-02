@@ -1,17 +1,17 @@
-// Depurar dentro del contenedor de desarrollo (Run and Debug, ⇧⌘D). Para el runserver de la terminal antes de lanzar
+// Depurar dentro del contenedor de desarrollo (Run and Debug, ⇧⌘D). Para el uvicorn de la terminal antes de lanzar
 // el de aquí: los dos quieren el puerto 8000 ("Address already in use").
 {
   "version": "0.2.0",
   "configurations": [
     {
-      // --noreload: el recargador lanza Django en otro proceso, que el depurador no sigue. Tras editar, ⇧⌘F5
-      "name": "Django (runserver)",
+      // Sin --reload: el recargador lanza la app en otro proceso, que el depurador no sigue. Tras editar, ⇧⌘F5
+      "name": "Django (uvicorn)",
       "type": "debugpy",
       "request": "launch",
       "cwd": "${workspaceFolder}/backend",
       "python": "${workspaceFolder}/backend/.venv/bin/python",
-      "program": "manage.py",
-      "args": ["runserver", "0.0.0.0:8000", "--noreload"],
+      "module": "uvicorn",
+      "args": ["config.asgi:application", "--host", "0.0.0.0", "--port", "8000"],
       "django": true,
       "justMyCode": true
     },

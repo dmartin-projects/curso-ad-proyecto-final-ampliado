@@ -24,7 +24,6 @@ DEBUG = env.bool("DJANGO_DEBUG", default=False)
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=[])
 
 DJANGO_APPS = [
-    "daphne",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -545,7 +544,6 @@ LOGGING = {
         # uvicorn o runserver) y, sin ellos, el access log desaparece entero. Así, además, sale con el
         # mismo formato que el resto (JSON en producción)
         "django.server": ACCESS_LOG,
-        "django.channels.server": ACCESS_LOG,
         "uvicorn.access": ACCESS_LOG,
         "gunicorn.access": ACCESS_LOG,
     },

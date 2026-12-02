@@ -1,8 +1,8 @@
 # asistente/infrastructure/tarifas/comprobar_precios.py — un system check de Django (revisión del módulo 98)
 """Un modelo sin precio en ASISTENTE_PRECIOS apunta su consumo con coste NULL, y la cuota mensual del hogar es la suma
 de los costes: lo gastado con él no contaría para el límite en dólares. Pasa en cuanto se añade un modelo de reserva o
-se cambia el principal sin tocar la tabla. Mejor que no arranque (`manage.py check`, `migrate`, `runserver`) que
-descubrirlo en una factura."""
+se cambia el principal sin tocar la tabla. Mejor que fallen `manage.py check` y `migrate` que descubrirlo en una
+factura."""
 
 from datetime import date
 

@@ -6,11 +6,18 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.dev")
 django_asgi_app = get_asgi_application()  # ⚠️ ANTES de importar consumers (carga las apps, módulo 25)
 
 from channels.routing import ProtocolTypeRouter, URLRouter  # noqa: E402
+from django.conf import settings  # noqa: E402
+from django.contrib.staticfiles.handlers import ASGIStaticFilesHandler  # noqa: E402
 
 from asistente.infrastructure.api.mcp.aplicacion_mcp import crear_aplicacion_mcp  # noqa: E402
 from notificaciones.infrastructure.websocket.middleware import TicketAuthMiddleware  # noqa: E402
 from notificaciones.infrastructure.websocket.origenes import ValidadorOrigen  # noqa: E402
 from notificaciones.infrastructure.websocket.routing import websocket_urlpatterns  # noqa: E402
+
+if settings.DEBUG:
+    # Desarrollo: uvicorn sirve los estáticos de las apps (los de la API navegable de DRF) sin collectstatic, como
+    # runserver. Antes que WhiteNoise, que bajo ASGI los envía con un iterador síncrono (y Django avisa en cada archivo)
+    django_asgi_app = ASGIStaticFilesHandler(django_asgi_app)
 
 mcp = crear_aplicacion_mcp()  # módulo 104: el servidor MCP del asistente
 

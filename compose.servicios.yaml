@@ -11,7 +11,7 @@
 #
 # Y además, quién llama (módulo 119): cada llamada lleva un JWT de servicio de gastos-backend (`aud` el del maquetador,
 # scope maquetador:maquetar), y el maquetador lo comprueba con el JWKS del authorization server de Django, que pide a
-# `dev` por esta misma red (runserver 0.0.0.0:8000; dev.py admite el host `dev`).
+# `dev` por esta misma red (uvicorn en 0.0.0.0:8000; dev.py admite el host `dev`).
 # Y con qué conexión (módulo 120): mTLS, como en producción, con la CA de desarrollo (uv run infra/ca/crear.py
 # desarrollo): el certificado del maquetador (SAN maquetador y localhost) montado en /run/tls, y Django con el de
 # gastos-backend (infra/local/ca/backend/). grpcurl, desde otro contenedor de la misma red, con ese mismo certificado

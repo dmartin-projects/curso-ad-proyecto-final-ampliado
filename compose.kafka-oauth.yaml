@@ -4,7 +4,7 @@
 #   uv run infra/kafka/aprovisionar.py aplicar --desde infra/local/kafka --oauth        # las ACLs de User:gastos-backend
 #   manage.py crear_cliente_oauth … --audiencia https://kafka.gastos.internal=kafka:producir (gastos-backend, el del 119)
 #   KAFKA_SASL_MECANISMO=OAUTHBEARER KAFKA_BOOTSTRAP_SERVERS=localhost:9095 uv run python manage.py publicar_eventos
-# El broker descarga el JWKS de Django por la red de Docker (dev:8000, el runserver del Dev Container). En producción
+# El broker descarga el JWKS de Django por la red de Docker (dev:8000, el uvicorn del Dev Container). En producción
 # sería http://web:8000/api/oauth/.well-known/jwks.json y el emisor, OAUTH_ISSUER.
 services:
   kafka:

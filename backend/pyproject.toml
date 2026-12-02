@@ -12,7 +12,7 @@ dependencies = [
     "celery>=5.6.3",
     "certifi>=2025.1",
     "channels-redis>=4.3.0",
-    "channels[daphne]>=4.3.2",
+    "channels>=4.3.2",
     "confluent-kafka>=2.16",
     "django>=6.1,<6.2",
     "django-axes>=9.0",
@@ -66,6 +66,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "daphne>=4.2.3",  # solo para los tests: channels.testing lo importa (no llega a producción)
     "factory-boy>=3.3.3",
     "fpdf2>=2.8",
     "grpcio-tools>=1.85.4",  # módulo 118: protoc para Python (contratos/generar.sh)

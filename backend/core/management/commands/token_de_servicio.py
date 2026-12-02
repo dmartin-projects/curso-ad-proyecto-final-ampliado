@@ -3,7 +3,7 @@
 #   TOKEN=$(uv run python manage.py token_de_servicio https://maquetador.gastos.internal maquetador:maquetar)
 #   grpcurl -plaintext -H "authorization: Bearer $TOKEN" maquetador:50051 list
 # Lo pide como lo pide Django (ITokenDeServicio: private_key_jwt al token endpoint de OAUTH_TOKEN_URL_INTERNA, con
-# runserver arrancado). Por stdout solo el token (para $(…)); por stderr, sus claims, sin la firma.
+# uvicorn arrancado). Por stdout solo el token (para $(…)); por stderr, sus claims, sin la firma.
 import json
 
 import jwt

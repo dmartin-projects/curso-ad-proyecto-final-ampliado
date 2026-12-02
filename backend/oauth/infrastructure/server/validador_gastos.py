@@ -28,6 +28,8 @@ class ValidadorGastos(OAuth2Validator):
 
         oauthlib lo pide desde la 4.0.1 al canjear el código, y django-oauth-toolkit 3.4 aún no lo trae. Además de dar
         el estado, rellena el usuario y los scopes del token con los de la concesión que la persona aprobó.
+        Retirar cuando una versión de django-oauth-toolkit lo implemente (y quitar con él el pop("scope") de
+        PedirCodigoView): el test de que otro cliente no canjea el código debe seguir pasando sin él.
         """
         concesion = get_device_grant_model().objects.filter(device_code=code, client_id=client_id).first()
         if concesion is None:

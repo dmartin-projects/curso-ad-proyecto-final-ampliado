@@ -73,6 +73,9 @@ test('todos los campos de formulario llevan contorno', async ({ page }) => {
   await expect(sinContorno).toHaveCount(0);
 
   await entrar(page);
+  // entrar() vuelve en cuanto sale de /login; con un solo hogar, /hogares redirige después a él: hay que esperarlo,
+  // o page.url() todavía es /hogares y el replace no cambia nada
+  await expect(page).toHaveURL(/\/hogares\/\d+\//);
   for (const seccion of ['movimientos', 'presupuestos', 'categorias']) {
     await page.goto(page.url().replace(/(hogares\/\d+)\/.*/, `$1/${seccion}`));
     await expect(page.locator('mat-form-field').first()).toBeVisible();

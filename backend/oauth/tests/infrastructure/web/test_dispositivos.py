@@ -158,3 +158,15 @@ def test_un_client_id_con_punto_tambien_llega_a_confirmar(time_machine):
     assert escribir_y_decidir(persona(), d["user_code"]).status_code == 302
     time_machine.move_to(timezone.now() + timedelta(seconds=5))
     assert preguntar(d["device_code"], "gastos.tv").json()["access_token"].startswith("gst_at_")
+
+
+def test_el_device_code_de_un_cliente_no_lo_canjea_otro(tele, time_machine):
+    """Un device_code ya aprobado solo da tokens al cliente al que se dio: otro dispositivo público que lo conozca
+    recibe invalid_grant (lo comprueba ValidadorGastos.validate_device_code)."""
+    registrar("otra-tele", tipo=TipoCliente.DISPOSITIVO, scopes="gastos:leer", redirect_uris=())
+    d = pedir_codigo().json()
+    escribir_y_decidir(persona(), d["user_code"])
+    time_machine.move_to(timezone.now() + timedelta(seconds=5))
+    r = preguntar(d["device_code"], client_id="otra-tele")
+    assert r.status_code == 400 and r.json()["error"] == "invalid_grant"
+    assert preguntar(d["device_code"]).status_code == 200  # el suyo, sí

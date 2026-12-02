@@ -6,10 +6,11 @@ import hashlib
 import logging
 from datetime import UTC, datetime
 
-from oauth2_provider.models import AbstractApplication, get_grant_model
+from oauth2_provider.models import AbstractApplication, get_device_grant_model, get_grant_model
 from oauth2_provider.oauth2_validators import OAuth2Validator
 from oauth2_provider.settings import oauth2_settings
 from oauthlib.oauth2.rfc6749 import errors
+from oauthlib.oauth2.rfc8628.grant_types.device_code import DeviceCodeGrant
 
 from oauth.domain.services.audiencias import canonica
 from oauth.infrastructure.database.models.autenticacion_de_concesion_model import (
@@ -22,6 +23,28 @@ logger = logging.getLogger(__name__)
 
 
 class ValidadorGastos(OAuth2Validator):
+    def validate_device_code(self, client_id, code, request, *args, **kwargs):
+        """Device flow (RFC 8628 §3.5): en qué punto está el device_code, y solo para el cliente al que se dio.
+
+        oauthlib lo pide desde la 4.0.1 al canjear el código, y django-oauth-toolkit 3.4 aún no lo trae. Además de dar
+        el estado, rellena el usuario y los scopes del token con los de la concesión que la persona aprobó.
+        """
+        concesion = get_device_grant_model().objects.filter(device_code=code, client_id=client_id).first()
+        if concesion is None:
+            return None  # desconocido, o de OTRO cliente: invalid_grant
+        if concesion.status == concesion.AUTHORIZATION_PENDING and concesion.is_expired():
+            return DeviceCodeGrant.DEVICE_CODE_EXPIRED
+        estado = {
+            concesion.AUTHORIZED: DeviceCodeGrant.DEVICE_CODE_AUTHORIZED,
+            concesion.AUTHORIZATION_PENDING: DeviceCodeGrant.DEVICE_CODE_PENDING,
+            concesion.DENIED: DeviceCodeGrant.DEVICE_CODE_DENIED,
+            concesion.EXPIRED: DeviceCodeGrant.DEVICE_CODE_EXPIRED,
+        }.get(concesion.status)
+        if estado == DeviceCodeGrant.DEVICE_CODE_AUTHORIZED:
+            request.user = concesion.user
+            request.scopes = concesion.scope.split()
+        return estado
+
     def validate_scopes(self, client_id, scopes, client, request, *args, **kwargs):
         # Sin `scope` no hay token (RFC 6749 §3.3 permite fallar con invalid_scope): un token "para nada" no sirve
         if not scopes or not super().validate_scopes(client_id, scopes, client, request, *args, **kwargs):

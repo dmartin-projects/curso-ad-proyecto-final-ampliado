@@ -31,3 +31,12 @@ class PedirCodigoView(dot.DeviceAuthorizationView):
             if not pedidos or not pedidos <= set(ScopesPorCliente().get_available_scopes(application=aplicacion)):
                 return JsonResponse({"error": "invalid_scope"}, status=400)
         return super().post(request, *args, **kwargs)
+
+    def create_device_authorization_response(self, request):
+        # oauthlib (desde la 4.0.1) añade "scope" a esta respuesta, y DOT 3.4 construye con ella su DeviceCodeResponse,
+        # que solo tiene los campos del RFC 8628 (§3.2: device_code, user_code, verification_uri…, sin scope): con uno
+        # de más, TypeError y un 500. Se quita aquí; el scope pedido ya se guarda aparte, en el DeviceGrant
+        cabeceras, respuesta, estado = super().create_device_authorization_response(request)
+        if estado == 200 and isinstance(respuesta, dict):
+            respuesta.pop("scope", None)
+        return cabeceras, respuesta, estado

@@ -133,6 +133,10 @@ jobs:
           export MFA_CLAVES
           uv run python manage.py check --deploy --fail-level WARNING
 
+      - name: collectstatic con los ajustes del build de la imagen (lo que hace el Dockerfile, sin construirla)
+        # env -i: como en el build, solo lo que build.py rellena; las variables del job taparían una que faltara
+        run: env -i PATH="$PATH" HOME="$HOME" DJANGO_SETTINGS_MODULE=config.settings.build uv run --no-sync python manage.py collectstatic --noinput --dry-run
+
       - name: Auditoría de dependencias
         # Las del PROYECTO, las de uv.lock: sin -r, pip-audit audita el entorno donde corre, que con uvx es el suyo
         # propio (pip-audit y sus dependencias) y saldría limpio aunque Django tuviera un CVE

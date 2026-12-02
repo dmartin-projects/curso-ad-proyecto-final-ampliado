@@ -3,7 +3,8 @@
 import os
 
 for variable in ("DJANGO_SECRET_KEY", "IA_API_KEY", "S3_BUCKET",
-                 "SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "OIDC_RSA_PRIVATE_KEY", "MFA_CLAVES"):  # fmt: skip
+                 "SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "OIDC_RSA_PRIVATE_KEY", "MFA_CLAVES",
+                 "CELERY_RABBITMQ_CONTRASENA"):  # fmt: skip
     os.environ.setdefault(variable, "solo-para-el-build")
 for variable in ("DJANGO_CSRF_TRUSTED_ORIGINS", "FRONTEND_URL", "OAUTH_ISSUER"):
     os.environ.setdefault(variable, "https://build.invalid")
